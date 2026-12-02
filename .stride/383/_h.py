@@ -15,10 +15,10 @@ def check(ok, msg):
         fails.append(msg)
 
 
-def open_page(p, w=1280, h=800, reduced=False):
+def open_page(p, w=1280, h=800, reduced=False, touch=False):
     b = p.chromium.launch(channel="msedge")
     ctx = b.new_context(viewport={"width": w, "height": h},
-                        reduced_motion="reduce" if reduced else "no-preference")
+                        reduced_motion="reduce" if reduced else "no-preference", has_touch=touch, is_mobile=touch)
     pg = ctx.new_page()
     pg.on("pageerror", lambda e: errors.append(str(e)))
     pg.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)

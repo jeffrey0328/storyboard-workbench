@@ -37,5 +37,23 @@ function smooth(el, axis) {
   }, { passive: false });
 }
 smooth($('tlscroll'), 'x');
+
+/* 时间线：按住鼠标拖动平移（抓手）。移动超过 4 像素算拖动，不触发点击跳转，也不改任何镜头 */
+(function () {
+  const sc = $('tlscroll'); let x0 = 0, left0 = 0, down = false, moved = false;
+  sc.addEventListener('pointerdown', e => {
+    if (e.pointerType !== 'mouse' || e.button !== 0) return;
+    down = true; moved = false; x0 = e.clientX; left0 = sc.scrollLeft;
+  });
+  sc.addEventListener('pointermove', e => {
+    if (!down) return;
+    const dx = e.clientX - x0;
+    if (!moved && Math.abs(dx) > 4) { moved = true; sc.classList.add('panning'); sc.setPointerCapture(e.pointerId); }
+    if (moved) sc.scrollLeft = left0 - dx;
+  });
+  const end = () => { down = false; sc.classList.remove('panning'); };
+  sc.addEventListener('pointerup', end); sc.addEventListener('pointercancel', end);
+  sc.addEventListener('click', e => { if (moved) { e.stopPropagation(); e.preventDefault(); moved = false; } }, true);
+})();
 smooth($('shots'), 'y');
 })();

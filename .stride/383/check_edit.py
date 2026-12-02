@@ -31,16 +31,32 @@ with sync_playwright() as p:
     check("拖" not in pg.inner_text(".tl"), "no drag hint text on the timeline")
     shot(pg, "edit-desktop")
 
-    # timeline is view-only: dragging a block edge or body changes nothing
-    t0 = times(pg)
-    bl = pg.locator("#t-shots .blk").nth(1).bounding_box()
-    pg.mouse.move(bl["x"] + bl["width"] - 3, bl["y"] + 10); pg.mouse.down(); pg.mouse.move(bl["x"] + bl["width"] + 60, bl["y"] + 10, steps=8); pg.mouse.up()
-    b0 = pg.locator("#t-shots .blk").nth(0).bounding_box()
-    pg.mouse.move(b0["x"] + 40, b0["y"] + 10); pg.mouse.down(); pg.mouse.move(b0["x"] + 400, b0["y"] + 10, steps=10); pg.mouse.up(); pg.wait_for_timeout(300)
-    check(times(pg) == t0 and ids(pg) == "1,2,3,4,5,6,7,8" and pg.locator(".shot").count() == 8, "dragging timeline blocks (edge or body) changes no shot")
+    # navigation button is an icon, not text
+    check(pg.inner_text("#back").strip() == "" and pg.get_attribute("#back", "aria-label") == "返回首页" and pg.get_attribute("#back", "title") == "返回首页" and pg.locator("#back svg").count() == 1, "the back button is an icon only (no words), with an accessible label")
+    check("首页" not in pg.inner_text("#edit"), "no 首页 wording on the storyboard page")
+
+    # timeline: grab-and-drag pans only; never edits shots; click still jumps
+    t0 = times(pg); sc = "document.getElementById('tlscroll')"
+    check(E(pg, "getComputedStyle(%s).cursor" % sc) == "grab", "timeline shows a grab cursor")
+    tb = pg.locator("#tlscroll").bounding_box()
+    pg.mouse.move(tb["x"] + 500, tb["y"] + 80); pg.mouse.down(); pg.mouse.move(tb["x"] + 440, tb["y"] + 80, steps=3)
+    check(E(pg, "getComputedStyle(%s).cursor" % sc) == "grabbing" and "panning" in E(pg, "%s.className" % sc), "cursor turns into a closed hand while dragging")
+    pg.mouse.move(tb["x"] + 300, tb["y"] + 80, steps=8); pg.mouse.up(); pg.wait_for_timeout(200)
+    left = E(pg, "%s.scrollLeft" % sc)
+    check(abs(left - 200) < 8, "dragging the timeline background left by 200 px pans the content right along with the mouse (scrollLeft %.0f)" % left)
+    check(E(pg, "window.E.t") == 0, "a drag does not jump the playhead")
+    shot(pg, "edit-timeline-dragged")
+    bl = pg.locator("#t-shots .blk").nth(3).bounding_box()
+    pg.mouse.move(bl["x"] + 30, bl["y"] + 10); pg.mouse.down(); pg.mouse.move(bl["x"] + 130, bl["y"] + 10, steps=8); pg.mouse.up(); pg.wait_for_timeout(200)
+    check(E(pg, "%s.scrollLeft" % sc) < left - 60 and E(pg, "window.E.t") == 0, "dragging starting on a block also pans, without jumping")
+    check(times(pg) == t0 and ids(pg) == "1,2,3,4,5,6,7,8", "dragging the timeline changes no shot start, end or order")
+    pg.mouse.move(tb["x"] + 400, tb["y"] + 40); pg.mouse.down(); pg.mouse.move(tb["x"] + 403, tb["y"] + 40); pg.mouse.up(); pg.wait_for_timeout(200)
+    check(abs(E(pg, "window.E.t") - E(pg, "window.E.t")) == 0 and E(pg, "window.E.t") > 0, "a movement of 3 px still counts as a click and jumps the playhead")
+    E(pg, "(%s.scrollLeft = 0)" % sc)
     pg.locator("#t-shots .blk").nth(2).click(); pg.wait_for_timeout(200)
     check(abs(E(pg, "window.E.t") - 13) < 0.05, "clicking a timeline block jumps the playhead there")
     pg.locator(".mk").first.click()
+    E(pg, "(%s.scrollLeft = 0)" % sc)
 
     # wheel: timeline pans left/right smoothly
     tb = pg.locator("#tlscroll").bounding_box()

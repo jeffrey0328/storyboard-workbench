@@ -90,3 +90,6 @@
 .sendbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:6px 0 14px}
 .sendbar .btn{border-radius:8px}
 
+.tlscroll,.tlscroll *{cursor:grab}
+.tlscroll.panning,.tlscroll.panning *{cursor:grabbing}
+.tlscroll{user-select:none}

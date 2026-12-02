@@ -33,6 +33,7 @@ with sync_playwright() as p:
     pg.click("#mk-invite")
     check(pg.inner_text("#inv-link").startswith("https://") and pg.is_visible("#inv-copy"), "invite link generated with copy button")
     pg.wait_for_timeout(400); shot(pg, "invite-link")
+    check(pg.inner_text("#inv-close").strip() == "" and pg.get_attribute("#inv-close", "aria-label") == "关闭" and pg.locator("#inv-close svg").count() == 1, "the invite panel close button is an icon with an accessible label")
     pg.click("#inv-close")
 
     n0 = pg.locator(".cv:not(.gone)").count()
