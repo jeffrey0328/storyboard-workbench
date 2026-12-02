@@ -12,6 +12,7 @@ function noteHtml(n, k) {
     (n.reply ? '<p class="q" style="border-color:var(--teal)"><b>你的回答：</b>' + esc(n.reply) + '</p>' : '') + '</div>';
 }
 
+window.noteHtml = noteHtml;
 window.fillNotes = (el, s) => {
   el.querySelectorAll('[data-mark]').forEach(b => b.onclick = () => {
     s.mark = s.mark === b.dataset.mark ? '' : b.dataset.mark; E.render();

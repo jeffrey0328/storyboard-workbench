@@ -29,7 +29,14 @@ window.beep = k => {
 };
 
 /* ---------- 宽度：窗口窄或点了“手机”都算手机宽度 ---------- */
-new ResizeObserver(() => app.classList.toggle('narrow', app.clientWidth < 700)).observe(app);
+const isNarrow = () => app.classList.contains('narrow');
+window.isNarrow = isNarrow;
+new ResizeObserver(() => {
+  const n = app.clientWidth < 700;
+  if (n === isNarrow()) return;
+  app.classList.toggle('narrow', n);
+  show(S.screen); fire('layoutchange');
+}).observe(app);
 document.querySelectorAll('[data-width]').forEach(b => b.onclick = () => {
   document.body.classList.toggle('phone', b.dataset.width === 'phone');
   document.querySelectorAll('[data-width]').forEach(x => x.classList.toggle('on', x === b));
@@ -40,8 +47,9 @@ function setRole(r) {
   S.role = r;
   app.classList.toggle('role-owner', r === 'owner'); app.classList.toggle('role-invited', r === 'invited');
   const name = P.me[r].name;
-  $('av-ch').textContent = name[0]; $('mn-name').textContent = name;
-  $('mn-role').textContent = r === 'owner' ? '主人：能新建、改镜头、归档' : '受邀者：只能看、试听、写意见、标状态';
+  $('av-ch').textContent = name[0]; $('mn-name').textContent = name; $('m-av-ch').textContent = name[0]; $('m-mn-name').textContent = name;
+  const rt = r === 'owner' ? '主人：能新建、改镜头、归档' : '受邀者：只能看、试听、写意见、标状态';
+  $('mn-role').textContent = rt; $('m-mn-role').textContent = r === 'owner' ? '主人（在手机上只看、试听、写意见、标状态）' : rt;
   document.querySelectorAll('[data-role]').forEach(x => x.classList.toggle('on', x.dataset.role === r));
   fire('rolechange');
 }
@@ -51,7 +59,8 @@ window.me = () => P.me[S.role].name;
 /* ---------- 页面切换 ---------- */
 function show(name) {
   S.screen = name;
-  ['auth', 'home', 'edit'].forEach(id => $(id).classList.toggle('off', id !== name));
+  const n = isNarrow();
+  ['auth', 'home', 'edit'].forEach(id => { $(id).classList.toggle('off', n || id !== name); $('m-' + id).classList.toggle('off', !n || id !== name); });
 }
 window.show = show;
 
@@ -61,9 +70,11 @@ function setMode(m) {
   const a = $('auth');
   a.dataset.mode = m; a.dataset.layout = m === 'login' ? S.loginLayout : S.pwLayout;
   $('login-form').hidden = m !== 'login'; $('setpw-form').hidden = m !== 'setpw';
-  document.querySelectorAll('#lsw [data-l]').forEach(b => b.classList.toggle('on', +b.dataset.l === +a.dataset.layout));
+  const ma = $('m-auth'); ma.dataset.mode = m; ma.dataset.layout = a.dataset.layout;
+  $('m-login').hidden = m !== 'login'; $('m-setpw').hidden = m !== 'setpw';
+  document.querySelectorAll('[data-l]').forEach(b => b.classList.toggle('on', +b.dataset.l === +a.dataset.layout));
 }
-document.querySelectorAll('#lsw [data-l]').forEach(b => b.onclick = () => {
+document.querySelectorAll('[data-l]').forEach(b => b.onclick = () => {
   if (S.mode === 'login') S.loginLayout = +b.dataset.l; else S.pwLayout = +b.dataset.l;
   setMode(S.mode);
 });
@@ -71,8 +82,10 @@ function toAuth(m) {
   $('menu').hidden = true; $('invite').hidden = true;
   const a = $('auth'); a.classList.remove('leaving'); $('authcard').style.visibility = '';
   $('authcard').classList.remove('shrinking');
-  $('login-form').reset(); $('setpw-form').reset(); $('pw-meter').className = 'meter';
-  $('lg-err').textContent = ''; $('pw-err').textContent = '';
+  ['login-form', 'setpw-form', 'm-login', 'm-setpw'].forEach(id => $(id).reset());
+  $('pw-meter').className = 'meter'; $('m-pw-meter').className = 'meter';
+  ['lg-err', 'pw-err', 'm-lg-err', 'm-pw-err'].forEach(id => { $(id).textContent = ''; });
+  $('m-auth').classList.remove('leaving'); $('m-card').style.visibility = ''; $('m-auth').style.zIndex = '';
   setMode(m); show('auth');
 }
 window.toAuth = toAuth;
@@ -103,7 +116,8 @@ $('setpw-form').onsubmit = e => {
 /* ---------- 登录后：登录框缩成右上角头像，内容弹起 ---------- */
 function enter(role) {
   if (S.busy) return;
-  const home = $('home'), card = $('authcard'), av = $('avatar');
+  const m = isNarrow(), p = m ? 'm-' : '';
+  const home = $(p + 'home'), auth = $(p + 'auth'), card = m ? $('m-card') : $('authcard'), av = $(p + 'avatar');
   setRole(role);
   window.renderHome(true);
   if (reduce()) { show('home'); home.classList.remove('pre', 'in'); return; }
@@ -111,24 +125,25 @@ function enter(role) {
   const r = card.getBoundingClientRect();
   const clone = card.cloneNode(true); clone.removeAttribute('id'); clone.classList.add('shrink', 'shrinking');
   clone.querySelectorAll('[id]').forEach(n => n.removeAttribute('id'));
-  Object.assign(clone.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px', margin: 0, borderRadius: '20px' });
+  Object.assign(clone.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px', borderRadius: '22px' });
   document.body.appendChild(clone);
   card.style.visibility = 'hidden';
-  $('auth').style.zIndex = 10;
+  auth.style.zIndex = 10;
   home.classList.remove('in'); home.classList.add('pre');
-  show('home'); $('auth').classList.remove('off'); $('auth').classList.add('leaving');
+  show('home'); auth.classList.remove('off'); auth.classList.add('leaving');
   const t = av.getBoundingClientRect();
   const anim = clone.animate([
-    { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px', borderRadius: '20px' },
+    { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px', borderRadius: '22px' },
     { left: t.left + 'px', top: t.top + 'px', width: t.width + 'px', height: t.height + 'px', borderRadius: '50%' }
   ], { duration: 650, easing: 'cubic-bezier(.34,1.25,.5,1)', fill: 'forwards' });
   anim.onfinish = () => {
     clone.remove();
     home.classList.remove('pre'); home.classList.add('in'); av.classList.remove('pop'); void av.offsetWidth; av.classList.add('pop');
-    $('auth').classList.add('off'); $('auth').classList.remove('leaving'); $('auth').style.zIndex = ''; card.style.visibility = '';
+    auth.classList.add('off'); auth.classList.remove('leaving'); auth.style.zIndex = ''; card.style.visibility = '';
     S.busy = false;
   };
 }
+window.enter = enter;
 
 /* ---------- 头像菜单与邀请链接 ---------- */
 $('avatar').onclick = e => { e.stopPropagation(); $('invite').hidden = true; $('menu').hidden = !$('menu').hidden; };

@@ -49,8 +49,3 @@
 #home.in .nav{animation:rise .8s var(--spring) .3s both}
 #home.entering{animation:slideinl .5s var(--ease) both}
 
-#app.narrow .hd{padding:10px 14px 4px}
-#app.narrow .hd h1{font-size:18px}
-#app.narrow .search{order:5;width:100%}
-#app.narrow .avatar{width:44px;height:44px}
-#app.narrow .acts button,#app.narrow .nav button{min-height:44px}

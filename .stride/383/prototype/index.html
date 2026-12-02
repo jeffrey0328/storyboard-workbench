@@ -8,6 +8,9 @@
 <link rel="stylesheet" href="auth.css">
 <link rel="stylesheet" href="home.css">
 <link rel="stylesheet" href="edit.css">
+<link rel="stylesheet" href="m-auth.css">
+<link rel="stylesheet" href="m-home.css">
+<link rel="stylesheet" href="m-edit.css">
 </head>
 <body>
 <div id="proto" aria-label="原型控制条">
@@ -93,13 +96,18 @@
     </header>
     <div class="rbar own" id="rbar"></div>
     <section class="tl" aria-label="时间线">
-      <div class="row"><span></span><div class="track ruler" id="ruler"></div></div>
-      <div class="row"><span>画面</span><div class="track" id="t-shots"></div></div>
-      <div class="row"><span>卡片</span><div class="track" id="t-cards"></div></div>
-      <div class="row"><span>音效</span><div class="track" id="t-sfx"></div></div>
-      <div class="row"><span>剪点</span><div class="track" id="t-cuts"></div></div>
-      <div class="row"><span>字幕</span><div class="track" id="t-subs"></div></div>
-      <div class="tools own"><button class="ghost" id="undo" disabled>↶ 撤销</button><button class="ghost" id="add-shot">＋ 末尾新增镜头</button><span class="sub" id="saved">拖块改起止和顺序；改动自动保存，撤销只在打开期间有效</span></div>
+      <div class="tlgrid">
+        <div class="labels"><span class="r"></span><span>画面</span><span>卡片</span><span>音效</span><span>剪点</span><span>字幕</span></div>
+        <div class="tlscroll" id="tlscroll"><div class="tlin" id="tlin">
+          <div class="track ruler" id="ruler"></div>
+          <div class="track" id="t-shots"></div>
+          <div class="track" id="t-cards"></div>
+          <div class="track" id="t-sfx"></div>
+          <div class="track" id="t-cuts"></div>
+          <div class="track" id="t-subs"></div>
+        </div></div>
+      </div>
+      <p class="tlhint sub">时间线只用来看和定位：点一下跳到那里，滚轮左右平移，点金色圆点试听音效</p>
     </section>
     <main class="em">
       <aside class="player">
@@ -111,8 +119,61 @@
           <button class="sfx" data-k="tick">▶ 轻点声</button>
         </div>
       </aside>
-      <div id="shots"></div>
+      <div class="listcol">
+        <div class="lhead own"><button class="ghost" id="undo" disabled>↶ 撤销</button><span class="sub" id="saved">改起止、换顺序、删除、新增都在下面的卡片里做；改动自动保存，撤销只在打开期间有效</span></div>
+        <div id="shots"></div>
+      </div>
     </main>
+  </section>
+
+  <!-- 手机宽度：单独设计的一套竖屏页面，不是把电脑页缩小 -->
+  <section id="m-auth" class="m screen off" data-mode="login" data-layout="1">
+    <div class="m-hero" aria-hidden="true">
+      <div class="m-wall"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+      <div class="m-brand"><h1>分镜工作台</h1><p>看分镜、听音效、写意见</p></div>
+    </div>
+    <div id="m-card" class="m-sheet">
+      <form id="m-login" autocomplete="off">
+        <h2>登录</h2>
+        <label>账号<input id="m-lg-user" value="owner" aria-label="账号"></label>
+        <label>密码<input id="m-lg-pass" type="password" value="123456" aria-label="密码"></label>
+        <p class="err" id="m-lg-err" role="alert"></p>
+        <button class="btn m-big" type="submit">登录</button>
+      </form>
+      <form id="m-setpw" autocomplete="off" hidden>
+        <h2>设置你的密码</h2>
+        <p class="sub">主人邀请你一起看分镜。链接只能用一次，还剩 6 天有效。</p>
+        <label>你的显示名<input id="m-pw-name" value="阿青" aria-label="显示名"></label>
+        <label>设置密码<input id="m-pw-1" type="password" placeholder="至少 8 位" aria-label="设置密码"></label>
+        <div class="meter" id="m-pw-meter"><i></i><i></i><i></i><i></i></div>
+        <label>再输一遍<input id="m-pw-2" type="password" aria-label="再输一遍密码"></label>
+        <p class="err" id="m-pw-err" role="alert"></p>
+        <button class="btn m-big" type="submit">完成并进入</button>
+      </form>
+    </div>
+    <div class="m-lsw" aria-label="切换版面"><span>版面</span><button class="pb on" data-l="1">抽屉</button><button class="pb" data-l="2">单列</button><button class="pb" data-l="3">封面墙</button></div>
+  </section>
+
+  <section id="m-home" class="m screen off" aria-label="手机首页">
+    <header class="m-top"><h1>分镜工作台</h1><button class="m-av" id="m-avatar" aria-label="账号菜单"><span id="m-av-ch">主</span></button></header>
+    <div class="m-chips" id="m-chips" role="group" aria-label="按状态筛选"></div>
+    <div class="m-feed" id="m-feed"></div>
+    <p class="m-none" id="m-none" hidden>没有符合的剪辑</p>
+    <div class="m-bar"><input id="m-q" type="search" placeholder="搜剪辑名字" aria-label="搜索剪辑"></div>
+    <div class="m-mask" id="m-menu" hidden><div class="m-menusheet">
+      <b id="m-mn-name">主人（你）</b><span class="sub" id="m-mn-role"></span>
+      <button class="ghost m-big" id="m-logout">退出登录</button>
+      <button class="ghost m-big" id="m-menu-x">关闭</button>
+    </div></div>
+  </section>
+
+  <section id="m-edit" class="m screen off" aria-label="手机分镜页">
+    <header class="m-top"><button class="m-back" id="m-back" aria-label="返回首页">‹</button><h1 id="m-title">剪辑</h1><span class="st" id="m-status"></span></header>
+    <div class="m-vid" id="m-vid"><button id="m-vplay" aria-label="播放">▶</button><span id="m-vtime">0.0 / 60 秒</span></div>
+    <div class="m-tl" id="m-tl" aria-label="时间线（点一下跳转）"><div class="m-tlin" id="m-tlin"></div></div>
+    <div class="m-sfxrow"><button class="sfx" data-k="card">▶ 提示音</button><button class="sfx" data-k="whoosh">▶ 气流声</button><button class="sfx" data-k="tick">▶ 轻点声</button></div>
+    <div class="m-list" id="m-list"></div>
+    <div class="m-comp" id="m-comp"><span class="m-target" id="m-target">镜头 1</span><input id="m-note" placeholder="给这一镜写意见" aria-label="给选中的镜头写意见"><button class="btn" id="m-send">发送</button></div>
   </section>
 
   <div class="mask" id="mask" hidden>
@@ -128,5 +189,9 @@
 <script src="cards.js"></script>
 <script src="notes.js"></script>
 <script src="play.js"></script>
+<script src="wheel.js"></script>
+<script src="mauth.js"></script>
+<script src="mhome.js"></script>
+<script src="medit.js"></script>
 </body>
 </html>

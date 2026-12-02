@@ -1,0 +1,103 @@
+"""Phone-width checks (real 390x844 viewport): separate portrait pages, thumb-reach layout, scope = see / audition / note / mark."""
+import sys
+sys.path.insert(0, __import__("pathlib").Path(__file__).parent.as_posix())
+from _h import *
+
+E = lambda pg, js: pg.evaluate("() => " + js)
+vis = lambda pg, sel: pg.locator(sel).first.is_visible() if pg.locator(sel).count() else False
+box = lambda pg, sel: pg.locator(sel).first.bounding_box()
+W, H = 390, 844
+
+with sync_playwright() as p:
+    b, pg = open_page(p, W, H)
+    check(vis(pg, "#m-auth") and not vis(pg, "#auth") and not vis(pg, "#authcard"), "phone shows its own login page, not the desktop one")
+    for l in (1, 2, 3):
+        pg.click('[data-l="%d"] >> visible=true' % l); pg.wait_for_timeout(300)
+        r = box(pg, "#m-card")
+        check(no_overflow(pg) and r["x"] >= 0 and r["x"] + r["width"] <= W and r["y"] + r["height"] <= H, "phone login layout %d fits the portrait screen" % l)
+        check(box(pg, "#m-login .m-big")["height"] >= 48 and box(pg, "#m-lg-user")["height"] >= 48, "phone login layout %d has large tap targets" % l)
+        shot(pg, "phone-login-%d" % l)
+    pg.click('[data-l="1"] >> visible=true')
+    r = box(pg, "#m-card")
+    check(r["y"] > H * 0.4 and r["width"] >= W - 4, "default phone login is a bottom drawer across the full width")
+    pg.click("#go-setpw"); pg.wait_for_timeout(200)
+    for l in (1, 2, 3):
+        pg.click('[data-l="%d"] >> visible=true' % l); pg.wait_for_timeout(300)
+        r = box(pg, "#m-card")
+        check(no_overflow(pg) and r["x"] >= 0 and r["x"] + r["width"] <= W and r["y"] + r["height"] <= H and vis(pg, "#m-pw-1"), "phone set-password layout %d fits" % l)
+        shot(pg, "phone-setpw-%d" % l)
+    pg.fill("#m-pw-1", "abc"); pg.click("#m-setpw .m-big")
+    check("至少 8 位" in pg.inner_text("#m-pw-err"), "phone set-password refuses a short password with a message")
+
+    pg.click("#go-login"); pg.click("#m-login .m-big"); pg.wait_for_timeout(300)
+    check(pg.locator(".shrink").count() == 1, "phone login drawer shrinks into the avatar")
+    shot(pg, "phone-login-shrinking")
+    pg.wait_for_timeout(1700)
+    a = box(pg, "#m-avatar")
+    check(pg.locator(".shrink").count() == 0 and a["x"] > W - 80 and a["y"] < 200 and a["width"] >= 44, "avatar sits at the top right, at least 44 px")
+
+    # home: its own structure
+    check(not vis(pg, "#stage") and not vis(pg, "#acts") and not vis(pg, "#new-edit") and not vis(pg, "#tg-arch"), "phone home has no carousel, no new / rename / pin / archive controls")
+    cards = pg.locator(".m-card"); c0 = cards.nth(0).bounding_box()
+    check(cards.count() == 5 and c0["width"] >= W - 40 and c0["height"] > 280, "phone home is a vertical feed of large cards (%d cards, %dx%d)" % (cards.count(), c0["width"], c0["height"]))
+    q = box(pg, "#m-q")
+    check(q["y"] > H * 0.8 and q["height"] >= 48, "search box sits at the bottom within thumb reach")
+    check(all(x["height"] >= 40 for x in [pg.locator("#m-chips button").nth(i).bounding_box() for i in range(5)]), "status filter chips are large")
+    shot(pg, "phone-home")
+    pg.click('#m-chips button:has-text("已通过")'); pg.wait_for_timeout(300)
+    check(pg.locator(".m-card").count() == 1, "status chip filters the feed")
+    pg.click('#m-chips button:has-text("全部")'); pg.fill("#m-q", "课程"); pg.wait_for_timeout(300)
+    check(pg.locator(".m-card").count() == 1, "search narrows the feed")
+    pg.fill("#m-q", ""); pg.wait_for_timeout(200)
+    pg.click("#m-avatar"); pg.wait_for_timeout(500)
+    check(vis(pg, "#m-logout") and not vis(pg, "#mk-invite") and "邀请" not in pg.inner_text("#m-menu"), "phone avatar menu is a bottom sheet without the invite link")
+    shot(pg, "phone-menu")
+    pg.click("#m-menu-x"); pg.wait_for_timeout(200)
+
+    # storyboard
+    pg.locator(".m-card").first.click(); pg.wait_for_timeout(900)
+    check(vis(pg, "#m-edit") and not vis(pg, "#edit") and not vis(pg, "#t-shots") and not vis(pg, "#shots"), "phone storyboard is its own page, not the desktop one")
+    check(no_overflow(pg), "phone storyboard fits without sideways scroll")
+    v, c = box(pg, ".m-vid"), box(pg, "#m-comp")
+    check(v["width"] >= W - 40 and v["y"] < 250, "video is pinned at the top across the full width")
+    check(c["y"] + c["height"] >= H - 4 and c["y"] > H * 0.8 and box(pg, "#m-note")["height"] >= 44, "note input is fixed at the very bottom, thumb height")
+    mc = pg.locator(".mc"); a0, a1 = mc.nth(0).bounding_box(), mc.nth(1).bounding_box()
+    check(mc.count() == 8 and abs(a0["x"] - a1["x"]) < 1 and a0["width"] >= W - 40, "shot cards are one column")
+    small = [s for s in (".mc-marks button", ".m-sfxrow .sfx", "#m-send", ".m-back") for e in pg.locator(s).all() if e.is_visible() and e.bounding_box()["height"] < 44]
+    check(not small, "marks, audition, send and back buttons are all at least 44 px high")
+    hidden = ["#rbar", "#undo", "#add-shot", ".time input", ".cctl", ".hdl", "#send", "[data-op]", "textarea", ".tools"]
+    check(not any(vis(pg, s) for s in hidden), "no review bar, undo, move/delete/add, seconds boxes or timeline editing on the phone")
+    shot(pg, "phone-edit")
+
+    mk = pg.locator(".mc").nth(3).locator("[data-mark=已改]"); mk.click(); pg.wait_for_timeout(200)
+    check(E(pg, "window.E.shots[3].mark") == "已改" and pg.locator(".m-blk.m-已改").count() >= 2, "tapping a status button marks the shot, and the strip reflects it")
+    pg.locator(".mc").nth(1).locator(".sfx").first.click()
+    pg.locator(".m-mk").first.click()
+    t = pg.locator(".m-blk").nth(3); t.click(); pg.wait_for_timeout(300)
+    check(abs(E(pg, "window.E.t") - 22) < 0.05 and E(pg, "window.E.sel") == 4, "tapping a timeline block jumps there and selects that shot")
+    check("镜头 4" in pg.inner_text("#m-target"), "the bottom note bar names the selected shot")
+    pg.fill("#m-note", "这里的停顿再短一点"); pg.click("#m-send"); pg.wait_for_timeout(300)
+    n = E(pg, "JSON.stringify(window.E.notes[4])")
+    check("停顿再短一点" in n and "待处理" in n, "sending a note adds it to the selected shot as 待处理")
+    shot(pg, "phone-edit-after-note")
+    pg.evaluate("() => { const l = document.getElementById('m-list'); l.scrollTop = document.querySelector('.mc[data-uid=\"5\"]').offsetTop - l.offsetTop + 120; }"); pg.wait_for_timeout(300)
+    check("需要你回答" in pg.inner_text(".mc[data-uid='5']") and vis(pg, ".mc[data-uid='5'] .reply input"), "a question to the user shows an answer box on the phone")
+    pg.wait_for_timeout(1900); shot(pg, "phone-edit-question")
+    pg.locator(".mc[data-uid='5'] .reply input").fill("用 37%"); pg.locator(".mc[data-uid='5'] .reply button").click(); pg.wait_for_timeout(200)
+    check("需要你回答" not in pg.inner_text(".mc[data-uid='5']"), "answering turns the note back to 待处理")
+    pg.click("#m-vplay"); pg.wait_for_timeout(500)
+    check(E(pg, "window.E.t") > 22.3, "phone play button advances time")
+    check(E(pg, "document.documentElement.scrollHeight <= window.innerHeight + 1"), "phone page itself does not scroll")
+    pg.click("#m-back"); pg.wait_for_timeout(800)
+    check(vis(pg, "#m-home"), "back arrow returns to the phone home")
+    pg.click("#m-avatar"); pg.click("#m-logout"); pg.wait_for_timeout(300)
+    check(vis(pg, "#m-auth"), "log out returns to the phone login")
+    b.close()
+
+    b, pg = open_page(p, W, H, reduced=True)
+    login(pg, 200)
+    check(pg.locator(".shrink").count() == 0 and vis(pg, "#m-avatar") and not vis(pg, "#m-card"), "phone with reduce-motion on: login switches directly")
+    pg.click('[data-role="invited"]'); pg.wait_for_timeout(200)
+    check(vis(pg, ".m-card"), "invited person gets the same phone pages")
+    b.close()
+finish()

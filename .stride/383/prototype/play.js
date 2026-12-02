@@ -9,6 +9,7 @@ function setStatus(s, msg) { E.status = s; E.edit.status = s; asking = false; wi
 window.renderStatus = () => {
   const st = E.status, chip = $('ed-status'), bar = $('rbar');
   chip.textContent = st; chip.className = 'st s-' + st;
+  if (window.mStatus) window.mStatus();
   bar.className = 'rbar own' + (st === '待审阅' ? '' : ' quiet');
   if (st === '待审阅' && asking) {
     bar.innerHTML = '<span class="msg">要改什么？（可以不填，直接在镜头上写意见也行）</span><input id="rb-why" aria-label="要求修改的说明" placeholder="例如：节奏再快一点"><button class="no" id="rb-send">确认要求修改</button><button class="ghost" id="rb-cancel">先不</button>';
@@ -43,6 +44,9 @@ function tick(ts) {
   if (window.S.screen === 'edit') {
     if (E.playing) { E.t += dt; if (E.t >= D) E.t = 0; }
     document.querySelectorAll('[data-head]').forEach(h => { h.style.left = (E.t / D * 100) + '%'; });
+    const sc = $('tlscroll'), hx = E.t / D * $('tlin').offsetWidth;
+    if (E.playing && sc.offsetParent && (hx < sc.scrollLeft + 10 || hx > sc.scrollLeft + sc.clientWidth - 30)) sc.scrollLeft = Math.max(0, hx - sc.clientWidth * 0.3);
+    if (window.mTick) window.mTick();
     $('vtime').textContent = E.t.toFixed(1) + ' / ' + D + ' 秒';
     const cur = E.shots.find(s => E.t >= s.s && E.t < s.e);
     document.querySelectorAll('.shot').forEach(el => el.classList.toggle('on', cur && el.id === 'shot' + cur.id));

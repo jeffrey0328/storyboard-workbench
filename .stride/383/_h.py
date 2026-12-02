@@ -38,7 +38,7 @@ def no_overflow(pg):
 
 
 def login(pg, wait=1700):
-    pg.click("#login-form .btn")
+    pg.click("#m-login .btn" if pg.viewport_size["width"] < 700 else "#login-form .btn")
     pg.wait_for_timeout(wait)
 
 

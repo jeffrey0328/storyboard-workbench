@@ -19,6 +19,7 @@ function mkCard(e) {
   $('stage').appendChild(b); nodes.set(e.id, b); return b;
 }
 function renderHome(reset) {
+  if (window.isNarrow()) return window.renderMHome(reset);
   const l = visible();
   if (reset) H.cur = 0;
   H.cur = Math.max(0, Math.min(H.cur, l.length - 1));
@@ -51,9 +52,10 @@ function renderHome(reset) {
 }
 window.renderHome = renderHome;
 
+window.openEdit = openEdit;
 function openEdit(e) {
   const go = () => { window.show('edit'); window.openEditor(e); };
-  const h = $('home');
+  const h = $(window.isNarrow() ? 'm-home' : 'home');
   if (reduce()) return go();
   h.style.transition = 'opacity .3s,transform .3s'; h.style.opacity = 0; h.style.transform = 'translateX(-56px)';
   setTimeout(() => { go(); h.style.opacity = ''; h.style.transform = ''; h.style.transition = ''; }, 300);
@@ -82,11 +84,15 @@ document.addEventListener('keydown', e => {
 });
 document.addEventListener('rolechange', () => renderHome());
 
-$('back').onclick = () => {
-  const go = () => { window.show('home'); const h = $('home'); h.classList.add('entering'); setTimeout(() => h.classList.remove('entering'), 520); renderHome(); };
+function goBack() {
+  const m = window.isNarrow(), h = $(m ? 'm-home' : 'home'), ed = $(m ? 'm-edit' : 'edit');
+  const go = () => { window.show('home'); h.classList.add('entering'); setTimeout(() => h.classList.remove('entering'), 520); renderHome(); };
   if (reduce()) return go();
-  const ed = $('edit'); ed.style.transition = 'opacity .3s,transform .3s'; ed.style.opacity = 0; ed.style.transform = 'translateX(56px)';
+  ed.style.transition = 'opacity .3s,transform .3s'; ed.style.opacity = 0; ed.style.transform = 'translateX(56px)';
   setTimeout(() => { go(); ed.style.opacity = ''; ed.style.transform = ''; ed.style.transition = ''; }, 300);
-};
+}
+window.goBack = goBack;
+$('back').onclick = goBack;
+document.addEventListener('layoutchange', () => renderHome());
 renderHome(true);
 })();
