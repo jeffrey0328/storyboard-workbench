@@ -13,7 +13,7 @@ Result of the alignment interview on 2026-12-02 (five rounds of questions with t
 
 ## What each part is for
 
-- Timeline: keep all five tracks (picture, cards, sound, cuts, subtitles). The picture track is also where shots are edited later.
+- Timeline: keep all five tracks (picture, cards, sound, cuts, subtitles). It is for viewing and locating only and cannot be edited (user, 2026-12-02); shots are edited on the shot cards.
 - Shot card, sound buttons, sound audition panel, follow-scroll, notes box: keep as they are. The user named nothing in the current page as annoying, so the inside of an edit keeps its current dark look, and the priority there is that information reads clearly.
 - Add: a status mark on each shot (to-change, changed, approved). Nothing else was chosen: no before/after comparison and no whole-video comment.
 
@@ -34,8 +34,10 @@ Result of the alignment interview on 2026-12-02 (five rounds of questions with t
 ## Editing inside the page
 
 - Editable: shot start and end times, shot order, adding and removing shots. Not chosen: card text, subtitles, sound-effect points.
-- Two ways, kept in sync: drag shot blocks and their edges on the timeline's picture track (rough), and type start and end seconds on the shot card with up, down and delete buttons (exact).
-- Changes save automatically. No version history was chosen; an undo is planned so a wrong drag can be taken back (agent's own detail, to be checked with the user at that stage).
+- One way only (user, 2026-12-02): on the shot card, type start and end seconds, with up, down, delete and add-after buttons. The timeline is not draggable.
+- Changes save automatically. No version history was chosen; an undo button next to the shot list takes a wrong change back (agent's own detail, to be checked with the user at that stage).
+- Wide screens: everything that scrolls also responds to the mouse wheel and trackpad, with a smooth transition (user, 2026-12-02).
+- Phone: a separately designed portrait layout, not the desktop page scaled down (user, 2026-12-02).
 
 ## Interface and devices
 
