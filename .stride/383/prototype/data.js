@@ -1,13 +1,14 @@
 /* 假数据：原型不接后台，所有内容都是编的 */
+window.ratioNum = r => { const p = String(r || '16:9').split(':'); return p[0] / p[1]; };
 window.PROTO = {
   me: { owner: { name: '主人（你）' }, invited: { name: '阿青（受邀者）' } },
   edits: [
-    { id: 'e1', title: '口播：三个提效习惯', status: '待审阅', shots: 8, dur: '1 分 00 秒', pinned: true, archived: false, hue: 205, updated: '今天' },
-    { id: 'e2', title: '产品发布口播 第二版', status: '返工中', shots: 11, dur: '1 分 24 秒', pinned: false, archived: false, hue: 20, updated: '昨天' },
-    { id: 'e3', title: '旅行记录：开场', status: '规划中', shots: 0, dur: '—', pinned: false, archived: false, hue: 150, updated: '本周' },
-    { id: 'e4', title: '周报短视频', status: '已通过', shots: 6, dur: '0 分 48 秒', pinned: false, archived: false, hue: 280, updated: '上周' },
-    { id: 'e5', title: '课程片头', status: '规划中', shots: 0, dur: '—', pinned: false, archived: false, hue: 45, updated: '上周' },
-    { id: 'e6', title: '旧版访谈剪辑', status: '已通过', shots: 14, dur: '3 分 10 秒', pinned: false, archived: true, hue: 330, updated: '上月' }
+    { id: 'e1', ratio: '16:9', title: '口播：三个提效习惯', status: '待审阅', shots: 8, dur: '1 分 00 秒', pinned: true, archived: false, hue: 205, updated: '今天' },
+    { id: 'e2', ratio: '9:16', title: '产品发布口播 第二版', status: '返工中', shots: 11, dur: '1 分 24 秒', pinned: false, archived: false, hue: 20, updated: '昨天' },
+    { id: 'e3', ratio: '1:1', title: '旅行记录：开场', status: '规划中', shots: 0, dur: '—', pinned: false, archived: false, hue: 150, updated: '本周' },
+    { id: 'e4', ratio: '4:5', title: '周报短视频', status: '已通过', shots: 6, dur: '0 分 48 秒', pinned: false, archived: false, hue: 280, updated: '上周' },
+    { id: 'e5', ratio: '3:4', title: '课程片头', status: '规划中', shots: 0, dur: '—', pinned: false, archived: false, hue: 45, updated: '上周' },
+    { id: 'e6', ratio: '16:9', title: '旧版访谈剪辑', status: '已通过', shots: 14, dur: '3 分 10 秒', pinned: false, archived: true, hue: 330, updated: '上月' }
   ],
   total: 60,
   shots: [

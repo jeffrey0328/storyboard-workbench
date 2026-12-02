@@ -21,8 +21,9 @@
 .cv{position:absolute;left:50%;top:50%;width:min(240px,52%);height:min(380px,80%);margin:0;padding:0;border:1px solid var(--line);border-radius:18px;background:var(--panel);overflow:hidden;text-align:left;display:flex;flex-direction:column;transition:transform .6s var(--spring),opacity .45s var(--ease),filter .45s}
 .cv.gone{opacity:0;pointer-events:none}
 .cv.cur{border-color:var(--gold);box-shadow:0 18px 50px #0009}
-.cv .cover{flex:1;min-height:0;position:relative;background:#12151c}
-.cv .cover::after{content:"";position:absolute;left:14%;right:14%;bottom:18%;height:34%;border-radius:8px;background:repeating-linear-gradient(90deg,#ffffff22 0 14%,transparent 14% 18%)}
+.cv .cover{flex:1;min-height:0;position:relative;background:#12151c;container-type:size;display:grid;place-items:center}
+.cv .pic,.m-card .pic{width:min(calc(100cqw - 24px),calc((100cqh - 24px) * var(--r)));aspect-ratio:var(--r);border-radius:10px;position:relative;overflow:hidden}
+.cv .pic::after,.m-card .pic::after{content:"";position:absolute;left:14%;right:14%;bottom:18%;height:30%;border-radius:8px;background:repeating-linear-gradient(90deg,#ffffff22 0 14%,transparent 14% 18%)}
 .cv .tags{position:absolute;left:10px;top:10px;display:flex;gap:6px}
 .tag{font-size:12px;border-radius:999px;padding:0 10px;background:#0009;border:1px solid var(--gold);color:var(--gold)}
 .tag.gray{border-color:var(--muted);color:var(--muted)}

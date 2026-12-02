@@ -14,12 +14,12 @@ function visible() {
 }
 function mkCard(e) {
   const b = document.createElement('button'); b.type = 'button'; b.className = 'cv gone';
-  b.innerHTML = '<div class="cover"><div class="tags"></div></div><div class="meta"><h3></h3><span class="sub"></span><br><span class="st"></span></div>';
+  b.innerHTML = '<div class="cover"><div class="pic"></div><div class="tags"></div></div><div class="meta"><h3></h3><span class="sub"></span><br><span class="st"></span></div>';
   b.onclick = () => { const l = visible(); if (l[H.cur] === e) openEdit(e); else { H.cur = l.indexOf(e); renderHome(); } };
   $('stage').appendChild(b); nodes.set(e.id, b); return b;
 }
 function renderHome(reset) {
-  if (window.isNarrow()) return window.renderMHome(reset);
+  if (window.isNarrow()) return window.renderMHome && window.renderMHome(reset);
   const l = visible();
   if (reset) H.cur = 0;
   H.cur = Math.max(0, Math.min(H.cur, l.length - 1));
@@ -27,8 +27,8 @@ function renderHome(reset) {
   nodes.forEach((n, id) => { if (!keep.has(id)) { n.classList.add('gone'); } });
   l.forEach((e, i) => {
     const n = nodes.get(e.id) || mkCard(e), o = i - H.cur;
-    n.querySelector('.cover').style.background = cover(e.hue);
-    n.querySelector('.tags').innerHTML = (e.pinned ? '<span class="tag">置顶</span>' : '');
+    const pic = n.querySelector('.pic'); pic.style.background = cover(e.hue); n.querySelector('.cover').style.setProperty('--r', window.ratioNum(e.ratio));
+    n.querySelector('.tags').innerHTML = (e.pinned ? '<span class="tag">置顶</span>' : '') + '<span class="tag gray">' + e.ratio + '</span>';
     n.querySelector('h3').textContent = e.title;
     n.querySelector('.sub').textContent = e.shots ? e.shots + ' 镜 · ' + e.dur + ' · ' + e.updated : '还没有镜头 · ' + e.updated;
     const st = n.querySelector('.st'); st.textContent = e.status; st.className = 'st s-' + e.status;
@@ -67,7 +67,7 @@ $('q').addEventListener('input', () => { H.q = $('q').value; H.cur = 0; renderHo
 $('new-edit').onclick = async () => {
   const v = await window.ask('新剪辑叫什么？（只需要一个名字）', '');
   if (!v) return;
-  const e = { id: 'n' + Date.now(), title: v, status: '规划中', shots: 0, dur: '—', pinned: false, archived: false, hue: Math.floor(Math.random() * 360), updated: '刚刚' };
+  const e = { id: 'n' + Date.now(), ratio: '16:9', title: v, status: '规划中', shots: 0, dur: '—', pinned: false, archived: false, hue: Math.floor(Math.random() * 360), updated: '刚刚' };
   H.edits.unshift(e); H.q = ''; $('q').value = '';
   H.cur = visible().indexOf(e); renderHome(); toast('已新建，状态是“规划中”，镜头稍后由智能体补上');
 };

@@ -1,4 +1,5 @@
-:root{--bg:#0f1218;--panel:#181c25;--line:#2a3040;--text:#e8ebf0;--muted:#9aa3b2;--gold:#f4c95d;--teal:#5ec2b7;--red:#e07a6b;--slate:#3a4358;--ease:cubic-bezier(.22,.8,.3,1);--spring:cubic-bezier(.34,1.4,.64,1)}
+/* 页面背景只在这里定义一处：登录页、设密码页、首页、分镜页（电脑和手机）都用它 */
+:root{--page-bg:#0f1218;--bg:#0f1218;--panel:#181c25;--line:#2a3040;--text:#e8ebf0;--muted:#9aa3b2;--gold:#f4c95d;--teal:#5ec2b7;--red:#e07a6b;--slate:#3a4358;--ease:cubic-bezier(.22,.8,.3,1);--spring:cubic-bezier(.34,1.4,.64,1)}
 *{box-sizing:border-box}
 html,body{height:100%}
 body{margin:0;display:flex;flex-direction:column;overflow:hidden;background:#07090c;color:var(--text);font:15px/1.6 "Microsoft YaHei","PingFang SC",sans-serif}
@@ -18,7 +19,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 
 #frame{flex:1;min-height:0;position:relative;overflow:hidden;background:#07090c}
 #phone{position:absolute;inset:0}
-#app{position:absolute;inset:0;overflow:hidden;background:var(--bg)}
+#app{position:absolute;inset:0;overflow:hidden;background:var(--page-bg)}
 #statusbar,#proto-t{display:none}
 /* 手机预览：固定 390×844 的手机屏幕，窗口放不下就整体等比缩小（--k 由 app.js 按窗口算出） */
 @media(min-width:500px){

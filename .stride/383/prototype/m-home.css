@@ -14,8 +14,7 @@
 .m-feed.dragging .m-card{transition:opacity .4s,filter .4s}
 .m-card.cur{box-shadow:0 18px 40px #000a}
 .m-card.pin{border-color:var(--gold)}
-.m-card .cover{flex:1 1 60%;min-height:0;position:relative}
-.m-card .cover::after{content:"";position:absolute;left:14%;right:14%;top:26%;height:30%;border-radius:10px;background:repeating-linear-gradient(90deg,#ffffff22 0 14%,transparent 14% 18%)}
+.m-card .cover{flex:1 1 60%;min-height:0;position:relative;background:#12151c;container-type:size;display:grid;place-items:center}
 .m-card .tags{position:absolute;left:12px;top:12px;display:flex;gap:6px;z-index:1}
 .m-card .info{flex:0 0 auto;padding:12px 16px 16px;display:flex;flex-direction:column;align-items:flex-start;gap:2px}
 .m-card h3{margin:0;font-size:18px;line-height:1.35}

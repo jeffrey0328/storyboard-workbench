@@ -36,7 +36,7 @@ window.renderMHome = reset => {
   feed.innerHTML = ''; if (reset) cur = 0; cur = clamp(cur, 0, Math.max(0, l.length - 1)); pos = cur;
   cards = l.map((e, i) => {
     const b = document.createElement('button'); b.type = 'button'; b.className = 'm-card' + (e.pinned ? ' pin' : '');
-    b.innerHTML = '<div class="cover" style="background:' + cover(e.hue) + '"><div class="tags">' + (e.pinned ? '<span class="tag">置顶</span>' : '') + '</div></div>' +
+    b.innerHTML = '<div class="cover" style="--r:' + window.ratioNum(e.ratio) + '"><div class="pic" style="background:' + cover(e.hue) + '"></div><div class="tags">' + (e.pinned ? '<span class="tag">置顶</span>' : '') + '<span class="tag gray">' + e.ratio + '</span></div></div>' +
       '<div class="info"><h3></h3><span class="sub"></span><span class="st s-' + e.status + '">' + e.status + '</span></div>';
     b.querySelector('h3').textContent = e.title;
     b.querySelector('.sub').textContent = e.shots ? e.shots + ' 镜 · ' + e.dur + ' · ' + e.updated : '还没有镜头 · ' + e.updated;
@@ -64,6 +64,7 @@ window.renderMHome = reset => {
   };
   feed.addEventListener('pointerup', end); feed.addEventListener('pointercancel', end);
 })();
+if (window.isNarrow()) window.renderMHome(true);
 $('m-q').addEventListener('input', () => { M.q = $('m-q').value; window.renderMHome(true); });
 $('m-avatar').onclick = () => { $('m-menu').hidden = false; };
 $('m-menu-x').onclick = () => { $('m-menu').hidden = true; };

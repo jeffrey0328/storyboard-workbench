@@ -57,9 +57,9 @@ window.openEditor = e => {
   E.edit = e; E.status = e.status; E.shots = copy(P.shots);
   if (!e.shots) E.shots = [Object.assign(copy(P.shots[0]), { s: 0, e: 6, title: '（等智能体补上）' })];
   E.notes = copy(P.notes); E.stack = []; E.t = 0; E.playing = false;
-  $('ed-title').textContent = e.title;
+  $('ed-title').textContent = e.title; app.style.setProperty('--vr', window.ratioNum(e.ratio));
   $('undo').disabled = true; $('saved').textContent = '改起止秒数在下面的卡片里做；改动自动保存，撤销只在打开期间有效';
-  E.render(); window.renderStatus();
+  E.render(); window.renderStatus(); window.syncSplit();
   const ed = $(window.isNarrow() ? 'm-edit' : 'edit'); ed.classList.add('entering'); setTimeout(() => ed.classList.remove('entering'), 520);
   $('shots').scrollTop = 0; $('m-list').scrollLeft = 0; E.sel = E.shots[0].id; E.open = 0; E.draft = {}; document.querySelector('.em').classList.remove('wide');
 };
