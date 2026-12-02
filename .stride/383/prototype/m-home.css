@@ -1,4 +1,4 @@
-/* 手机竖屏：首页（竖向滑动的大卡片，搜索和筛选放在拇指够得到的底部） */
+/* 手机竖屏：首页（有纵深的横向轮播，搜索和筛选放在拇指够得到的位置） */
 .m-top{flex:none;display:flex;align-items:center;gap:10px;padding:14px 18px 6px}
 .m-top h1{margin:0;font-size:22px;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .m-av{width:46px;height:46px;border-radius:50%;border:1px solid var(--gold);background:var(--panel);color:var(--gold);font-weight:700;font-size:17px;padding:0;display:grid;place-items:center;transition:transform .3s var(--spring)}
@@ -8,11 +8,11 @@
 .m-chips::-webkit-scrollbar{display:none}
 .m-chips button{flex:none;min-height:40px;padding:0 16px;border-radius:999px;background:var(--panel);border:1px solid var(--line);font-size:14px;transition:background .25s,border-color .25s}
 .m-chips button.on{background:var(--gold);border-color:var(--gold);color:#10131a;font-weight:700}
-.m-feed{flex:1;min-height:0;display:flex;align-items:center;gap:14px;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;padding:0 7.5%;scrollbar-width:none;cursor:grab}
-.m-feed::-webkit-scrollbar{display:none}
+.m-feed{flex:1;min-height:0;position:relative;overflow:hidden;perspective:900px;touch-action:pan-y;cursor:grab;user-select:none}
 .m-feed.dragging{cursor:grabbing}
-.m-card{flex:0 0 100%;max-height:94%;aspect-ratio:6/7;scroll-snap-align:center;scroll-snap-stop:always;display:flex;flex-direction:column;border:1px solid var(--line);border-radius:24px;overflow:hidden;padding:0;text-align:left;background:var(--panel);transition:transform .3s var(--spring),border-color .25s}
-.m-card:active{transform:scale(.98)}
+.m-card{position:absolute;left:50%;top:50%;width:82%;aspect-ratio:6/7;max-height:96%;display:flex;flex-direction:column;border:1px solid var(--line);border-radius:24px;overflow:hidden;padding:0;text-align:left;background:var(--panel);transition:transform .55s var(--ease),opacity .4s,filter .4s,border-color .25s;will-change:transform}
+.m-feed.dragging .m-card{transition:opacity .4s,filter .4s}
+.m-card.cur{box-shadow:0 18px 40px #000a}
 .m-card.pin{border-color:var(--gold)}
 .m-card .cover{flex:1 1 60%;min-height:0;position:relative}
 .m-card .cover::after{content:"";position:absolute;left:14%;right:14%;top:26%;height:30%;border-radius:10px;background:repeating-linear-gradient(90deg,#ffffff22 0 14%,transparent 14% 18%)}

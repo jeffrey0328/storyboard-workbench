@@ -38,29 +38,7 @@ function smooth(el, axis) {
 }
 smooth($('tlscroll'), 'x');
 
-/* 时间线：靠近播放位置线（左右约 10 像素）时线高亮，按住拖的是播放位置；其他位置按住拖是平移；点一下是跳转 */
-(function () {
-  const sc = $('tlscroll'), E = window.E, D = window.PROTO.total, HIT = 10;
-  let mode = '', x0 = 0, left0 = 0, moved = false;
-  const headX = () => sc.getBoundingClientRect().left - sc.scrollLeft + E.t / D * $('tlin').offsetWidth;
-  const near = x => Math.abs(x - headX()) <= HIT;
-  const timeAt = x => Math.max(0, Math.min(D - 0.01, (x - ($('tlin').getBoundingClientRect().left)) / $('tlin').offsetWidth * D));
-  sc.addEventListener('pointerdown', e => {
-    if (e.pointerType !== 'mouse' || e.button !== 0) return;
-    mode = near(e.clientX) ? 'head' : 'pan'; moved = false; x0 = e.clientX; left0 = sc.scrollLeft;
-  });
-  sc.addEventListener('pointermove', e => {
-    if (!mode) { sc.classList.toggle('near', near(e.clientX)); return; }
-    const dx = e.clientX - x0;
-    if (!moved && Math.abs(dx) > 4) { moved = true; sc.classList.add(mode === 'head' ? 'scrubbing' : 'panning'); sc.setPointerCapture(e.pointerId); }
-    if (!moved) return;
-    if (mode === 'head') E.seek(timeAt(e.clientX)); else sc.scrollLeft = left0 - dx;
-  });
-  sc.addEventListener('pointerleave', () => { if (!mode) sc.classList.remove('near'); });
-  const end = e => { mode = ''; sc.classList.remove('panning', 'scrubbing'); sc.classList.toggle('near', e && e.clientX !== undefined ? near(e.clientX) : false); };
-  sc.addEventListener('pointerup', end); sc.addEventListener('pointercancel', end);
-  sc.addEventListener('click', e => { if (moved) { e.stopPropagation(); e.preventDefault(); moved = false; } }, true);
-})();
+window.timelineDrag($('tlscroll'), $('tlin'), t => window.E.seek(t));
 
 smooth($('shots'), 'y');
 })();

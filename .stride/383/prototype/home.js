@@ -2,14 +2,14 @@
 'use strict';
 const P = window.PROTO;
 const $ = id => document.getElementById(id);
-const H = window.H = { edits: P.edits.map(e => Object.assign({}, e)), cur: 0, arch: false, q: '' };
+const H = window.H = { edits: P.edits.map(e => Object.assign({}, e)), cur: 0, q: '' };
 const nodes = new Map();
 const reduce = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
 const cover = h => 'linear-gradient(160deg,hsl(' + h + ' 45% 34%),hsl(' + ((h + 40) % 360) + ' 35% 14%))';
 
 function visible() {
   const q = H.q.trim().toLowerCase();
-  return H.edits.filter(e => (H.arch || !e.archived) && (!q || e.title.toLowerCase().includes(q)))
+  return H.edits.filter(e => !e.archived && (!q || e.title.toLowerCase().includes(q)))
     .sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0));
 }
 function mkCard(e) {
@@ -28,11 +28,10 @@ function renderHome(reset) {
   l.forEach((e, i) => {
     const n = nodes.get(e.id) || mkCard(e), o = i - H.cur;
     n.querySelector('.cover').style.background = cover(e.hue);
-    n.querySelector('.tags').innerHTML = (e.pinned ? '<span class="tag">置顶</span>' : '') + (e.archived ? '<span class="tag gray">已归档</span>' : '');
+    n.querySelector('.tags').innerHTML = (e.pinned ? '<span class="tag">置顶</span>' : '');
     n.querySelector('h3').textContent = e.title;
     n.querySelector('.sub').textContent = e.shots ? e.shots + ' 镜 · ' + e.dur + ' · ' + e.updated : '还没有镜头 · ' + e.updated;
     const st = n.querySelector('.st'); st.textContent = e.status; st.className = 'st s-' + e.status;
-    n.classList.toggle('arch', !!e.archived);
     n.classList.toggle('cur', o === 0);
     n.classList.toggle('gone', Math.abs(o) > 2);
     n.style.zIndex = 10 - Math.abs(o);
@@ -48,7 +47,7 @@ function renderHome(reset) {
     add('打开「' + c.title + '」', '', () => openEdit(c));
     add('改名', 'own', async () => { const v = await window.ask('改个名字', c.title); if (v) { c.title = v; renderHome(); toast('已改名'); } });
     add(c.pinned ? '取消置顶' : '置顶', 'own', () => { c.pinned = !c.pinned; H.cur = visible().indexOf(c); renderHome(); toast(c.pinned ? '已置顶，排到最前面' : '已取消置顶'); });
-    add(c.archived ? '取消归档' : '归档', 'own', () => { c.archived = !c.archived; renderHome(); toast(c.archived ? '已归档，点“显示已归档”可以找回' : '已取消归档'); });
+    add('归档', 'own', () => { c.archived = true; renderHome(); toast('已归档，不再出现在轮播里'); });
   }
 }
 window.renderHome = renderHome;
@@ -65,10 +64,6 @@ function openEdit(e) {
 $('prev').onclick = () => { H.cur--; renderHome(); };
 $('next').onclick = () => { H.cur++; renderHome(); };
 $('q').addEventListener('input', () => { H.q = $('q').value; H.cur = 0; renderHome(); });
-$('tg-arch').onclick = () => {
-  H.arch = !H.arch; $('tg-arch').classList.toggle('on', H.arch); $('tg-arch').setAttribute('aria-pressed', H.arch);
-  $('tg-arch').textContent = H.arch ? '隐藏已归档' : '显示已归档'; renderHome();
-};
 $('new-edit').onclick = async () => {
   const v = await window.ask('新剪辑叫什么？（只需要一个名字）', '');
   if (!v) return;

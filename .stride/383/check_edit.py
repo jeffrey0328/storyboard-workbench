@@ -69,7 +69,7 @@ with sync_playwright() as p:
     hx = lambda: pg.locator("#t-shots .head").bounding_box()["x"] + 1
     tb = pg.locator("#tlscroll").bounding_box(); y = tb["y"] + 80
     pg.mouse.move(hx() + 6, y); pg.wait_for_timeout(150)
-    check("near" in E(pg, "%s.className" % sc) and E(pg, "getComputedStyle(document.querySelector('#t-shots .head')).backgroundColor") == "rgb(244, 201, 93)" and E(pg, "getComputedStyle(%s).cursor" % sc) == "ew-resize", "the playhead line lights up gold (hand turns into a resize cursor) when the mouse is within 10 px")
+    check("near" in E(pg, "%s.className" % sc) and E(pg, "getComputedStyle(document.querySelector('#t-shots .head')).backgroundColor") == "rgb(244, 201, 93)" and E(pg, "getComputedStyle(%s).cursor" % sc) == "ew-resize", "the playhead line lights up gold (hand turns into a resize cursor) when the mouse is within about 16 px")
     shot(pg, "edit-playhead-hover")
     pg.mouse.move(hx() + 40, y); pg.wait_for_timeout(150)
     check("near" not in E(pg, "%s.className" % sc), "the line does not light up when the mouse is 40 px away")
@@ -85,6 +85,24 @@ with sync_playwright() as p:
     l1 = E(pg, "%s.scrollLeft" % sc); tn1 = E(pg, "window.E.t")
     pg.mouse.move(tb["x"] + 700, y); pg.mouse.down(); pg.mouse.move(tb["x"] + 560, y, steps=8); pg.mouse.up(); pg.wait_for_timeout(300)
     check(E(pg, "%s.scrollLeft" % sc) > l1 + 100 and E(pg, "window.E.t") == tn1, "dragging away from the line pans the timeline and leaves the playhead alone")
+    E(pg, "(%s.scrollLeft = 0)" % sc)
+
+    # dragging the playhead to the edge of the visible range makes the range follow
+    E(pg, "window.E.seek(13)"); E(pg, "(%s.scrollLeft = 0)" % sc); pg.wait_for_timeout(300)
+    right, left = tb["x"] + tb["width"] - 10, tb["x"] + 10
+    pg.mouse.move(hx() + 3, y); pg.mouse.down(); pg.mouse.move(hx() + 250, y, steps=6); pg.mouse.move(right, y, steps=6); pg.wait_for_timeout(150)
+    la, ta = E(pg, "%s.scrollLeft" % sc), E(pg, "window.E.t")
+    pg.wait_for_timeout(900)
+    lb, tb2 = E(pg, "%s.scrollLeft" % sc), E(pg, "window.E.t")
+    check(lb > la + 150 and tb2 > ta + 3, "holding the playhead at the right edge scrolls the timeline on and the playhead keeps going (%.1f s -> %.1f s)" % (ta, tb2))
+    check(tb["x"] <= hx() <= tb["x"] + tb["width"], "the playhead line stays inside the visible range while it is dragged along")
+    shot(pg, "edit-playhead-edge-scroll")
+    pg.mouse.move(left, y, steps=6); pg.wait_for_timeout(900)
+    lc, tc = E(pg, "%s.scrollLeft" % sc), E(pg, "window.E.t")
+    check(lc < lb - 150 and tc < tb2 - 3, "holding it at the left edge scrolls the timeline back and the playhead returns (%.1f s)" % tc)
+    pg.mouse.up(); ld = E(pg, "%s.scrollLeft" % sc); pg.wait_for_timeout(500)
+    check(abs(E(pg, "%s.scrollLeft" % sc) - ld) < 1, "letting go stops the movement")
+    check(times(pg) == t0 and ids(pg) == "1,2,3,4,5,6,7,8", "edge scrolling changes no shot start, end or order")
     E(pg, "(%s.scrollLeft = 0)" % sc)
 
     # wheel: timeline pans left/right smoothly
