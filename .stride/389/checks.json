@@ -1,0 +1,11 @@
+{
+  "task_id": 389,
+  "cwd": "../..",
+  "criteria_ids": [1384, 1385, 1386, 1387],
+  "checks": [
+    {"name": "剪辑上传与同名更新", "type": "command", "run": "python .stride/toolbox/check_server.py upload", "timeout_sec": 180, "criteria": [1384]},
+    {"name": "剪辑列表与内容读取", "type": "command", "run": "python .stride/toolbox/check_server.py read", "timeout_sec": 180, "criteria": [1385]},
+    {"name": "视频拖进度与截图、越界拒绝", "type": "command", "run": "python .stride/toolbox/check_server.py media", "timeout_sec": 180, "criteria": [1386]},
+    {"name": "数据文件夹搬迁后仍可用", "type": "command", "run": "python .stride/toolbox/check_server.py portable", "timeout_sec": 180, "criteria": [1387]}
+  ]
+}
