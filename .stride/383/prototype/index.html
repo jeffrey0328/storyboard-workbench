@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>分镜工作台 · 新增界面原型（假数据）</title>
+<link rel="stylesheet" href="base.css">
+<link rel="stylesheet" href="auth.css">
+<link rel="stylesheet" href="home.css">
+<link rel="stylesheet" href="edit.css">
+</head>
+<body>
+<div id="proto" aria-label="原型控制条">
+  <b>原型控制条</b>
+  <span class="grp">宽度
+    <button class="pb on" data-width="auto">电脑</button><button class="pb" data-width="phone">手机</button>
+  </span>
+  <span class="grp">身份
+    <button class="pb on" data-role="owner">主人</button><button class="pb" data-role="invited">受邀者</button>
+  </span>
+  <span class="grp">跳到
+    <button class="pb" id="go-login">登录页</button><button class="pb" id="go-setpw">邀请链接打开后</button>
+  </span>
+  <span class="grp">演示
+    <button class="pb" id="demo-agent">让智能体处理意见</button><button class="pb" id="demo-resubmit">智能体重新提交</button>
+  </span>
+  <span class="note">只用假数据，不接后台，任何内容都不会保存</span>
+</div>
+
+<div id="frame"><div id="app" class="role-owner">
+
+  <section id="auth" class="screen" data-mode="login" data-layout="1">
+    <div class="deco">
+      <div class="brand"><h1>分镜工作台</h1><p>看分镜、听音效、写意见，一处办完。</p></div>
+      <div class="wall" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+    </div>
+    <div id="authcard" class="acard">
+      <form id="login-form" autocomplete="off">
+        <h2>登录</h2>
+        <label>账号<input id="lg-user" value="owner" aria-label="账号"></label>
+        <label>密码<input id="lg-pass" type="password" value="123456" aria-label="密码"></label>
+        <p class="err" id="lg-err" role="alert"></p>
+        <button class="btn" type="submit">登录</button>
+        <p class="hint">原型里账号密码随便填，点登录就能进。</p>
+      </form>
+      <form id="setpw-form" autocomplete="off" hidden>
+        <h2>设置你的密码</h2>
+        <p class="sub">主人邀请你一起看分镜。链接只能用一次，还剩 6 天有效。</p>
+        <label>你的显示名<input id="pw-name" value="阿青" aria-label="显示名"></label>
+        <label>设置密码<input id="pw-1" type="password" aria-label="设置密码" placeholder="至少 8 位"></label>
+        <div class="meter" id="pw-meter"><i></i><i></i><i></i><i></i></div>
+        <label>再输一遍<input id="pw-2" type="password" aria-label="再输一遍密码"></label>
+        <p class="err" id="pw-err" role="alert"></p>
+        <button class="btn" type="submit">完成并进入</button>
+      </form>
+    </div>
+    <div class="lsw" id="lsw" aria-label="切换版面"><span>版面</span><button class="pb on" data-l="1">1 居中卡片</button><button class="pb" data-l="2">2 左右分栏</button><button class="pb" data-l="3">3 满屏封面墙</button></div>
+  </section>
+
+  <section id="home" class="screen off" aria-label="首页">
+    <header class="hd">
+      <h1>分镜工作台</h1>
+      <input class="search" id="q" type="search" placeholder="搜剪辑名字" aria-label="搜索剪辑">
+      <button class="ghost own" id="tg-arch" aria-pressed="false">显示已归档</button>
+      <button class="btn own" id="new-edit">＋ 新建剪辑</button>
+      <div class="avwrap">
+        <button class="avatar" id="avatar" aria-label="账号菜单" aria-haspopup="true"><span id="av-ch">主</span></button>
+        <div class="menu" id="menu" hidden>
+          <div class="who"><b id="mn-name">主人（你）</b><span id="mn-role">主人：能新建、改镜头、归档</span></div>
+          <button class="own" id="mk-invite">生成邀请链接</button>
+          <button id="logout">退出登录</button>
+        </div>
+        <div class="invite" id="invite" hidden>
+          <b>邀请链接已生成</b>
+          <div class="link" id="inv-link"></div>
+          <p class="sub">只能用一次，7 天后过期。受邀的人自己设密码，只能看、试听和写意见。</p>
+          <div class="row2"><button class="btn" id="inv-copy">复制链接</button><button class="ghost" id="inv-open">模拟打开这个链接</button><button class="ghost" id="inv-close">关闭</button></div>
+        </div>
+      </div>
+    </header>
+    <div id="stage" class="fly"></div>
+    <p id="empty" class="hide">没有符合的剪辑</p>
+    <div class="acts fly own-row" id="acts"></div>
+    <div class="nav fly"><button id="prev" aria-label="上一个">‹</button><span class="sub" id="count"></span><button id="next" aria-label="下一个">›</button></div>
+  </section>
+
+  <section id="edit" class="screen off" aria-label="分镜页">
+    <header class="eh">
+      <button class="back" id="back">← 首页</button>
+      <h1 id="ed-title">剪辑</h1>
+      <span class="st" id="ed-status"></span>
+      <label class="follow"><input type="checkbox" id="follow" checked>卡片跟随播放滚动</label>
+    </header>
+    <div class="rbar own" id="rbar"></div>
+    <section class="tl" aria-label="时间线">
+      <div class="row"><span></span><div class="track ruler" id="ruler"></div></div>
+      <div class="row"><span>画面</span><div class="track" id="t-shots"></div></div>
+      <div class="row"><span>卡片</span><div class="track" id="t-cards"></div></div>
+      <div class="row"><span>音效</span><div class="track" id="t-sfx"></div></div>
+      <div class="row"><span>剪点</span><div class="track" id="t-cuts"></div></div>
+      <div class="row"><span>字幕</span><div class="track" id="t-subs"></div></div>
+      <div class="tools own"><button class="ghost" id="undo" disabled>↶ 撤销</button><button class="ghost" id="add-shot">＋ 末尾新增镜头</button><span class="sub" id="saved">拖块改起止和顺序；改动自动保存，撤销只在打开期间有效</span></div>
+    </section>
+    <main class="em">
+      <aside class="player">
+        <div class="vid" id="vid"><button id="vplay" aria-label="播放">▶</button><span id="vtime">0.0 / 60 秒</span></div>
+        <div class="lib">
+          <h3>音效试听</h3>
+          <button class="sfx" data-k="card">▶ 提示音（气流声＋叮）</button>
+          <button class="sfx" data-k="whoosh">▶ 气流声</button>
+          <button class="sfx" data-k="tick">▶ 轻点声</button>
+        </div>
+      </aside>
+      <div id="shots"></div>
+    </main>
+  </section>
+
+  <div class="mask" id="mask" hidden>
+    <form class="dlg" id="dlg"><h3 id="dlg-t"></h3><input id="dlg-in" aria-label="名字"><div class="row2"><button class="btn" type="submit">确定</button><button class="ghost" type="button" id="dlg-x">取消</button></div></form>
+  </div>
+  <div id="toast" role="status"></div>
+</div></div>
+
+<script src="data.js"></script>
+<script src="app.js"></script>
+<script src="home.js"></script>
+<script src="edit.js"></script>
+<script src="cards.js"></script>
+<script src="notes.js"></script>
+<script src="play.js"></script>
+</body>
+</html>

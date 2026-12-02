@@ -1,0 +1,148 @@
+(function () {
+'use strict';
+const P = window.PROTO;
+const $ = id => document.getElementById(id);
+const app = $('app');
+const S = window.S = { role: 'owner', loginLayout: 1, pwLayout: 1, mode: 'login', screen: 'auth', busy: false };
+const reduce = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
+const fire = n => document.dispatchEvent(new Event(n));
+
+/* ---------- 小工具：提示、输入框、试听音 ---------- */
+let tt;
+window.toast = msg => { const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('show'), 1800); };
+window.ask = (title, value) => new Promise(res => {
+  const m = $('mask'), i = $('dlg-in'); $('dlg-t').textContent = title; i.value = value || ''; m.hidden = false; i.focus(); i.select();
+  const done = v => { m.hidden = true; $('dlg').onsubmit = null; $('dlg-x').onclick = null; res(v); };
+  $('dlg').onsubmit = e => { e.preventDefault(); const v = i.value.trim(); done(v || null); };
+  $('dlg-x').onclick = () => done(null);
+});
+let ac;
+window.beep = k => {
+  try {
+    ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+    const t0 = ac.currentTime, g = ac.createGain(); g.connect(ac.destination);
+    const tone = (f, d, at) => { const o = ac.createOscillator(); o.frequency.value = f; o.connect(g); o.start(t0 + at); o.stop(t0 + at + d); };
+    const noise = d => { const b = ac.createBuffer(1, ac.sampleRate * d, ac.sampleRate), a = b.getChannelData(0); for (let i = 0; i < a.length; i++) a[i] = (Math.random() * 2 - 1) * (1 - i / a.length); const s = ac.createBufferSource(); s.buffer = b; const f = ac.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 1500; s.connect(f); f.connect(g); s.start(t0); };
+    g.gain.setValueAtTime(.15, t0); g.gain.exponentialRampToValueAtTime(.001, t0 + .5);
+    if (k === 'tick') tone(1200, .06, 0); else if (k === 'whoosh') noise(.4); else { noise(.2); tone(1568, .3, .18); }
+  } catch (e) { /* 没有音频设备也不影响原型 */ }
+};
+
+/* ---------- 宽度：窗口窄或点了“手机”都算手机宽度 ---------- */
+new ResizeObserver(() => app.classList.toggle('narrow', app.clientWidth < 700)).observe(app);
+document.querySelectorAll('[data-width]').forEach(b => b.onclick = () => {
+  document.body.classList.toggle('phone', b.dataset.width === 'phone');
+  document.querySelectorAll('[data-width]').forEach(x => x.classList.toggle('on', x === b));
+});
+
+/* ---------- 身份 ---------- */
+function setRole(r) {
+  S.role = r;
+  app.classList.toggle('role-owner', r === 'owner'); app.classList.toggle('role-invited', r === 'invited');
+  const name = P.me[r].name;
+  $('av-ch').textContent = name[0]; $('mn-name').textContent = name;
+  $('mn-role').textContent = r === 'owner' ? '主人：能新建、改镜头、归档' : '受邀者：只能看、试听、写意见、标状态';
+  document.querySelectorAll('[data-role]').forEach(x => x.classList.toggle('on', x.dataset.role === r));
+  fire('rolechange');
+}
+document.querySelectorAll('[data-role]').forEach(b => b.onclick = () => setRole(b.dataset.role));
+window.me = () => P.me[S.role].name;
+
+/* ---------- 页面切换 ---------- */
+function show(name) {
+  S.screen = name;
+  ['auth', 'home', 'edit'].forEach(id => $(id).classList.toggle('off', id !== name));
+}
+window.show = show;
+
+/* ---------- 登录页 / 设密码页 ---------- */
+function setMode(m) {
+  S.mode = m;
+  const a = $('auth');
+  a.dataset.mode = m; a.dataset.layout = m === 'login' ? S.loginLayout : S.pwLayout;
+  $('login-form').hidden = m !== 'login'; $('setpw-form').hidden = m !== 'setpw';
+  document.querySelectorAll('#lsw [data-l]').forEach(b => b.classList.toggle('on', +b.dataset.l === +a.dataset.layout));
+}
+document.querySelectorAll('#lsw [data-l]').forEach(b => b.onclick = () => {
+  if (S.mode === 'login') S.loginLayout = +b.dataset.l; else S.pwLayout = +b.dataset.l;
+  setMode(S.mode);
+});
+function toAuth(m) {
+  $('menu').hidden = true; $('invite').hidden = true;
+  const a = $('auth'); a.classList.remove('leaving'); $('authcard').style.visibility = '';
+  $('authcard').classList.remove('shrinking');
+  $('login-form').reset(); $('setpw-form').reset(); $('pw-meter').className = 'meter';
+  $('lg-err').textContent = ''; $('pw-err').textContent = '';
+  setMode(m); show('auth');
+}
+window.toAuth = toAuth;
+$('go-login').onclick = () => toAuth('login');
+$('go-setpw').onclick = () => toAuth('setpw');
+$('logout').onclick = () => toAuth('login');
+
+$('pw-1').addEventListener('input', () => {
+  const v = $('pw-1').value; let n = 0;
+  if (v.length >= 8) n++; if (/[a-z]/.test(v) && /[A-Z]/.test(v)) n++; if (/\d/.test(v)) n++; if (/[^\w]/.test(v)) n++;
+  $('pw-meter').className = 'meter' + (v ? ' l' + Math.max(1, n) : '');
+});
+$('login-form').onsubmit = e => {
+  e.preventDefault();
+  if (!$('lg-user').value.trim() || !$('lg-pass').value) { $('lg-err').textContent = '账号和密码都要填。'; return; }
+  enter('owner');
+};
+$('setpw-form').onsubmit = e => {
+  e.preventDefault();
+  const name = $('pw-name').value.trim(), p1 = $('pw-1').value, p2 = $('pw-2').value, er = $('pw-err');
+  if (!name) { er.textContent = '请填一个显示名，意见上会标出是谁写的。'; return; }
+  if (p1.length < 8) { er.textContent = '密码至少 8 位。'; return; }
+  if (p1 !== p2) { er.textContent = '两次输入的密码不一样。'; return; }
+  P.me.invited.name = name + '（受邀者）';
+  enter('invited');
+};
+
+/* ---------- 登录后：登录框缩成右上角头像，内容弹起 ---------- */
+function enter(role) {
+  if (S.busy) return;
+  const home = $('home'), card = $('authcard'), av = $('avatar');
+  setRole(role);
+  window.renderHome(true);
+  if (reduce()) { show('home'); home.classList.remove('pre', 'in'); return; }
+  S.busy = true;
+  const r = card.getBoundingClientRect();
+  const clone = card.cloneNode(true); clone.removeAttribute('id'); clone.classList.add('shrink', 'shrinking');
+  clone.querySelectorAll('[id]').forEach(n => n.removeAttribute('id'));
+  Object.assign(clone.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px', margin: 0, borderRadius: '20px' });
+  document.body.appendChild(clone);
+  card.style.visibility = 'hidden';
+  $('auth').style.zIndex = 10;
+  home.classList.remove('in'); home.classList.add('pre');
+  show('home'); $('auth').classList.remove('off'); $('auth').classList.add('leaving');
+  const t = av.getBoundingClientRect();
+  const anim = clone.animate([
+    { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px', borderRadius: '20px' },
+    { left: t.left + 'px', top: t.top + 'px', width: t.width + 'px', height: t.height + 'px', borderRadius: '50%' }
+  ], { duration: 650, easing: 'cubic-bezier(.34,1.25,.5,1)', fill: 'forwards' });
+  anim.onfinish = () => {
+    clone.remove();
+    home.classList.remove('pre'); home.classList.add('in'); av.classList.remove('pop'); void av.offsetWidth; av.classList.add('pop');
+    $('auth').classList.add('off'); $('auth').classList.remove('leaving'); $('auth').style.zIndex = ''; card.style.visibility = '';
+    S.busy = false;
+  };
+}
+
+/* ---------- 头像菜单与邀请链接 ---------- */
+$('avatar').onclick = e => { e.stopPropagation(); $('invite').hidden = true; $('menu').hidden = !$('menu').hidden; };
+document.addEventListener('click', e => { if (!e.target.closest('.avwrap')) { $('menu').hidden = true; $('invite').hidden = true; } });
+$('mk-invite').onclick = () => {
+  const id = Array.from({ length: 12 }, () => 'abcdefghjkmnpqrstuvwxyz23456789'[Math.floor(Math.random() * 31)]).join('');
+  $('inv-link').textContent = 'https://workbench.example.com/invite/' + id;
+  $('menu').hidden = true; $('invite').hidden = false;
+};
+$('inv-copy').onclick = () => { try { navigator.clipboard.writeText($('inv-link').textContent); } catch (e) { /* 原型不强求 */ } toast('已复制邀请链接'); };
+$('inv-close').onclick = () => { $('invite').hidden = true; };
+$('inv-open').onclick = () => toAuth('setpw');
+
+setRole('owner');
+setMode('login');
+show('auth');
+})();
