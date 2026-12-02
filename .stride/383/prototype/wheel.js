@@ -22,7 +22,7 @@ function smooth(el, axis) {
   const set = v => { if (axis === 'x') el.scrollLeft = v; else el.scrollTop = v; };
   const step = () => {
     const c = pos(), n = c + (target - c) * 0.22;
-    if (Math.abs(target - n) < 0.6) { set(target); raf = 0; return; }
+    if (Math.abs(target - n) < 0.6 || Math.abs(n - c) < 0.5) { set(target); raf = 0; return; }
     set(n); raf = requestAnimationFrame(step);
   };
   el.addEventListener('wheel', e => {

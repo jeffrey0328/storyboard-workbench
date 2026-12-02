@@ -51,17 +51,17 @@ function renderTracks() {
   P.cuts.forEach(c => { const b = document.createElement('div'); b.className = 'cut'; b.style.left = pct(c.t); b.style.width = pct(c.d); b.title = c.t + ' 秒 · 剪点'; $('t-cuts').appendChild(b); });
   ['t-shots', 't-cards', 't-sfx', 't-cuts', 't-subs'].forEach(id => { const h = document.createElement('div'); h.className = 'head'; h.dataset.head = '1'; $(id).appendChild(h); });
 }
-E.render = () => { if (window.isNarrow()) return window.renderMEdit(); renderTracks(); window.renderCards(); };
+E.render = () => { if (window.isNarrow()) window.renderMEdit(); else { renderTracks(); window.renderCards(); } window.ShotSheet.render(); };
 
 window.openEditor = e => {
   E.edit = e; E.status = e.status; E.shots = copy(P.shots);
   if (!e.shots) E.shots = [Object.assign(copy(P.shots[0]), { s: 0, e: 6, title: '（等智能体补上）' })];
-  E.notes = copy(P.notes); E.drafts = {}; E.stack = []; E.t = 0; E.playing = false;
+  E.notes = copy(P.notes); E.stack = []; E.t = 0; E.playing = false;
   $('ed-title').textContent = e.title;
   $('undo').disabled = true; $('saved').textContent = '改起止秒数在下面的卡片里做；改动自动保存，撤销只在打开期间有效';
   E.render(); window.renderStatus();
   const ed = $(window.isNarrow() ? 'm-edit' : 'edit'); ed.classList.add('entering'); setTimeout(() => ed.classList.remove('entering'), 520);
-  $('shots').scrollTop = 0; $('m-list').scrollLeft = 0; E.sel = E.shots[0].id; E.mOpen = 0; E.mDraft = {};
+  $('shots').scrollTop = 0; $('m-list').scrollLeft = 0; E.sel = E.shots[0].id; E.open = 0; E.draft = {}; document.querySelector('.em').classList.remove('wide');
 };
 document.addEventListener('rolechange', () => { if (E.edit) E.render(); });
 document.addEventListener('layoutchange', () => { if (E.edit) { E.render(); window.renderStatus(); } });

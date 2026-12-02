@@ -106,6 +106,8 @@ with sync_playwright() as p:
     mdrag(r["x"] + 30, r["y"] + 75, r["x"] + r["width"] - 30, r["y"] + 75)
     check(state() == s0, "dragging back changes nothing on the timeline either")
 
+    check(E(pg, "JSON.stringify([...document.querySelectorAll('.mc')].map(c => (c.querySelector('.ub') || {}).textContent || ''))") == '["","","2","","1","","",""]', "phone cards show the same unread numbers as the desktop cards (shot 3: 2, shot 5: 1)")
+    shot(pg, "phone-edit-unread")
     # tapping a card opens a full-screen page that grows out of the card
     pg.click('.mblk[data-uid="4"]'); pg.wait_for_timeout(900)
     cr = box(pg, card(4))
@@ -148,6 +150,7 @@ with sync_playwright() as p:
     check(bs() > 40, "a vertical finger swipe scrolls the page content")
     pg.keyboard.press("Escape"); pg.wait_for_timeout(700)
     check(not vis(pg, "#m-full") and ctr(card(5)) < 8, "the card row comes back on the same card")
+    check(pg.locator(card(5) + " .ub").count() == 0 and E(pg, "document.getElementById('m-full').parentNode.id") == "m-edit", "after viewing shot 5 its unread number is gone; the page is the same shared one, hosted inside the phone screen")
 
     pg.click("#m-vplay"); pg.wait_for_timeout(500)
     check(E(pg, "window.E.t") > 0 and E(pg, "document.documentElement.scrollHeight <= window.innerHeight + 1"), "play works and the phone page itself does not scroll")

@@ -1,0 +1,23 @@
+/* 电脑分镜页下半部分：鼠标在视频这一边，视频栏变宽；移到镜头卡片这一边，恢复。按目标状态的边界判断，不会因为宽度在变而来回切换 */
+(function () {
+'use strict';
+const em = document.querySelector('.em'), GAP = 24, MIN = 320, LIST_MIN = 340, DELAY = 140;
+const reduce = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
+let timer = 0;
+const inner = () => { const cs = getComputedStyle(em), l = parseFloat(cs.paddingLeft); return { l, w: em.clientWidth - l - parseFloat(cs.paddingRight) }; };
+const wideW = () => { const w = inner().w - GAP; return Math.round(Math.max(MIN, Math.min(w * 0.56, w - LIST_MIN))); };
+const sync = () => em.style.setProperty('--pw-wide', wideW() + 'px');
+new ResizeObserver(sync).observe(em); sync();
+let pending = null;
+const set = on => { clearTimeout(timer); pending = null; if (em.classList.contains('wide') !== on) em.classList.toggle('wide', on); };
+em.addEventListener('pointermove', e => {
+  if (e.pointerType !== 'mouse') return;
+  const r = em.getBoundingClientRect(), x = e.clientX - r.left - inner().l, wide = em.classList.contains('wide');
+  const want = !wide && x >= 0 && x < MIN ? true : wide && x > wideW() + GAP ? false : null;
+  if (want === pending) return;
+  clearTimeout(timer); pending = want;
+  if (want === null) return;
+  if (reduce()) return set(want);
+  timer = setTimeout(() => set(want), DELAY);
+});
+})();
