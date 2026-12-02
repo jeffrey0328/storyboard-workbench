@@ -14,10 +14,6 @@ function noteHtml(n, k) {
 
 window.noteHtml = noteHtml;
 window.fillNotes = (el, s) => {
-  el.querySelectorAll('[data-mark]').forEach(b => b.onclick = () => {
-    s.mark = s.mark === b.dataset.mark ? '' : b.dataset.mark; E.render();
-    window.toast(s.mark ? '镜头状态标为“' + s.mark + '”，所有登录的人都看得到' : '已取消镜头状态标记');
-  });
   const list = E.notes[s.id] || [], box = el.querySelector('.notes');
   box.innerHTML = list.map(noteHtml).join('');
   box.querySelectorAll('.reply button').forEach(b => b.onclick = () => {

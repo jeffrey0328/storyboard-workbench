@@ -11,14 +11,14 @@ window.PROTO = {
   ],
   total: 60,
   shots: [
-    { id: 1, title: '开场问候', s: 0, e: 6, form: '口播', pip: false, sub: '大家好，今天聊三个让我效率翻倍的小习惯。', why: '先把话题抛出来，留住人。', hue: 205, mark: '' },
-    { id: 2, title: '提出问题', s: 6, e: 13, form: '口播', pip: false, sub: '你是不是也经常忙了一天，却不知道忙了什么？', why: '用提问制造共鸣。', hue: 215, mark: '已改' },
-    { id: 3, title: '习惯一：先写三件事', s: 13, e: 22, form: '画中画', pip: true, sub: '第一个习惯，早上先写下今天最重要的三件事。', why: '列表类内容用画中画，人像缩小。', hue: 160, mark: '待改' },
-    { id: 4, title: '习惯二：用完整的块时间', s: 22, e: 31, form: '口播', pip: false, sub: '第二个，把事情放进一整块不被打断的时间。', why: '停顿 0.5 秒，节奏放松。', hue: 190, mark: '' },
-    { id: 5, title: '数字卡片', s: 31, e: 38, form: '画中画', pip: true, sub: '这样做，专注时间平均多出 37%。', why: '数字要大字卡片，配提示音。', hue: 45, mark: '待改' },
-    { id: 6, title: '习惯三：睡前复盘', s: 38, e: 47, form: '口播', pip: false, sub: '第三个，睡前花两分钟，看看今天哪里卡住了。', why: '收尾前再给一个具体动作。', hue: 260, mark: '' },
-    { id: 7, title: '总结', s: 47, e: 55, form: '口播', pip: false, sub: '三件事、整块时间、睡前复盘，就这么简单。', why: '一句话收拢。', hue: 330, mark: '通过' },
-    { id: 8, title: '结尾引导', s: 55, e: 60, form: '口播', pip: false, sub: '觉得有用，就点个关注，下期见。', why: '结尾简短，不拖。', hue: 20, mark: '' }
+    { id: 1, title: '开场问候', s: 0, e: 6, form: '口播', pip: false, sub: '大家好，今天聊三个让我效率翻倍的小习惯。', why: '先把话题抛出来，留住人。', hue: 205 },
+    { id: 2, title: '提出问题', s: 6, e: 13, form: '口播', pip: false, sub: '你是不是也经常忙了一天，却不知道忙了什么？', why: '用提问制造共鸣。', hue: 215 },
+    { id: 3, title: '习惯一：先写三件事', s: 13, e: 22, form: '画中画', pip: true, sub: '第一个习惯，早上先写下今天最重要的三件事。', why: '列表类内容用画中画，人像缩小。', hue: 160 },
+    { id: 4, title: '习惯二：用完整的块时间', s: 22, e: 31, form: '口播', pip: false, sub: '第二个，把事情放进一整块不被打断的时间。', why: '停顿 0.5 秒，节奏放松。', hue: 190 },
+    { id: 5, title: '数字卡片', s: 31, e: 38, form: '画中画', pip: true, sub: '这样做，专注时间平均多出 37%。', why: '数字要大字卡片，配提示音。', hue: 45 },
+    { id: 6, title: '习惯三：睡前复盘', s: 38, e: 47, form: '口播', pip: false, sub: '第三个，睡前花两分钟，看看今天哪里卡住了。', why: '收尾前再给一个具体动作。', hue: 260 },
+    { id: 7, title: '总结', s: 47, e: 55, form: '口播', pip: false, sub: '三件事、整块时间、睡前复盘，就这么简单。', why: '一句话收拢。', hue: 330 },
+    { id: 8, title: '结尾引导', s: 55, e: 60, form: '口播', pip: false, sub: '觉得有用，就点个关注，下期见。', why: '结尾简短，不拖。', hue: 20 }
   ],
   sfx: [{ t: 6.2, k: 'whoosh' }, { t: 13.1, k: 'card' }, { t: 31.2, k: 'card' }, { t: 38.1, k: 'tick' }, { t: 55.2, k: 'tick' }],
   sfxName: { card: '提示音（气流声＋叮）', whoosh: '气流声', tick: '轻点声' },

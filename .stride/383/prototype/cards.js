@@ -13,26 +13,24 @@ window.revealShot = uid => {
   box.scrollTo({ top: box.scrollTop + (r.top - b.top), behavior: 'smooth' });
 };
 
-function cardHtml(s, i, n) {
+function cardHtml(s, i) {
   const sfxHere = P.sfx.filter(x => x.t >= s.s && x.t < s.e + 0.2);
   const sfxBtns = sfxHere.length ? sfxHere.map(x => '<button class="sfx" data-k="' + x.k + '">▶ ' + x.t.toFixed(1) + 's ' + P.sfxName[x.k] + '</button>').join('') : '无';
   return '<div class="frame" style="background:' + cover(s.hue) + '">' + (i + 1) + '</div>' +
     '<div class="info"><h2>镜头 ' + (i + 1) + ' · ' + s.title + '<span class="badge ' + (s.pip ? 'pip' : '') + '">' + s.form + '</span></h2>' +
     '<div class="time"><span class="ro">' + s.s.toFixed(1) + '–' + s.e.toFixed(1) + ' 秒</span>' +
     '<span class="own">起 <input data-f="s" aria-label="镜头' + (i + 1) + '起始秒" value="' + s.s.toFixed(1) + '"' + (i === 0 ? ' disabled' : '') + '> 止 <input data-f="e" aria-label="镜头' + (i + 1) + '结束秒" value="' + s.e.toFixed(1) + '"> 秒</span></div>' +
-    '<div class="cctl own"><button data-op="up"' + (i === 0 ? ' disabled' : '') + '>↑ 上移</button><button data-op="down"' + (i === n - 1 ? ' disabled' : '') + '>↓ 下移</button><button data-op="add">＋ 在后面新增</button><button class="del" data-op="del">删除</button></div>' +
     '<div class="cells"><div class="cell"><b>字幕</b>' + s.sub + '</div><div class="cell"><b>音效</b>' + sfxBtns + '</div><div class="cell"><b>用意</b>' + s.why + '</div></div>' +
-    '<div class="marks">镜头状态：' + ['待改', '已改', '通过'].map(m => '<button class="' + m + (s.mark === m ? ' on' : '') + '" data-mark="' + m + '">' + m + '</button>').join('') + '</div>' +
     '<div class="notes"></div>' +
     '<textarea data-uid="' + s.id + '" placeholder="写意见（先存成草稿，点最下面的“发送意见”才会发出）"></textarea></div>';
 }
 
 window.renderCards = () => {
-  const wrap = $('shots'), top = wrap.scrollTop, n = E.shots.length;
+  const wrap = $('shots'), top = wrap.scrollTop;
   wrap.innerHTML = '';
   E.shots.forEach((s, i) => {
-    const el = document.createElement('section'); el.className = 'shot' + (E.fresh === s.id ? ' new' : ''); el.id = 'shot' + s.id;
-    el.innerHTML = cardHtml(s, i, n);
+    const el = document.createElement('section'); el.className = 'shot'; el.id = 'shot' + s.id;
+    el.innerHTML = cardHtml(s, i);
     wrap.appendChild(el);
     el.querySelectorAll('.time input').forEach(inp => inp.onchange = () => {
       const v = parseFloat(inp.value.replace(',', '.'));
@@ -41,14 +39,9 @@ window.renderCards = () => {
         setTimeout(() => { inp.classList.remove('bad'); inp.value = (inp.dataset.f === 's' ? s.s : s.e).toFixed(1); }, 900);
       }
     });
-    el.querySelectorAll('[data-op]').forEach(b => b.onclick = () => {
-      const op = b.dataset.op;
-      if (op === 'up') E.move(i, -1); else if (op === 'down') E.move(i, 1); else if (op === 'add') E.add(i); else E.del(i);
-    });
     window.fillNotes(el, s);
   });
   window.addSendBar(wrap);
-  E.fresh = 0;
   wrap.scrollTop = top;
 };
 

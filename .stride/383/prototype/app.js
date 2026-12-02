@@ -57,8 +57,8 @@ function setRole(r) {
   app.classList.toggle('role-owner', r === 'owner'); app.classList.toggle('role-invited', r === 'invited');
   const name = P.me[r].name;
   $('av-ch').textContent = name[0]; $('mn-name').textContent = name; $('m-av-ch').textContent = name[0]; $('m-mn-name').textContent = name;
-  const rt = r === 'owner' ? '主人：能新建、改镜头、归档' : '受邀者：只能看、试听、写意见、标状态';
-  $('mn-role').textContent = rt; $('m-mn-role').textContent = r === 'owner' ? '主人（在手机上只看、试听、写意见、标状态）' : rt;
+  const rt = r === 'owner' ? '主人：能新建、改起止秒数、归档' : '受邀者：只能看、试听、写意见、标状态';
+  $('mn-role').textContent = rt; $('m-mn-role').textContent = r === 'owner' ? '主人（在手机上只看、试听、写意见）' : rt;
   document.querySelectorAll('[data-role]').forEach(x => x.classList.toggle('on', x.dataset.role === r));
   fire('rolechange');
 }

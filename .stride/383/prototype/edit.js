@@ -17,25 +17,12 @@ function commit(msg) {
   $('saved').textContent = msg ? msg + '（已自动保存，还能撤销 ' + E.stack.length + ' 步）' : '改动自动保存，撤销只在打开期间有效';
   E.render();
 }
-function relay() { let t = 0; E.shots.forEach(s => { const d = s.e - s.s; s.s = r1(t); s.e = r1(t + d); t = s.e; }); }
-function total() { return E.shots.length ? E.shots[E.shots.length - 1].e : 0; }
 E.boundaryRange = i => [E.shots[i - 1].s + MIN, i < E.shots.length ? E.shots[i].e - MIN : D];
 E.setBoundary = (i, t) => {
   const [a, b] = E.boundaryRange(i);
   if (t < a - 1e-6 || t > b + 1e-6 || isNaN(t)) return false;
   snap(); t = r1(t); E.shots[i - 1].e = t; if (i < E.shots.length) E.shots[i].s = t;
   commit('已改时间'); return true;
-};
-E.move = (i, dir) => {
-  const j = i + dir; if (j < 0 || j >= E.shots.length) return;
-  snap(); const a = E.shots[i]; E.shots[i] = E.shots[j]; E.shots[j] = a; relay(); commit('已调整顺序');
-};
-E.del = i => { if (E.shots.length < 2) return window.toast('至少要留一个镜头'); snap(); E.shots.splice(i, 1); relay(); commit('已删除镜头，后面的镜头自动前移'); };
-E.add = after => {
-  if (total() + 3 > D + 1e-6) return window.toast('时间线最长 ' + D + ' 秒，请先缩短别的镜头');
-  snap(); const uid = Math.max(0, ...E.shots.map(s => s.id)) + 1;
-  E.shots.splice(after + 1, 0, { id: uid, title: '新镜头', s: 0, e: 3, form: '口播', pip: false, sub: '（等智能体补上）', why: '（等智能体补上）', hue: 100 + (uid * 37) % 200, mark: '', fresh: true });
-  relay(); commit('已新增一个 3 秒的镜头'); E.fresh = uid;
 };
 E.undo = () => { if (!E.stack.length) return; E.shots = E.stack.pop(); commit('已撤销上一步'); };
 $('undo').onclick = E.undo;
@@ -52,8 +39,8 @@ function renderTracks() {
   ['ruler', 't-shots', 't-cards', 't-sfx', 't-cuts', 't-subs'].forEach(id => { $(id).innerHTML = ''; });
   for (let t = 0; t <= D; t += 5) { const d = document.createElement('div'); d.className = 'tick'; d.style.left = pct(t); d.textContent = t + 's'; $('ruler').appendChild(d); }
   E.shots.forEach((s, i) => {
-    const b = block($('t-shots'), (s.pip ? 'pip' : 'speak') + (s.mark ? ' m-' + s.mark : ''), s.s, s.e, (i + 1) + ' ' + s.title, () => { E.seek(s.s); window.revealShot(s.id); });
-    b.title = '镜头 ' + (i + 1) + ' · ' + s.s + '–' + s.e + ' 秒' + (s.mark ? ' · ' + s.mark : '') + '（点一下跳到这里）';
+    const b = block($('t-shots'), (s.pip ? 'pip' : 'speak'), s.s, s.e, (i + 1) + ' ' + s.title, () => { E.seek(s.s); window.revealShot(s.id); });
+    b.title = '镜头 ' + (i + 1) + ' · ' + s.s + '–' + s.e + ' 秒' + '（点一下跳到这里）';
   });
   P.cards.forEach(c => block($('t-cards'), 'card', c.s, c.e, c.t, () => E.seek(c.s)));
   E.shots.forEach(s => block($('t-subs'), 'sub', s.s, s.e, s.sub, () => E.seek(s.s)));
@@ -69,9 +56,9 @@ E.render = () => { if (window.isNarrow()) return window.renderMEdit(); renderTra
 window.openEditor = e => {
   E.edit = e; E.status = e.status; E.shots = copy(P.shots);
   if (!e.shots) E.shots = [Object.assign(copy(P.shots[0]), { s: 0, e: 6, title: '（等智能体补上）' })];
-  E.notes = copy(P.notes); E.drafts = {}; E.stack = []; E.t = 0; E.playing = false; E.fresh = 0;
+  E.notes = copy(P.notes); E.drafts = {}; E.stack = []; E.t = 0; E.playing = false;
   $('ed-title').textContent = e.title;
-  $('undo').disabled = true; $('saved').textContent = '改起止、换顺序、删除、新增都在下面的卡片里做；改动自动保存，撤销只在打开期间有效';
+  $('undo').disabled = true; $('saved').textContent = '改起止秒数在下面的卡片里做；改动自动保存，撤销只在打开期间有效';
   E.render(); window.renderStatus();
   const ed = $(window.isNarrow() ? 'm-edit' : 'edit'); ed.classList.add('entering'); setTimeout(() => ed.classList.remove('entering'), 520);
   $('shots').scrollTop = 0; $('m-list').scrollLeft = 0; E.sel = E.shots[0].id; E.mOpen = 0; E.mDraft = {};

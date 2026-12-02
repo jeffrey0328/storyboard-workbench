@@ -87,7 +87,7 @@ with sync_playwright() as p:
     txt = pg.inner_text(card(1) + " .mc-body")
     check("开场问候" in txt and "0.0–6.0 秒" in txt and "大家好" in txt, "a card shows title, time and subtitle")
     check(pg.locator(card(2) + " .sfx").count() >= 1 and "气流声" in pg.inner_text(card(2) + " .mc-body"), "a card shows its sound-effect buttons")
-    check(pg.locator(".mc .mc-marks, .mc .notes, .mc .mc-comp, .mc .mc-toggle").count() == 0, "cards carry no status buttons, notes or note box")
+    check(pg.locator(".mc .notes, .mc .mc-comp, .mc .mc-toggle").count() == 0, "cards carry no notes or note box")
     shot(pg, "phone-edit-carousel")
 
     # browsing the cards does not move the timeline
@@ -119,14 +119,13 @@ with sync_playwright() as p:
     check(E(pg, "document.elementFromPoint(%d, %d).closest('#m-full') !== null" % (W / 2, 400)) and E(pg, "document.elementFromPoint(%d, %d).closest('#m-full') !== null" % (W / 2, 800)), "nothing of the storyboard page is reachable behind it")
     x = box(pg, "#ms-close")
     check(pg.inner_text("#ms-close").strip() == "" and pg.locator("#ms-close svg").count() == 1 and "关闭" in pg.get_attribute("#ms-close", "aria-label") and x["x"] < scr["x"] + 80 and x["y"] < scr["y"] + 80, "a close button with only an icon sits at the top left")
-    check(all(vis(pg, s) for s in ("#m-full .mc-marks button", "#m-full .notes", "#m-full .mc-comp input", "#m-full .mc-send", "#m-full .ms-frame")) and "开场" not in pg.inner_text("#m-full .ms-top"), "the page shows the picture, status buttons, notes and the note box")
+    check(all(vis(pg, s) for s in ("#m-full .notes", "#m-full .mc-comp input", "#m-full .mc-send", "#m-full .ms-frame")) and "开场" not in pg.inner_text("#m-full .ms-top"), "the page shows the picture, notes and the note box, and no shot status buttons")
     shot(pg, "phone-edit-fullscreen")
-    pg.locator("#m-full [data-mark=已改]").click(); pg.wait_for_timeout(250)
-    check(E(pg, "window.E.shots[3].mark") == "已改" and pg.locator(".mblk.m-已改").count() >= 2 and vis(pg, "#m-full"), "status buttons in the full-screen page mark the shot and the timeline reflects it")
+    check(pg.locator("#m-full .mc-marks, #m-full [data-mark]").count() == 0 and "镜头状态" not in pg.inner_text("#m-full") and pg.locator(".mblk[class*=' m-']").count() == 0, "there is no shot status row in the page and no colour marks on the timeline")
     pg.locator("#m-full .mc-comp input").fill("这里的停顿再短一点"); pg.locator("#m-full .mc-send").click(); pg.wait_for_timeout(300)
     check("停顿再短一点" in E(pg, "JSON.stringify(window.E.notes[4])") and "停顿再短一点" in pg.inner_text("#m-full .notes") and vis(pg, "#m-full"), "writing and sending a note adds it to the shot and shows it in the page")
     shot(pg, "phone-edit-after-note")
-    small = [s for s in ("#ms-close", "#m-full .mc-marks button", "#m-full .mc-send", "#m-full .mc-comp input") for e in pg.locator(s).all() if e.is_visible() and e.bounding_box()["height"] < 40]
+    small = [s for s in ("#ms-close", "#m-full .mc-send", "#m-full .mc-comp input") for e in pg.locator(s).all() if e.is_visible() and e.bounding_box()["height"] < 40]
     check(not small, "close, status buttons, send and input are all comfortably tall (40 px or more)")
     pg.locator("#ms-close").click(); pg.wait_for_timeout(120)
     check(vis(pg, "#m-full"), "closing animates back instead of vanishing")

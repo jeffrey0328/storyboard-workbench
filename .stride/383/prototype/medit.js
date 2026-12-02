@@ -1,11 +1,10 @@
-/* 手机竖屏：分镜页。只有看、试听、写意见、标状态；时间线只看不改；镜头卡片是横向小卡片，点开是全屏页 */
+/* 手机竖屏：分镜页。只有看、试听、写意见；时间线只看不改；镜头卡片是横向小卡片，点开是全屏页 */
 (function () {
 'use strict';
 const P = window.PROTO, E = window.E, D = P.total;
 const $ = id => document.getElementById(id);
 const pct = t => (t / D * 100) + '%';
 const cover = h => 'linear-gradient(160deg,hsl(' + h + ' 48% 38%),hsl(' + ((h + 40) % 360) + ' 38% 14%))';
-const MARKS = ['待改', '已改', '通过'];
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 let lastCur = 0;
 E.mOpen = 0; E.mDraft = {};
@@ -28,7 +27,7 @@ function timeline() {
   const rl = track('rl'), sh = track('sh'), cd = track('cd'), sf = track('sf'), ct = track('ct'), sb = track('sb');
   for (let t = 0; t <= D; t += 5) { const d = document.createElement('div'); d.className = 'mtick'; d.style.left = pct(t); d.textContent = t + 's'; rl.appendChild(d); }
   E.shots.forEach((s, i) => {
-    const b = blk(sh, (s.pip ? 'pip' : 'speak') + (s.mark ? ' m-' + s.mark : ''), s.s, s.e, (i + 1) + ' ' + s.title, () => { E.seek(s.s); select(s.id, true); });
+    const b = blk(sh, (s.pip ? 'pip' : 'speak'), s.s, s.e, (i + 1) + ' ' + s.title, () => { E.seek(s.s); select(s.id, true); });
     b.dataset.uid = s.id; b.setAttribute('aria-label', '跳到镜头 ' + (i + 1));
     blk(sb, 'sub', s.s, s.e, s.sub, () => { E.seek(s.s); select(s.id, true); });
   });
@@ -69,7 +68,7 @@ window.renderMEdit = () => {
   const box = $('m-list'), keep = box.scrollLeft; box.innerHTML = '';
   if (!E.shots.some(s => s.id === E.sel)) E.sel = E.shots[0].id;
   E.shots.forEach((s, i) => {
-    const el = document.createElement('article'); el.className = 'mc' + (E.fresh === s.id ? ' new' : ''); el.dataset.uid = s.id;
+    const el = document.createElement('article'); el.className = 'mc'; el.dataset.uid = s.id;
     const sf = sfxOf(s);
     el.innerHTML = frameHtml(s, i, 'mc-frame') + '<div class="mc-body"><h3>' + s.title + '</h3><span class="mc-time">' + s.s.toFixed(1) + '–' + s.e.toFixed(1) + ' 秒</span>' +
       (sf.length ? '<div class="mc-sfx">' + sf.map(x => '<button class="sfx" data-k="' + x.k + '">▶ ' + P.sfxName[x.k].replace(/（.*/, '') + '</button>').join('') + '</div>' : '') +
@@ -77,7 +76,7 @@ window.renderMEdit = () => {
     el.addEventListener('click', ev => { if (!ev.target.closest('.sfx')) { E.seek(s.s); select(s.id, true); openSheet(s.id); } });
     box.appendChild(el);
   });
-  E.fresh = 0; select(E.sel, false); box.scrollLeft = keep;
+  select(E.sel, false); box.scrollLeft = keep;
   if (E.mOpen) renderSheet(); else sheetEl().hidden = true;
 };
 
@@ -106,14 +105,10 @@ function renderSheet() {
   sh.innerHTML = '<header class="ms-top"><button class="m-back" id="ms-close" aria-label="关闭，回到镜头卡片" title="关闭"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button><h2>' + s.title + '</h2></header>' +
     '<div class="ms-body">' + frameHtml(s, i, 'ms-frame') + '<div class="ms-meta"><span class="mc-time">' + s.s.toFixed(1) + '–' + s.e.toFixed(1) + ' 秒</span></div>' +
     (sf.length ? '<div class="mc-sfx">' + sf.map(x => '<button class="sfx" data-k="' + x.k + '">▶ ' + x.t.toFixed(1) + 's ' + P.sfxName[x.k] + '</button>').join('') + '</div>' : '') +
-    '<p class="mc-sub">' + s.sub + '</p><h4>镜头状态</h4><div class="mc-marks">' + MARKS.map(m => '<button class="' + m + (s.mark === m ? ' on' : '') + '" data-mark="' + m + '">' + m + '</button>').join('') + '</div>' +
+    '<p class="mc-sub">' + s.sub + '</p>' +
     '<h4>意见</h4><div class="notes">' + (notes.length ? notes.map(window.noteHtml).join('') : '<p class="ms-empty">还没有意见，在下面写一条。</p>') + '</div>' +
     '<div class="mc-comp"><input aria-label="给镜头 ' + (i + 1) + ' 写意见" placeholder="给这一镜写意见" value="' + esc(E.mDraft[s.id] || '') + '"><button class="btn mc-send">发送</button></div></div>';
   sh.querySelector('#ms-close').onclick = closeSheet;
-  sh.querySelectorAll('[data-mark]').forEach(b => b.onclick = () => {
-    s.mark = s.mark === b.dataset.mark ? '' : b.dataset.mark; E.render();
-    window.toast(s.mark ? '镜头 ' + (i + 1) + ' 标为“' + s.mark + '”' : '已取消标记');
-  });
   sh.querySelectorAll('.reply button').forEach(b => b.onclick = () => {
     const v = b.previousElementSibling.value.trim(); if (!v) return window.toast('先写下回答');
     const n = notes[+b.dataset.k]; n.reply = v; n.state = '待处理'; E.render(); window.toast('已回答，变回“待处理”');

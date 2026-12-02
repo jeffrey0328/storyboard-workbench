@@ -66,7 +66,7 @@ with sync_playwright() as p:
         check(E(pg, "document.getElementById('m-list').scrollLeft") > ll + 100 and (E(pg, "window.E.t"), E(pg, "window.E.sel")) == s0, "%s window: dragging the shot cards with the mouse browses them and leaves the timeline alone" % tag)
         pg.locator(".mc .mc-frame").nth(2).click(); pg.wait_for_timeout(900)
         fr_, ap = box(pg, "#m-full"), box(pg, "#m-edit")
-        check(pg.locator("#m-full .mc-marks button").first.is_visible() and abs(fr_["width"] - ap["width"]) < 1 and abs(fr_["height"] - ap["height"]) < 1, "%s window: tapping a card opens the full-screen page in the scaled frame" % tag)
+        check(pg.locator("#m-full .mc-comp input").first.is_visible() and abs(fr_["width"] - ap["width"]) < 1 and abs(fr_["height"] - ap["height"]) < 1, "%s window: tapping a card opens the full-screen page in the scaled frame" % tag)
         pg.locator("#m-full .mc-comp input").fill("缩放后也能写"); pg.locator("#m-full .mc-send").click(); pg.wait_for_timeout(300)
         check("缩放后也能写" in E(pg, "JSON.stringify(window.E.notes)"), "%s window: writing and sending a note works in the scaled frame" % tag)
         shot(pg, "phone-frame-expanded-" + tag)
