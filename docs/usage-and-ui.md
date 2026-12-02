@@ -14,7 +14,8 @@ Result of the alignment interview on 2026-12-02 (five rounds of questions with t
 ## What each part is for
 
 - Timeline: keep all five tracks (picture, cards, sound, cuts, subtitles). It is for viewing and locating only and cannot be edited (user, 2026-12-02); shots are edited on the shot cards.
-- Shot card, sound buttons, sound audition panel, follow-scroll, notes box: keep as they are. The user named nothing in the current page as annoying, so the inside of an edit keeps its current dark look, and the priority there is that information reads clearly.
+- Shot card, sound buttons, follow-scroll: keep as they are. The inside of an edit keeps its current dark look, and the priority there is that information reads clearly.
+- Changed 2026-12-02 (user, on the prototype): the separate sound audition panel under the video is removed (the sound buttons on cards and timeline stay); on a shot card, notes show only a count of unread new notes, and opening them covers the whole page (same as on the phone); the video column and the shot-card column swap width by mouse position (mouse over the video side widens the video and narrows the cards; mouse over the cards side restores the current layout).
 - Shot status marks (to-change, changed, approved) were first chosen, then taken out for now (user, 2026-12-02: "镜头状态先去掉"). Nothing else was chosen: no before/after comparison and no whole-video comment.
 
 ## Several edits
