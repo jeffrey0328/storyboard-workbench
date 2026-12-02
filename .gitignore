@@ -1,0 +1,6 @@
+edits/*
+!edits/README.md
+!edits/index.example.js
+*.mp4
+*.mov
+node_modules/
