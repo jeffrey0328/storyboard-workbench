@@ -15,7 +15,7 @@ Result of the alignment interview on 2026-12-02 (five rounds of questions with t
 
 - Timeline: keep all five tracks (picture, cards, sound, cuts, subtitles). It is for viewing and locating only and cannot be edited (user, 2026-12-02); shots are edited on the shot cards.
 - Shot card, sound buttons, sound audition panel, follow-scroll, notes box: keep as they are. The user named nothing in the current page as annoying, so the inside of an edit keeps its current dark look, and the priority there is that information reads clearly.
-- Add: a status mark on each shot (to-change, changed, approved). Nothing else was chosen: no before/after comparison and no whole-video comment.
+- Shot status marks (to-change, changed, approved) were first chosen, then taken out for now (user, 2026-12-02: "镜头状态先去掉"). Nothing else was chosen: no before/after comparison and no whole-video comment.
 
 ## Several edits
 
@@ -33,8 +33,8 @@ Result of the alignment interview on 2026-12-02 (five rounds of questions with t
 
 ## Editing inside the page
 
-- Editable: shot start and end times, shot order, adding and removing shots. Not chosen: card text, subtitles, sound-effect points.
-- One way only (user, 2026-12-02): on the shot card, type start and end seconds, with up, down, delete and add-after buttons. The timeline is not draggable.
+- Editable: shot start and end times only. Moving, adding and removing shots were taken out for now (user, 2026-12-02: the up, down, add-after and delete buttons were removed). Not chosen: card text, subtitles, sound-effect points.
+- One way only (user, 2026-12-02): on the shot card, type start and end seconds. The timeline is not draggable.
 - Changes save automatically. No version history was chosen; an undo button next to the shot list takes a wrong change back (agent's own detail, to be checked with the user at that stage).
 - Wide screens: everything that scrolls also responds to the mouse wheel and trackpad, with a smooth transition (user, 2026-12-02).
 - Phone: a separately designed portrait layout, not the desktop page scaled down (user, 2026-12-02).
@@ -58,8 +58,8 @@ The user's answers:
 
 - D1 Hosting: an online server with footage and frames uploaded in full. For now it runs on the task-board (Stride) host; it moves to its own server later, so everything must move by copying the code and one data folder. Footage and images of people still never go into Git.
 - D2 Notes are visible to everyone signed in, each marked with its writer.
-- D3 Any signed-in person may change a shot's status (to-change, changed, approved).
-- D4 Phone: view, audition sounds, write notes, mark shot status. Creating, renaming, pinning, archiving and editing shots are computer only (hidden on narrow screens).
+- D3 Shot status (to-change, changed, approved) is taken out for now (user, 2026-12-02); the edit-level status and each note's handling state stay.
+- D4 Phone: view, audition sounds, write notes. Creating, renaming, pinning, archiving and editing shots are computer only (hidden on narrow screens).
 - D5 "New edit" asks for a name only; the edit starts as 规划中, and the agent fills video and shots later through conversation and uploads them.
 - D6 Wrong edits are recovered by undo only (within the open page); no version history.
 - D7 Long edits are deferred: not split until earlier work is done and a long edit exists.
