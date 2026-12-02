@@ -6,7 +6,7 @@ A web workbench for planning talking-head video edits: a timeline on top and one
 
 ## How to open
 
-No install and no server: open `index.html` from the project folder in a browser. The dropdown at the top switches between edits.
+No install and no server: open `index.html` from the project folder in a browser. It shows a 3D carousel of all edits; click the centre card to open that edit's storyboard page (`edit.html`), and use "← 首页" at the top left to go back. The home page searches edit names and script text; "查看全部" adds status and date filters.
 
 ## Features
 
@@ -18,7 +18,7 @@ No install and no server: open `index.html` from the project folder in a browser
 
 ## Plan
 
-Stages are built one at a time: an edit library home, editing the storyboard in the page, live preview in the browser, a render bridge, sign-in, and long videos. See [ROADMAP.md](ROADMAP.md).
+Stages are built one at a time: an edit home with sliding motion, a server with sign-in and roles, editing shots in the page, and long videos. Live preview and a render button are dropped; rendering stays in conversation. See [ROADMAP.md](ROADMAP.md) and [usage and interface decisions](docs/usage-and-ui.md).
 
 ## Adding an edit
 
