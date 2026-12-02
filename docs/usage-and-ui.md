@@ -48,15 +48,31 @@ Result of the alignment interview on 2026-12-02 (five rounds of questions with t
 - Purpose: several people use one workbench hosted online.
 - Roles: the owner can create, edit shots and archive. Invited people can only view, audition sounds and write notes.
 - Joining: the owner sends an invitation link and the invitee sets their own password.
-- Not decided: which server it runs on, and whether videos and frames are uploaded in full, uploaded only as low-quality previews, or kept local. `AGENTS.md` currently keeps footage and any image of a person on the local machine, so this must be settled before anything goes online.
+- Hosting and footage: decided, see D1 below.
+
+## Decided before the split (2026-12-02)
+
+The user's answers:
+
+- D1 Hosting: an online server with footage and frames uploaded in full. For now it runs on the task-board (Stride) host; it moves to its own server later, so everything must move by copying the code and one data folder. Footage and images of people still never go into Git.
+- D2 Notes are visible to everyone signed in, each marked with its writer.
+- D3 Any signed-in person may change a shot's status (to-change, changed, approved).
+- D4 Phone: view, audition sounds, write notes, mark shot status. Creating, renaming, pinning, archiving and editing shots are computer only (hidden on narrow screens).
+- D5 "New edit" asks for a name only; the edit starts as 规划中, and the agent fills video and shots later through conversation and uploads them.
+- D6 Wrong edits are recovered by undo only (within the open page); no version history.
+- D7 Long edits are deferred: not split until earlier work is done and a long edit exists.
+- D8 Login and invite pages: their layout comes from the clickable prototype the user picks from.
+
+Settled by the agent (technical):
+
+- T1 Server: Python 3 standard library only (no packages), one process, SQLite for accounts, invites, sessions, notes, statuses and edit metadata; each edit's content (the current `window.EDIT` fields) is a JSON file next to its media in the data folder. The data folder path comes from an environment variable.
+- T2 The server also serves the pages. Once a page is wired to the server it reads data from the server's API instead of `edits/index.js` and `edit.js`; local development runs the same server on localhost. Opening `index.html` from disk ends with that wiring.
+- T3 The agent talks to the server through one command-line script: upload an edit (data and media), wait for new notes (blocks, prints the notes and exits, so a background run wakes the agent), set a note's handling state with an optional question, mark a shot changed, resubmit an edit. It signs in with an agent token kept in a git-ignored local file.
+- T4 Side-panel use is the page opened with `?panel=1`: a note is sent as soon as it is saved. Otherwise notes stay drafts until the "send notes" button sends all of that edit's drafts.
+- T5 Accounts: the owner account is created by a server command. Invite links are single-use and expire after 7 days; the invitee sets a display name and password; passwords are hashed with scrypt; sign-in is an HttpOnly cookie for 30 days. Roles: owner and invited (abilities as in "Sign-in and hosting").
+- T6 Edit status: a new edit is 规划中; resubmitting sets 待审阅; the owner's approve sets 已通过, ask-for-changes sets 返工中. Only the owner approves or asks for changes.
+- T7 The status and date fields of Stage 1 (`status`, `created`, `updated`) carry over as edit metadata on the server.
 
 ## Still open
 
-- Where it is hosted, and where footage lives once it is online (above).
-- Login page layout, and what the invite link's sign-up page looks like.
-- Exact status words (an edit needs at least planning, waiting for review, re-cutting, approved) and who may change a shot's status.
-- Settled by the agent at Stage 1: an edit's status and dates are fields (`status`, `created`, `updated`) in its entry in `edits/index.js`; until a server exists, whoever changes the edit updates them.
-- How the side-panel callback is wired to the page's notes (technical, settled at the stage that builds it).
-- Whether an invited person's notes are visible to other invited people.
-- How the agent receives sent notes (technical, settled at the stage that builds it).
-- Long edits (10 minutes, dozens of shots) were not discussed; kept last in the plan.
+- Long edits (D7).

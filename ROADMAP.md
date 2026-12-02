@@ -12,14 +12,10 @@ The workbench is built one stage at a time. A stage is done when its check passe
 
 Dropped on 2026-12-02: live preview in the browser and the render bridge. Rendering stays in conversation with the agent.
 
-## Open questions (decide before the stage that needs them)
+## Open questions
 
-- Stage 2: which server it runs on, and whether footage goes online in full, as low-quality previews only, or stays local. `AGENTS.md` keeps footage and images of people local, so decide this first.
-- Stage 2: login page layout, the invite sign-up page, whether invited people see each other's notes, and the status words and who may change them.
-- Stage 2: how the agent receives sent notes and how the side-panel callback is wired.
-- Stage 3: whether a mistaken change is recovered by undo only or also by version history (undo planned).
-- Stage 4: not discussed with the user yet.
+Stages 2 and 3 were decided on 2026-12-02 (`docs/usage-and-ui.md` § Decided before the split). Stage 4 is deferred and not discussed yet.
 
 ## Edit data
 
-Each edit is a folder under `edits/` (see `edits/README.md`). Footage, frames and rendered videos stay local and are never committed, until the hosting question above is settled.
+Each edit is a folder under `edits/` (see `edits/README.md`). Footage, frames and rendered videos are never committed to Git. Once the server exists they are uploaded to it in full.
