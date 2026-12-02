@@ -1,0 +1,66 @@
+{
+  "task_id": 382,
+  "cwd": "D:\\ProductDev\\storyboard-workbench",
+  "summary": {
+    "all_checks_passed": true,
+    "passed_criteria": [
+      1366,
+      1367,
+      1368,
+      1369
+    ],
+    "failed_criteria": [],
+    "uncovered_criteria": [],
+    "unknown_criteria": []
+  },
+  "checks": [
+    {
+      "status": "pass",
+      "reason": "",
+      "exit": 0,
+      "duration_sec": 10.5,
+      "output_tail": "PASS carousel shows all 3 edits\nPASS card shows duration, shot count and status\nPASS counter starts at 1 / 3\nPASS arrow key moves to next\nPASS prev button moves back\nPASS dragging left moves to next\nPASS clicking the centre card opens its storyboard page\nPASS storyboard page still shows all 6 shot cards\nPASS back link returns to the home page\nPASS no page errors []",
+      "name": "首页轮播与进入、返回",
+      "type": "command",
+      "criteria": [
+        1366
+      ]
+    },
+    {
+      "status": "pass",
+      "reason": "",
+      "exit": 0,
+      "duration_sec": 8.1,
+      "output_tail": "PASS script-text search leaves only the matching edit\nPASS a sentence all three edits contain keeps all three\nPASS name search leaves only the matching edit\nPASS no match shows the empty message\nPASS search shows one removable tag\nPASS clicking the tag clears the search\nPASS no page errors []",
+      "name": "首页搜索与小标签",
+      "type": "command",
+      "criteria": [
+        1367
+      ]
+    },
+    {
+      "status": "pass",
+      "reason": "",
+      "exit": 0,
+      "duration_sec": 10.2,
+      "output_tail": "PASS wall shows 3 tiles\nPASS status filter keeps one edit\nPASS custom date range keeps the two edits inside it\nPASS date grouping shows several groups\nPASS matched words are highlighted\nPASS hovering a tile cycles its frames\nPASS filter is kept when going back to the carousel\nPASS no page errors []",
+      "name": "查看全部页筛选、摆法、高亮、轮换画面",
+      "type": "command",
+      "criteria": [
+        1368
+      ]
+    },
+    {
+      "status": "pass",
+      "reason": "",
+      "exit": 0,
+      "duration_sec": 6.5,
+      "output_tail": "PASS home fades out gradually (opacity 0.28 mid-way)\nPASS home slides out before opening an edit\nPASS edit page slides in (opacity 0.99 just after load)\nPASS reduced motion: switch is instant (opacity 0.00)\nPASS no page errors []",
+      "name": "过渡动效与减少动效",
+      "type": "command",
+      "criteria": [
+        1369
+      ]
+    }
+  ]
+}
