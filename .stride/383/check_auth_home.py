@@ -53,7 +53,7 @@ with sync_playwright() as p:
     check(pg.locator(".cv:not(.gone)").count() == 1, "search narrows the carousel")
     pg.fill("#q", "")
 
-    pg.click('[data-role="invited"]'); pg.wait_for_timeout(300)
+    pg.evaluate("document.querySelector('[data-role=invited]').click()"); pg.wait_for_timeout(300)
     check(not any(pg.is_visible(s) for s in ("#new-edit", "#tg-arch", "#acts .own")), "invited person sees no new/archive/rename/pin controls")
     pg.click("#avatar"); check(not pg.is_visible("#mk-invite"), "invited person cannot generate invite links")
     b.close()

@@ -20,7 +20,7 @@ window.renderMHome = reset => {
   feed.innerHTML = '';
   l.forEach(e => {
     const b = document.createElement('button'); b.type = 'button'; b.className = 'm-card' + (e.pinned ? ' pin' : '');
-    b.innerHTML = '<div class="cover" style="background:' + cover(e.hue) + '"></div><div class="tags">' + (e.pinned ? '<span class="tag">置顶</span>' : '') + '</div>' +
+    b.innerHTML = '<div class="cover" style="background:' + cover(e.hue) + '"><div class="tags">' + (e.pinned ? '<span class="tag">置顶</span>' : '') + '</div></div>' +
       '<div class="info"><h3></h3><span class="sub"></span><span class="st s-' + e.status + '">' + e.status + '</span></div>';
     b.querySelector('h3').textContent = e.title;
     b.querySelector('.sub').textContent = e.shots ? e.shots + ' 镜 · ' + e.dur + ' · ' + e.updated : '还没有镜头 · ' + e.updated;
@@ -28,8 +28,9 @@ window.renderMHome = reset => {
     feed.appendChild(b);
   });
   $('m-none').hidden = l.length > 0;
-  if (reset) feed.scrollTop = 0;
+  if (reset) feed.scrollLeft = 0;
 };
+window.dragCarousel($('m-feed'), '.m-card');
 $('m-q').addEventListener('input', () => { M.q = $('m-q').value; window.renderMHome(true); });
 $('m-avatar').onclick = () => { $('m-menu').hidden = false; };
 $('m-menu-x').onclick = () => { $('m-menu').hidden = true; };

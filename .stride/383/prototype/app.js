@@ -37,10 +37,19 @@ new ResizeObserver(() => {
   app.classList.toggle('narrow', n);
   show(S.screen); fire('layoutchange');
 }).observe(app);
+const phoneBox = $('phone'), frame = $('frame');
+const fit = () => {
+  const framed = document.body.classList.contains('phone') && innerWidth >= 500;
+  const k = framed ? Math.min(1, (frame.clientWidth - 56) / 390, (frame.clientHeight - 56) / 844) : 1;
+  phoneBox.style.setProperty('--k', k.toFixed(4));
+};
+window.scaleK = () => app.offsetWidth ? app.getBoundingClientRect().width / app.offsetWidth : 1;
+new ResizeObserver(fit).observe(frame);
 document.querySelectorAll('[data-width]').forEach(b => b.onclick = () => {
-  document.body.classList.toggle('phone', b.dataset.width === 'phone');
+  document.body.classList.toggle('phone', b.dataset.width === 'phone'); fit();
   document.querySelectorAll('[data-width]').forEach(x => x.classList.toggle('on', x === b));
 });
+$('proto-t').onclick = () => { const o = $('proto').classList.toggle('open'); $('proto-t').setAttribute('aria-expanded', o); };
 
 /* ---------- 身份 ---------- */
 function setRole(r) {
@@ -125,7 +134,8 @@ function enter(role) {
   const r = card.getBoundingClientRect();
   const clone = card.cloneNode(true); clone.removeAttribute('id'); clone.classList.add('shrink', 'shrinking');
   clone.querySelectorAll('[id]').forEach(n => n.removeAttribute('id'));
-  Object.assign(clone.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px', borderRadius: '22px' });
+  const k = window.scaleK();
+  Object.assign(clone.style, { left: r.left + 'px', top: r.top + 'px', width: r.width / k + 'px', height: r.height / k + 'px', borderRadius: '22px', transformOrigin: '0 0', transform: 'scale(' + k + ')' });
   document.body.appendChild(clone);
   card.style.visibility = 'hidden';
   auth.style.zIndex = 10;
@@ -133,8 +143,8 @@ function enter(role) {
   show('home'); auth.classList.remove('off'); auth.classList.add('leaving');
   const t = av.getBoundingClientRect();
   const anim = clone.animate([
-    { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px', borderRadius: '22px' },
-    { left: t.left + 'px', top: t.top + 'px', width: t.width + 'px', height: t.height + 'px', borderRadius: '50%' }
+    { left: r.left + 'px', top: r.top + 'px', width: r.width / k + 'px', height: r.height / k + 'px', borderRadius: '22px' },
+    { left: t.left + 'px', top: t.top + 'px', width: t.width / k + 'px', height: t.height / k + 'px', borderRadius: '50%' }
   ], { duration: 650, easing: 'cubic-bezier(.34,1.25,.5,1)', fill: 'forwards' });
   anim.onfinish = () => {
     clone.remove();

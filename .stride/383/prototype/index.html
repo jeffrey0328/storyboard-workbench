@@ -28,9 +28,10 @@
     <button class="pb" id="demo-agent">让智能体处理意见</button><button class="pb" id="demo-resubmit">智能体重新提交</button>
   </span>
   <span class="note">只用假数据，不接后台，任何内容都不会保存</span>
+  <button id="proto-t" type="button" aria-label="展开原型控制条" aria-expanded="false"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
 </div>
 
-<div id="frame"><div id="app" class="role-owner">
+<div id="frame"><div id="phone"><div id="statusbar" aria-hidden="true"><b>9:41</b><i class="sb-notch"></i><span class="sb-r"><svg viewBox="0 0 18 12" width="18" height="12" fill="currentColor"><rect x="0" y="8" width="3" height="4" rx="1"/><rect x="5" y="5.5" width="3" height="6.5" rx="1"/><rect x="10" y="3" width="3" height="9" rx="1"/><rect x="15" y="0" width="3" height="12" rx="1"/></svg><svg viewBox="0 0 28 12" width="26" height="12" fill="none" stroke="currentColor"><rect x=".5" y=".5" width="23" height="11" rx="3.5"/><rect x="2.5" y="2.5" width="16" height="7" rx="2" fill="currentColor" stroke="none"/><path d="M26 4v4" stroke-width="2" stroke-linecap="round"/></svg></span></div><div id="app" class="role-owner">
 
   <section id="auth" class="screen" data-mode="login" data-layout="1">
     <div class="deco">
@@ -175,14 +176,13 @@
       <div class="m-tlscroll" id="m-tlscroll"><div class="m-tlin" id="m-tlin"></div></div>
     </div>
     <div class="m-car" id="m-list" aria-label="镜头卡片，左右滑动切换镜头"></div>
-    <div class="m-comp" id="m-comp"><span class="m-target" id="m-target">镜头 1</span><input id="m-note" placeholder="给这一镜写意见" aria-label="给选中的镜头写意见"><button class="btn" id="m-send">发送</button></div>
   </section>
 
   <div class="mask" id="mask" hidden>
     <form class="dlg" id="dlg"><h3 id="dlg-t"></h3><input id="dlg-in" aria-label="名字"><div class="row2"><button class="btn" type="submit">确定</button><button class="ghost" type="button" id="dlg-x">取消</button></div></form>
   </div>
   <div id="toast" role="status"></div>
-</div></div>
+</div></div></div>
 
 <script src="data.js"></script>
 <script src="app.js"></script>
@@ -192,6 +192,7 @@
 <script src="notes.js"></script>
 <script src="play.js"></script>
 <script src="wheel.js"></script>
+<script src="drag.js"></script>
 <script src="mauth.js"></script>
 <script src="mhome.js"></script>
 <script src="medit.js"></script>

@@ -36,7 +36,8 @@ function renderHome(reset) {
     n.classList.toggle('cur', o === 0);
     n.classList.toggle('gone', Math.abs(o) > 2);
     n.style.zIndex = 10 - Math.abs(o);
-    n.style.transform = 'translate(-50%,-50%) translateX(' + (o * 56) + '%) translateZ(' + (-Math.abs(o) * 160) + 'px) rotateY(' + (-o * 30) + 'deg)';
+    n.style.filter = 'brightness(' + (1 - 0.2 * Math.min(2, Math.abs(o))) + ')';
+    n.style.transform = 'translate(-50%,-50%) translateX(' + (o * 128) + '%) translateZ(' + (-Math.abs(o) * 150) + 'px) rotateY(' + (-o * 24) + 'deg) scale(' + (o === 0 ? 1.08 : 0.92) + ')';
     n.tabIndex = o === 0 ? 0 : -1;
   });
   $('empty').classList.toggle('hide', l.length > 0);

@@ -74,7 +74,7 @@ window.openEditor = e => {
   $('undo').disabled = true; $('saved').textContent = '改起止、换顺序、删除、新增都在下面的卡片里做；改动自动保存，撤销只在打开期间有效';
   E.render(); window.renderStatus();
   const ed = $(window.isNarrow() ? 'm-edit' : 'edit'); ed.classList.add('entering'); setTimeout(() => ed.classList.remove('entering'), 520);
-  $('shots').scrollTop = 0; $('m-list').scrollLeft = 0; E.sel = E.shots[0].id;
+  $('shots').scrollTop = 0; $('m-list').scrollLeft = 0; E.sel = E.shots[0].id; E.mOpen = 0; E.mDraft = {};
 };
 document.addEventListener('rolechange', () => { if (E.edit) E.render(); });
 document.addEventListener('layoutchange', () => { if (E.edit) { E.render(); window.renderStatus(); } });

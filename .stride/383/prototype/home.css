@@ -18,7 +18,7 @@
 .invite .btn,.invite .ghost{padding:4px 12px;font-size:13px}
 
 #stage{flex:1;min-height:0;position:relative;perspective:1400px;overflow:hidden;touch-action:pan-y;user-select:none}
-.cv{position:absolute;left:50%;top:50%;width:min(250px,56%);height:min(400px,86%);margin:0;padding:0;border:1px solid var(--line);border-radius:18px;background:var(--panel);overflow:hidden;text-align:left;display:flex;flex-direction:column;transition:transform .6s var(--spring),opacity .45s var(--ease)}
+.cv{position:absolute;left:50%;top:50%;width:min(240px,52%);height:min(380px,80%);margin:0;padding:0;border:1px solid var(--line);border-radius:18px;background:var(--panel);overflow:hidden;text-align:left;display:flex;flex-direction:column;transition:transform .6s var(--spring),opacity .45s var(--ease),filter .45s}
 .cv.gone{opacity:0;pointer-events:none}
 .cv.cur{border-color:var(--gold);box-shadow:0 18px 50px #0009}
 .cv.arch{filter:grayscale(.8)}

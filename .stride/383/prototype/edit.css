@@ -92,4 +92,6 @@
 
 .tlscroll,.tlscroll *{cursor:grab}
 .tlscroll.panning,.tlscroll.panning *{cursor:grabbing}
+.tlscroll.near,.tlscroll.near *,.tlscroll.scrubbing,.tlscroll.scrubbing *{cursor:ew-resize}
+.tlscroll.near .head,.tlscroll.scrubbing .head{background:var(--gold);width:4px;margin-left:-1px;box-shadow:0 0 8px var(--gold)}
 .tlscroll{user-select:none}

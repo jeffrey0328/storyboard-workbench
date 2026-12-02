@@ -12,6 +12,12 @@ with sync_playwright() as p:
     # carousel wheel
     login(pg)
     check(pg.inner_text("#count") == "1 / 5", "home starts at 1 / 5")
+    pg.wait_for_timeout(700)
+    cur, nxt = pg.locator(".cv.cur").bounding_box(), pg.locator(".cv:not(.gone):not(.cur)").nth(0).bounding_box()
+    check(nxt["x"] - (cur["x"] + cur["width"]) > 24, "desktop carousel: clear gap between the centre card and its neighbour (%d px)" % (nxt["x"] - (cur["x"] + cur["width"])))
+    check(cur["height"] > nxt["height"] * 1.05, "centre card is larger than the side cards (3D depth kept)")
+    side = pg.locator(".cv:not(.gone):not(.cur)").nth(0).inner_text()
+    check("产品发布口播" in side and "11 镜" in side and "返工中" in side, "a side card's title, shot count and status are all readable")
     box = pg.locator("#stage").bounding_box()
     pg.mouse.move(box["x"] + box["width"] / 2, box["y"] + 200)
     pg.mouse.wheel(0, 120); pg.wait_for_timeout(800)
@@ -56,6 +62,29 @@ with sync_playwright() as p:
     pg.locator("#t-shots .blk").nth(2).click(); pg.wait_for_timeout(200)
     check(abs(E(pg, "window.E.t") - 13) < 0.05, "clicking a timeline block jumps the playhead there")
     pg.locator(".mk").first.click()
+    E(pg, "(%s.scrollLeft = 0)" % sc)
+
+    # playhead scrubbing: near the line drags the playhead, elsewhere pans
+    E(pg, "window.E.seek(13)"); E(pg, "(document.getElementById('tlscroll').scrollLeft = 0)"); pg.wait_for_timeout(300)
+    hx = lambda: pg.locator("#t-shots .head").bounding_box()["x"] + 1
+    tb = pg.locator("#tlscroll").bounding_box(); y = tb["y"] + 80
+    pg.mouse.move(hx() + 6, y); pg.wait_for_timeout(150)
+    check("near" in E(pg, "%s.className" % sc) and E(pg, "getComputedStyle(document.querySelector('#t-shots .head')).backgroundColor") == "rgb(244, 201, 93)" and E(pg, "getComputedStyle(%s).cursor" % sc) == "ew-resize", "the playhead line lights up gold (hand turns into a resize cursor) when the mouse is within 10 px")
+    shot(pg, "edit-playhead-hover")
+    pg.mouse.move(hx() + 40, y); pg.wait_for_timeout(150)
+    check("near" not in E(pg, "%s.className" % sc), "the line does not light up when the mouse is 40 px away")
+    l0, t13 = E(pg, "%s.scrollLeft" % sc), E(pg, "window.E.t")
+    pg.mouse.move(hx() + 4, y); pg.mouse.down(); pg.mouse.move(hx() + 60, y, steps=4)
+    check("scrubbing" in E(pg, "%s.className" % sc), "dragging from the line is a playhead drag")
+    pg.mouse.move(hx() + 150, y, steps=8); pg.mouse.up(); pg.wait_for_timeout(500)
+    tn = E(pg, "window.E.t"); cur_id = E(pg, "(window.E.shots.find(s => window.E.t >= s.s && window.E.t < s.e) || {}).id")
+    check(tn > t13 + 2 and abs(E(pg, "%s.scrollLeft" % sc) - l0) < 2, "the playhead followed the mouse (13.0 s -> %.1f s) and the timeline did not pan" % tn)
+    check(times(pg) == t0 and ids(pg) == "1,2,3,4,5,6,7,8", "scrubbing changes no shot start, end or order")
+    check(E(pg, "document.getElementById('shot%d').classList.contains('on')" % cur_id), "the shot card for the new playhead position is highlighted")
+    shot(pg, "edit-playhead-scrubbed")
+    l1 = E(pg, "%s.scrollLeft" % sc); tn1 = E(pg, "window.E.t")
+    pg.mouse.move(tb["x"] + 700, y); pg.mouse.down(); pg.mouse.move(tb["x"] + 560, y, steps=8); pg.mouse.up(); pg.wait_for_timeout(300)
+    check(E(pg, "%s.scrollLeft" % sc) > l1 + 100 and E(pg, "window.E.t") == tn1, "dragging away from the line pans the timeline and leaves the playhead alone")
     E(pg, "(%s.scrollLeft = 0)" % sc)
 
     # wheel: timeline pans left/right smoothly

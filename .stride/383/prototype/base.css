@@ -16,9 +16,27 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .pb:hover{border-color:var(--gold)}
 .pb.on{background:var(--gold);border-color:var(--gold);color:#10131a;font-weight:700}
 
-#frame{flex:1;min-height:0;display:flex;justify-content:center;background:#07090c}
-#app{position:relative;width:100%;height:100%;overflow:hidden;background:var(--bg)}
-body.phone #app{width:390px;max-width:100%;border:1px solid #3a4560;border-top:0;border-bottom:0}
+#frame{flex:1;min-height:0;position:relative;overflow:hidden;background:#07090c}
+#phone{position:absolute;inset:0}
+#app{position:absolute;inset:0;overflow:hidden;background:var(--bg)}
+#statusbar,#proto-t{display:none}
+/* 手机预览：固定 390×844 的手机屏幕，窗口放不下就整体等比缩小（--k 由 app.js 按窗口算出） */
+@media(min-width:500px){
+  body.phone #phone{inset:auto;left:50%;top:50%;width:390px;height:844px;margin:-422px 0 0 -195px;border-radius:46px;overflow:hidden;background:var(--bg);transform:scale(var(--k,1));box-shadow:0 0 0 9px #1a2030,0 0 0 10px #3a4560,0 24px 70px #000c}
+  body.phone #statusbar{display:flex;align-items:center;justify-content:space-between;position:absolute;left:0;right:0;top:0;height:28px;padding:0 26px 0 30px;font-size:13px;color:var(--text);background:#0b0e14;z-index:70}
+  body.phone #statusbar b{font-weight:700;letter-spacing:.2px}
+  body.phone #statusbar .sb-notch{position:absolute;left:50%;top:6px;width:84px;height:16px;margin-left:-42px;border-radius:999px;background:#000}
+  body.phone #statusbar .sb-r{display:inline-flex;align-items:center;gap:6px}
+  body.phone #app{top:28px}
+}
+/* 真实的窄窗口（手机浏览器）：没有外框，直接铺满；控制条收起，需要时从顶部拉下 */
+@media(max-width:499px){
+  #proto{position:fixed;left:0;right:0;top:0;z-index:300;transform:translateY(-100%);transition:transform .3s var(--ease);border-radius:0 0 12px 12px}
+  #proto.open{transform:none}
+  #proto-t{display:grid;place-items:center;position:absolute;top:100%;left:50%;margin-left:-20px;width:40px;height:14px;padding:0;background:#222a3acc;color:var(--muted);border:0;border-radius:0 0 10px 10px}
+  #proto-t svg{transition:transform .3s}
+  #proto-t[aria-expanded=true] svg{transform:rotate(180deg)}
+}
 .screen{position:absolute;inset:0;display:flex;flex-direction:column;min-height:0}
 .screen.off{display:none}
 
