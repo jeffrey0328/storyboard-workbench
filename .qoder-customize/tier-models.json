@@ -1,0 +1,12 @@
+{
+  "advanced": {
+    "model": "Qwen-4.0-Max",
+    "run": "agent"
+  },
+  "pure": [
+    {
+      "model": "Qwen-3.8-Flash",
+      "run": "agent"
+    }
+  ]
+}
