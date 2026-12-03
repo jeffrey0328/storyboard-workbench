@@ -480,6 +480,10 @@ class Handler(BaseHTTPRequestHandler):
                 return self.invite_create()
             if segs[:2] == ["api", "invites"] and len(segs) == 4 and segs[3] == "redeem":
                 return self.invite_redeem(segs[2])
+            if segs == ["api", "edits"]:
+                return self.create_edit()
+            if segs[:2] == ["api", "edits"] and len(segs) == 4 and segs[3] == "restore":
+                return self.restore_edit_handler(segs[2])
             if segs[:2] == ["api", "edits"] and len(segs) in (4, 5) and segs[3] == "comments":
                 if len(segs) == 4:
                     return self.comment_post(segs[2])
@@ -491,6 +495,8 @@ class Handler(BaseHTTPRequestHandler):
         if not self.gate("PATCH"):
             return
         segs = self.path_segments()
+        if segs is not None and segs[:2] == ["api", "edits"] and len(segs) == 3:
+            return self.patch_edit_handler(segs[2])
         if segs is not None and segs[:2] == ["api", "edits"] and len(segs) == 5 and segs[3] == "comments":
             return self.comment_patch(segs[2], segs[4])
         return self.send_json(404, {"error": "找不到"})
@@ -513,13 +519,14 @@ class Handler(BaseHTTPRequestHandler):
         con = self.store.connect()
         try:
             rows = con.execute(
-                "SELECT id, title, status, created, updated FROM edits"
-                " ORDER BY updated DESC, id ASC"
+                "SELECT id, title, status, created, updated, pinned FROM edits"
+                " WHERE archived = 0"
+                " ORDER BY pinned DESC, updated DESC, id ASC"
             ).fetchall()
         finally:
             con.close()
         edits = []
-        for edit_id, title, status, created, updated in rows:
+        for edit_id, title, status, created, updated, pinned in rows:
             data = self.store.read_edit_json(edit_id)
             if data is None:
                 duration, shot_count = None, 0
@@ -531,6 +538,7 @@ class Handler(BaseHTTPRequestHandler):
                 "id": edit_id, "title": title, "status": status,
                 "created": created, "updated": updated,
                 "duration": duration, "shot_count": shot_count,
+                "pinned": bool(pinned),
             })
         return self.send_json(200, {"edits": edits})
 
@@ -538,7 +546,7 @@ class Handler(BaseHTTPRequestHandler):
         con = self.store.connect()
         try:
             row = con.execute(
-                "SELECT title, status, created, updated FROM edits WHERE id = ?",
+                "SELECT title, status, created, updated, pinned, archived FROM edits WHERE id = ?",
                 (edit_id,),
             ).fetchone()
         finally:
@@ -548,8 +556,94 @@ class Handler(BaseHTTPRequestHandler):
         return self.send_json(200, {
             "id": edit_id, "title": row[0], "status": row[1],
             "created": row[2], "updated": row[3],
+            "pinned": bool(row[4]), "archived": bool(row[5]),
             "edit": self.store.read_edit_json(edit_id),
         })
+
+    def create_edit(self):
+        payload = self.read_json_body()
+        title = payload.get("title")
+        title = (title if isinstance(title, str) else str(title or "")).strip()
+        if not title:
+            return self.send_json(400, {"error": "请填剪辑名字"})
+        con = self.store.connect()
+        try:
+            while True:
+                edit_id = "edit-" + secrets.token_hex(4)
+                if not con.execute("SELECT 1 FROM edits WHERE id = ?", (edit_id,)).fetchone():
+                    break
+            day = today()
+            con.execute(
+                "INSERT INTO edits (id, title, status, created, updated, pinned, archived)"
+                " VALUES (?, ?, '规划中', ?, ?, 0, 0)",
+                (edit_id, title, day, day),
+            )
+            con.commit()
+        finally:
+            con.close()
+        return self.get_edit(edit_id)
+
+    def check_edit_id(self, edit_id):
+        if not EDIT_ID_RE.match(edit_id):
+            self.send_json(400, {"error": "剪辑编号不合法"})
+            return False
+        if not self.edit_exists(edit_id):
+            self.send_json(404, {"error": "找不到这条剪辑"})
+            return False
+        return True
+
+    def patch_edit_handler(self, edit_id):
+        if not self.check_edit_id(edit_id):
+            return
+        payload = self.read_json_body()
+        has_title = "title" in payload
+        has_pinned = "pinned" in payload
+        has_archived = "archived" in payload
+        if not (has_title or has_pinned or has_archived):
+            return self.send_json(400, {"error": "没有要改的内容"})
+        title = None
+        if has_title:
+            raw = payload.get("title")
+            title = (raw if isinstance(raw, str) else str(raw or "")).strip()
+            if not title:
+                return self.send_json(400, {"error": "请填剪辑名字"})
+        for key in ("pinned", "archived"):
+            if key in payload and not isinstance(payload.get(key), bool):
+                return self.send_json(400, {"error": "参数不合法"})
+        con = self.store.connect()
+        try:
+            if has_title:
+                con.execute("UPDATE edits SET title = ? WHERE id = ?", (title, edit_id))
+                data = self.store.read_edit_json(edit_id)
+                if isinstance(data, dict):
+                    data["title"] = title
+                    self.store.write_edit_json(edit_id, data)
+            if has_pinned:
+                con.execute("UPDATE edits SET pinned = ? WHERE id = ?",
+                            (1 if payload["pinned"] else 0, edit_id))
+            if has_archived:
+                con.execute("UPDATE edits SET archived = ? WHERE id = ?",
+                            (1 if payload["archived"] else 0, edit_id))
+            if has_title or has_archived:
+                con.execute("UPDATE edits SET updated = ? WHERE id = ?", (today(), edit_id))
+            con.commit()
+        finally:
+            con.close()
+        return self.get_edit(edit_id)
+
+    def restore_edit_handler(self, edit_id):
+        if not self.check_edit_id(edit_id):
+            return
+        con = self.store.connect()
+        try:
+            row = con.execute("SELECT archived FROM edits WHERE id = ?", (edit_id,)).fetchone()
+            if row and row[0]:
+                con.execute("UPDATE edits SET archived = 0, updated = ? WHERE id = ?",
+                            (today(), edit_id))
+                con.commit()
+        finally:
+            con.close()
+        return self.get_edit(edit_id)
 
     def edit_exists(self, edit_id):
         con = self.store.connect()

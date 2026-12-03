@@ -1,0 +1,53 @@
+{
+  "task_id": 386,
+  "cwd": "D:\\ProductDev\\storyboard-workbench",
+  "summary": {
+    "all_checks_passed": true,
+    "passed_criteria": [
+      1377,
+      1378,
+      1379
+    ],
+    "failed_criteria": [],
+    "uncovered_criteria": [],
+    "unknown_criteria": []
+  },
+  "checks": [
+    {
+      "status": "pass",
+      "reason": "",
+      "exit": 0,
+      "duration_sec": 1.4,
+      "output_tail": "PASS create",
+      "name": "只填名字新建与命令新建、后续补内容",
+      "type": "command",
+      "criteria": [
+        1377
+      ]
+    },
+    {
+      "status": "pass",
+      "reason": "",
+      "exit": 0,
+      "duration_sec": 1.3,
+      "output_tail": "PASS organize",
+      "name": "改名生效与置顶排序",
+      "type": "command",
+      "criteria": [
+        1378
+      ]
+    },
+    {
+      "status": "pass",
+      "reason": "",
+      "exit": 0,
+      "duration_sec": 1.6,
+      "output_tail": "PASS archive",
+      "name": "归档隐藏、命令找回与数据保留",
+      "type": "command",
+      "criteria": [
+        1379
+      ]
+    }
+  ]
+}
