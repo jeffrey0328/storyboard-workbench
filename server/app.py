@@ -7,6 +7,7 @@ import argparse
 import hashlib
 import hmac
 import json
+import math
 import os
 import re
 import secrets
@@ -101,6 +102,10 @@ def verify_password(stored, password):
 
 def today():
     return time.strftime("%Y-%m-%d")
+
+
+def plain_num(v):
+    return isinstance(v, (int, float)) and not isinstance(v, bool)
 
 
 class Store:
@@ -511,6 +516,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json(400, {"error": "剪辑编号不合法"})
             if segs[3] == "data" and len(segs) == 4:
                 return self.put_data(edit_id)
+            if segs[3] == "shots" and len(segs) == 5:
+                return self.put_shot(edit_id, segs[4])
             if segs[3] == "media":
                 return self.put_media(edit_id, segs[4:])
         return self.send_json(404, {"error": "找不到"})
@@ -641,6 +648,48 @@ class Handler(BaseHTTPRequestHandler):
                 con.execute("UPDATE edits SET archived = 0, updated = ? WHERE id = ?",
                             (today(), edit_id))
                 con.commit()
+        finally:
+            con.close()
+        return self.get_edit(edit_id)
+
+    def put_shot(self, edit_id, shot_seg):
+        if not self.check_edit_id(edit_id):
+            return
+        if not re.fullmatch(r"\d+", shot_seg):
+            return self.send_json(400, {"error": "镜头编号不合法"})
+        n = int(shot_seg)
+        data = self.store.read_edit_json(edit_id)
+        shots = data.get("shots") if isinstance(data, dict) else None
+        if not isinstance(shots, list) or n >= len(shots) or not isinstance(shots[n], dict):
+            return self.send_json(404, {"error": "找不到这个镜头"})
+        D = data.get("D")
+        if not plain_num(D):
+            return self.send_json(400, {"error": "这条剪辑还没有视频长度"})
+        payload = self.read_json_body()
+        s, e = payload.get("s"), payload.get("e")
+        if not plain_num(s) or not plain_num(e) or not math.isfinite(s) or not math.isfinite(e):
+            return self.send_json(400, {"error": "参数不合法"})
+        if s < 0:
+            return self.send_json(400, {"error": "起点不能小于 0"})
+        if s >= e:
+            return self.send_json(400, {"error": "起点必须早于终点"})
+        if e > D:
+            return self.send_json(400, {"error": "终点超出视频长度"})
+        for j, other in enumerate(shots):
+            if j == n or not isinstance(other, dict):
+                continue
+            other_s, other_e = other.get("s"), other.get("e")
+            if not plain_num(other_s) or not plain_num(other_e):
+                continue
+            if s < other_e and other_s < e:
+                return self.send_json(400, {"error": "与镜头 %d 重叠" % j})
+        shots[n]["s"] = s
+        shots[n]["e"] = e
+        self.store.write_edit_json(edit_id, data)
+        con = self.store.connect()
+        try:
+            con.execute("UPDATE edits SET updated = ? WHERE id = ?", (today(), edit_id))
+            con.commit()
         finally:
             con.close()
         return self.get_edit(edit_id)
