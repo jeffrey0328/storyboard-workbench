@@ -16,7 +16,7 @@
       "status": "pass",
       "reason": "",
       "exit": 0,
-      "duration_sec": 32.9,
+      "duration_sec": 32.3,
       "output_tail": "PASS deliver",
       "name": "意见送达与等待唤醒",
       "type": "command",
