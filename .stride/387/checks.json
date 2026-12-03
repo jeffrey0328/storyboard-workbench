@@ -1,0 +1,9 @@
+{
+  "task_id": 387,
+  "cwd": "../..",
+  "criteria_ids": [1380, 1382],
+  "checks": [
+    {"name": "主人改镜头起止保存且其余内容不变", "type": "command", "run": "python .stride/toolbox/check_shots.py save", "timeout_sec": 180, "criteria": [1380]},
+    {"name": "不合理改动拒绝与权限", "type": "command", "run": "python .stride/toolbox/check_shots.py reject", "timeout_sec": 180, "criteria": [1382]}
+  ]
+}
