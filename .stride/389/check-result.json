@@ -1,0 +1,66 @@
+{
+  "task_id": 389,
+  "cwd": "D:\\ProductDev\\storyboard-workbench",
+  "summary": {
+    "all_checks_passed": true,
+    "passed_criteria": [
+      1384,
+      1385,
+      1386,
+      1387
+    ],
+    "failed_criteria": [],
+    "uncovered_criteria": [],
+    "unknown_criteria": []
+  },
+  "checks": [
+    {
+      "status": "pass",
+      "reason": "",
+      "exit": 0,
+      "duration_sec": 1.5,
+      "output_tail": "PASS upload",
+      "name": "剪辑上传与同名更新",
+      "type": "command",
+      "criteria": [
+        1384
+      ]
+    },
+    {
+      "status": "pass",
+      "reason": "",
+      "exit": 0,
+      "duration_sec": 1.0,
+      "output_tail": "PASS read",
+      "name": "剪辑列表与内容读取",
+      "type": "command",
+      "criteria": [
+        1385
+      ]
+    },
+    {
+      "status": "pass",
+      "reason": "",
+      "exit": 0,
+      "duration_sec": 1.0,
+      "output_tail": "PASS media",
+      "name": "视频拖进度与截图、越界拒绝",
+      "type": "command",
+      "criteria": [
+        1386
+      ]
+    },
+    {
+      "status": "pass",
+      "reason": "",
+      "exit": 0,
+      "duration_sec": 1.5,
+      "output_tail": "PASS portable",
+      "name": "数据文件夹搬迁后仍可用",
+      "type": "command",
+      "criteria": [
+        1387
+      ]
+    }
+  ]
+}
