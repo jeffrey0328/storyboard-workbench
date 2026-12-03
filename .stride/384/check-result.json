@@ -40,7 +40,7 @@
       "status": "pass",
       "reason": "",
       "exit": 0,
-      "duration_sec": 1.8,
+      "duration_sec": 2.2,
       "output_tail": "PASS roles",
       "name": "角色权限矩阵与 Agent 口令",
       "type": "command",
