@@ -14,10 +14,36 @@ function visible() {
 }
 function mkCard(e) {
   const b = document.createElement('button'); b.type = 'button'; b.className = 'cv gone';
-  b.innerHTML = '<div class="cover"><div class="pic"></div><div class="tags"></div></div><div class="meta"><h3></h3><span class="sub"></span><br><span class="st"></span></div>';
+  b.innerHTML = '<div class="cover"><div class="pic"></div><div class="tags"></div><span class="gear own" role="button" tabindex="0" aria-label="设置" title="设置"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M19.1 4.9 17 7M7 17l-2.1 2.1"/></svg></span></div><div class="meta"><h3></h3><span class="sub"></span><br><span class="st"></span></div>';
+  const gear = b.querySelector('.gear');
+  gear.addEventListener('pointerdown', ev => ev.stopPropagation());
+  gear.addEventListener('pointerup', ev => ev.stopPropagation());
+  gear.addEventListener('click', ev => { ev.stopPropagation(); const r = gear.getBoundingClientRect(); openMenu(e, r.left, r.bottom + 4); });
+  gear.addEventListener('keydown', ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); ev.stopPropagation(); const r = gear.getBoundingClientRect(); openMenu(e, r.left, r.bottom + 4); } });
+  b.addEventListener('contextmenu', ev => { ev.preventDefault(); if (window.S.role === 'owner') openMenu(e, ev.clientX, ev.clientY); });
   b.onclick = () => { const l = visible(); if (l[H.cur] === e) openEdit(e); else { H.cur = l.indexOf(e); renderHome(); } };
   $('stage').appendChild(b); nodes.set(e.id, b); return b;
 }
+let menuEdit = null;
+const menu = $('cmenu');
+function closeMenu() { menuEdit = null; menu.hidden = true; }
+function openMenu(e, x, y) {
+  menuEdit = e; menu.querySelector('[data-act=pin]').textContent = e.pinned ? '取消置顶' : '置顶';
+  menu.hidden = false;
+  const a = $('app').getBoundingClientRect();
+  menu.style.left = Math.max(6, Math.min(x - a.left, a.width - menu.offsetWidth - 6)) + 'px';
+  menu.style.top = Math.max(6, Math.min(y - a.top, a.height - menu.offsetHeight - 6)) + 'px';
+  menu.querySelector('button').focus();
+}
+menu.addEventListener('click', async ev => {
+  const act = ev.target.dataset.act, c = menuEdit; if (!act || !c) return; closeMenu();
+  if (act === 'rename') { const v = await window.ask('改个名字', c.title); if (v) { c.title = v; renderHome(); toast('已改名'); } }
+  else if (act === 'pin') { c.pinned = !c.pinned; H.cur = visible().indexOf(c); renderHome(); toast(c.pinned ? '已置顶，排到最前面' : '已取消置顶'); }
+  else { c.archived = true; renderHome(); toast('已归档，不再出现在轮播里'); }
+});
+document.addEventListener('pointerdown', ev => { if (!menu.hidden && !menu.contains(ev.target) && !ev.target.closest('.gear')) closeMenu(); });
+document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && !menu.hidden) closeMenu(); });
+$('stage').addEventListener('wheel', closeMenu, { passive: true });
 function renderHome(reset) {
   if (window.isNarrow()) return window.renderMHome && window.renderMHome(reset);
   const l = visible();
@@ -41,14 +67,7 @@ function renderHome(reset) {
   });
   $('empty').classList.toggle('hide', l.length > 0);
   $('count').textContent = l.length ? (H.cur + 1) + ' / ' + l.length : '';
-  const c = l[H.cur], a = $('acts'); a.innerHTML = '';
-  if (c) {
-    const add = (t, cls, fn) => { const b = document.createElement('button'); b.className = 'ghost ' + cls; b.textContent = t; b.onclick = fn; a.appendChild(b); };
-    add('打开「' + c.title + '」', '', () => openEdit(c));
-    add('改名', 'own', async () => { const v = await window.ask('改个名字', c.title); if (v) { c.title = v; renderHome(); toast('已改名'); } });
-    add(c.pinned ? '取消置顶' : '置顶', 'own', () => { c.pinned = !c.pinned; H.cur = visible().indexOf(c); renderHome(); toast(c.pinned ? '已置顶，排到最前面' : '已取消置顶'); });
-    add('归档', 'own', () => { c.archived = true; renderHome(); toast('已归档，不再出现在轮播里'); });
-  }
+  closeMenu();
 }
 window.renderHome = renderHome;
 

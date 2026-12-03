@@ -29,7 +29,7 @@ with sync_playwright() as p:
     check(pg.inner_text("#count") == "1 / 5", "wheel up goes back")
     shot(pg, "home-desktop")
 
-    pg.click("#acts button:has-text('打开')"); pg.wait_for_timeout(900)
+    pg.click(".cv.cur:not(.gone) .pic"); pg.wait_for_timeout(900)
     check(pg.locator(".shot").count() == 8, "storyboard opens with 8 shot cards")
     check(E(pg, "document.documentElement.scrollHeight <= window.innerHeight + 1"), "page itself does not scroll")
     check(pg.locator("#add-shot").count() == 0 and pg.locator(".hdl").count() == 0, "no end-of-timeline add button and no drag handles on the timeline")
@@ -228,7 +228,7 @@ with sync_playwright() as p:
 
     # reduced motion: widening and the full-screen page switch without animation
     b2, g2 = open_page(p, 1280, 800, reduced=True)
-    login(g2); g2.click("#acts button:has-text('打开')"); g2.wait_for_timeout(500)
+    login(g2); g2.click(".cv.cur:not(.gone) .pic"); g2.wait_for_timeout(500)
     g2.mouse.move(100, 540); g2.wait_for_timeout(150)
     check(g2.locator(".player").bounding_box()["width"] > 600, "with reduced motion on, the video column widens straight away")
     g2.click(".shot:nth-child(3) h2"); g2.wait_for_timeout(30)
@@ -240,7 +240,7 @@ with sync_playwright() as p:
     # shorter and narrower windows: the widened layout still fits
     for (w, h) in ((1280, 700), (1000, 700)):
         b3, g3 = open_page(p, w, h)
-        login(g3); g3.click("#acts button:has-text('打开')"); g3.wait_for_timeout(500)
+        login(g3); g3.click(".cv.cur:not(.gone) .pic"); g3.wait_for_timeout(500)
         g3.mouse.move(60, h - 120); g3.wait_for_timeout(1000)
         pl, ls, vb = g3.locator(".player").bounding_box(), g3.locator(".listcol").bounding_box(), g3.locator("#vid").bounding_box()
         check(ls["width"] >= 339 and vb["height"] <= pl["height"] + 1 and abs(vb["width"] / vb["height"] - 16 / 9) < 0.03 and E(g3, "(() => { const s = document.getElementById('shots'); return s.scrollWidth <= s.clientWidth + 1; })()"), "%dx%d: widened video %.0f px, cards %.0f px, 16:9 kept, nothing overflows" % (w, h, pl["width"], ls["width"]))

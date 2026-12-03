@@ -37,7 +37,8 @@ with sync_playwright() as p:
     check(pg.locator(".shrink").count() == 0 and a["x"] > W - 80 and a["y"] < 200 and a["width"] >= 44, "avatar sits at the top right, at least 44 px")
 
     # home: its own structure
-    check(not vis(pg, "#stage") and not vis(pg, "#acts") and not vis(pg, "#new-edit"), "phone home has no carousel, no new / rename / pin / archive controls")
+    check(not vis(pg, "#stage") and not vis(pg, "#new-edit") and not vis(pg, ".cv .gear") and not vis(pg, "#cmenu")  and not vis(pg, "#q"), "phone home has no carousel, no new / rename / pin / archive controls")
+    shot(pg, "phone-home-no-controls")
     cards = pg.locator(".m-card"); c0, c1 = box(pg, ".m-card.cur"), cards.nth(1).bounding_box()
     tf = lambda i: pg.evaluate("(i) => getComputedStyle(document.querySelectorAll('.m-card')[i]).transform", i)
     check(cards.count() == 5 and "matrix3d" in tf(1) and abs(c0["x"] + c0["width"] / 2 - W / 2) < 6, "phone home is a depth carousel (%d cards): the current card is centred, the others are tilted back in 3D" % cards.count())

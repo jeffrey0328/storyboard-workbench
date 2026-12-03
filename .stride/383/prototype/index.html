@@ -64,8 +64,6 @@
   <section id="home" class="screen off" aria-label="首页">
     <header class="hd">
       <h1>分镜工作台</h1>
-      <input class="search" id="q" type="search" placeholder="搜剪辑名字" aria-label="搜索剪辑">
-      <button class="btn own" id="new-edit">＋ 新建剪辑</button>
       <div class="avwrap">
         <button class="avatar" id="avatar" aria-label="账号菜单" aria-haspopup="true"><span id="av-ch">主</span></button>
         <div class="menu" id="menu" hidden>
@@ -83,7 +81,8 @@
     </header>
     <div id="stage" class="fly"></div>
     <p id="empty" class="hide">没有符合的剪辑</p>
-    <div class="acts fly own-row" id="acts"></div>
+    <div class="tools fly"><button class="plus own" id="new-edit" aria-label="新建" title="新建"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M12 4v16M4 12h16"/></svg></button><input class="search" id="q" type="search" placeholder="搜剪辑名字" aria-label="搜索剪辑"></div>
+    <div class="cmenu own" id="cmenu" role="menu" hidden><button role="menuitem" data-act="rename">改名</button><button role="menuitem" data-act="pin">置顶</button><button role="menuitem" data-act="archive">归档</button></div>
     <div class="nav fly"><button id="prev" aria-label="上一个">‹</button><span class="sub" id="count"></span><button id="next" aria-label="下一个">›</button></div>
   </section>
 
