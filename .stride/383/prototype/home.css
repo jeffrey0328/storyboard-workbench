@@ -38,6 +38,7 @@
 .nav button:hover{border-color:var(--gold);color:var(--gold)}
 
 /* 登录后：内容带弹性飞入；动效关闭时直接出现 */
+#home{background:var(--halo)}
 #home.pre .hd>*:not(.avwrap),#home.pre .fly{opacity:0}
 #home.pre .avwrap{opacity:0}
 #home.in .hd>*:not(.avwrap){animation:rise .75s var(--spring) both}
