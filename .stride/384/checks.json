@@ -1,0 +1,10 @@
+{
+  "task_id": 384,
+  "cwd": "../..",
+  "criteria_ids": [1371, 1372],
+  "checks": [
+    {"name": "邀请与登录流程", "type": "command", "run": "python .stride/toolbox/check_auth.py invite", "timeout_sec": 180, "criteria": [1371]},
+    {"name": "未登录拒绝与密码密文存储", "type": "command", "run": "python .stride/toolbox/check_auth.py guard", "timeout_sec": 180, "criteria": [1371]},
+    {"name": "角色权限矩阵与 Agent 口令", "type": "command", "run": "python .stride/toolbox/check_auth.py roles", "timeout_sec": 300, "criteria": [1372]}
+  ]
+}
