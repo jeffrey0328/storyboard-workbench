@@ -1,0 +1,9 @@
+{
+  "task_id": 390,
+  "cwd": "../..",
+  "criteria_ids": [1388],
+  "checks": [
+    {"name": "提交审阅全流程与日期更新", "type": "command", "run": "python .stride/toolbox/check_review.py flow", "timeout_sec": 180, "criteria": [1388]},
+    {"name": "越权与不合法请求拒绝、状态不被破坏", "type": "command", "run": "python .stride/toolbox/check_review.py reject", "timeout_sec": 180, "criteria": [1388]}
+  ]
+}

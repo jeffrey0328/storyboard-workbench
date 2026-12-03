@@ -16,7 +16,7 @@
       "status": "pass",
       "reason": "",
       "exit": 0,
-      "duration_sec": 1.1,
+      "duration_sec": 1.0,
       "output_tail": "PASS save",
       "name": "主人改镜头起止保存且其余内容不变",
       "type": "command",
