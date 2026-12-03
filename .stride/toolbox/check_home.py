@@ -11,6 +11,9 @@ from playwright.sync_api import sync_playwright
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 TMP = pathlib.Path(__file__).resolve().parent / "_tmp_home_check"
 SAMPLE = ROOT / "edits" / "ai-talk-sample"
+# Task 391 adds a fake login gate; seed a signed-in owner so these feature checks
+# run on the home page itself. Harmless on the pre-391 page (key is ignored).
+SEED = "localStorage.setItem('sb-session', JSON.stringify({role:'owner',name:'主人（你）'}));"
 fails = []
 
 
@@ -107,8 +110,14 @@ def view_all(pg, url):
     check(visible(pg) == 1 and pg.locator("#chips .chip").count() == 1, "filter is kept when going back to the carousel")
 
 
+def page(b, **kw):
+    ctx = b.new_context(**kw)
+    ctx.add_init_script(SEED)
+    return ctx.new_page()
+
+
 def transition(b, url):
-    pg = b.new_page(viewport={"width": 1280, "height": 800})
+    pg = page(b, viewport={"width": 1280, "height": 800})
     pg.goto(url); pg.wait_for_timeout(1200)
     pg.click("#open-all"); pg.wait_for_timeout(120)
     op = float(pg.evaluate("getComputedStyle(document.getElementById('home')).opacity"))
@@ -120,10 +129,11 @@ def transition(b, url):
     pg.wait_for_timeout(500)
     pg.wait_for_function("location.href.includes('edit.html')")
     pg.wait_for_timeout(80)
-    op = float(pg.evaluate("getComputedStyle(document.querySelector('body > header')).opacity"))
+    # pre-391 edit page animates body > header; the 391 layout animates #edit itself
+    op = float(pg.evaluate("getComputedStyle(document.querySelector('body > header') || document.getElementById('edit')).opacity"))
     check(op < 1, "edit page slides in (opacity %.2f just after load)" % op)
     pg.close()
-    rm = b.new_context(reduced_motion="reduce", viewport={"width": 1280, "height": 800}).new_page()
+    rm = page(b, reduced_motion="reduce", viewport={"width": 1280, "height": 800})
     rm.goto(url); rm.wait_for_timeout(1000)
     rm.click("#open-all"); rm.wait_for_timeout(120)
     op = float(rm.evaluate("getComputedStyle(document.getElementById('home')).opacity"))
@@ -143,7 +153,7 @@ def main():
             if group == "transition":
                 transition(b, url)
             else:
-                pg = b.new_page(viewport={"width": 1280, "height": 800})
+                pg = page(b, viewport={"width": 1280, "height": 800})
                 pg.on("pageerror", lambda e: errs.append(str(e)))
                 {"carousel": carousel, "search": search, "all": view_all}[group](pg, url)
             b.close()
