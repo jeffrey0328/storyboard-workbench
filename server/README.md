@@ -35,6 +35,14 @@ Create an agent upload token (the token is printed once to stdout; only its hash
 - Every other route needs a session cookie or an agent token; anonymous requests get 401, wrong roles get 403.
 - Roles: owner — everything (uploads, invites, comments, and the later edit/review routes); invited — read edits and media, write own comments; agent — upload edit data and media, read and mark comments, and the later restore/submit routes.
 
+## Edit management
+
+- `POST /api/edits` (owner, agent) with `{"title": "..."}` creates an empty edit: server-generated id `edit-<8 hex>`, status `规划中`, created and updated today, no `edit.json` yet. A blank title gets 400.
+- `PATCH /api/edits/<id>` (owner only) accepts `title`, `pinned`, `archived` (the last two must be JSON booleans); nothing recognizable gets 400. Renaming also updates `edit.json` when it exists. Pinning alone does not touch `updated`; renaming or archiving sets it to today. Archiving deletes no files, media or comments.
+- `POST /api/edits/<id>/restore` (owner, agent) un-archives the edit and bumps `updated`; already-unarchived is a harmless 200.
+- `GET /api/edits` lists only unarchived edits, pinned first, then most recently updated first; entries carry `pinned`. There is no show-archived query switch. `GET /api/edits/<id>` adds the `pinned` and `archived` booleans and still serves archived edits.
+- Commands: `python tools/sbw.py new --title NAME` creates an edit and prints only the new id; `python tools/sbw.py restore <id>` brings an archived edit back.
+
 ## Comments
 
 Signed-in people (owner, invited) leave per-shot notes on an edit; the agent reads and marks them.
