@@ -5,3 +5,4 @@ edits/*
 *.mov
 node_modules/
 __pycache__/
+tools/sbw-token.txt

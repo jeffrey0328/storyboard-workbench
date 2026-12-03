@@ -1,7 +1,8 @@
 """Agent 命令行：把本机一条剪辑（分镜数据、视频、截图）整条上传到工作台后台。
 
 用法：python tools/sbw.py [--server URL] push <剪辑文件夹>
---server 缺省时读环境变量 SBW_SERVER。只用 Python 标准库，读 edit.js 用本机 node。
+--server 缺省时读环境变量 SBW_SERVER。Agent 口令按优先级取：环境变量 SBW_TOKEN、
+SBW_TOKEN_FILE 指向的文件、tools/sbw-token.txt。只用 Python 标准库，读 edit.js 用本机 node。
 """
 import argparse
 import http.client
@@ -30,6 +31,23 @@ def die(msg):
     sys.exit(1)
 
 
+def resolve_token():
+    token = (os.environ.get("SBW_TOKEN") or "").strip()
+    if token:
+        return token
+    token_file = os.environ.get("SBW_TOKEN_FILE") or os.path.join(
+        os.path.dirname(os.path.abspath(__file__)), "sbw-token.txt")
+    try:
+        with open(token_file, "r", encoding="utf-8") as f:
+            token = f.readline().strip()
+    except OSError:
+        token = ""
+    if not token:
+        die("未找到 Agent 口令：请设置环境变量 SBW_TOKEN 或 SBW_TOKEN_FILE，"
+            "或把口令写入 tools/sbw-token.txt")
+    return token
+
+
 def read_window(js_path, var):
     script = NODE_TEMPLATE.replace("{VAR}", var)
     try:
@@ -44,11 +62,12 @@ def read_window(js_path, var):
         die("读取 %s 失败：输出不是合法 JSON" % js_path)
 
 
-def put_json(server, path, payload):
+def put_json(server, token, path, payload):
     url = server + path
     body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
     req = urllib.request.Request(url, data=body, method="PUT")
     req.add_header("Content-Type", "application/json; charset=utf-8")
+    req.add_header("Authorization", "Bearer " + token)
     try:
         with urllib.request.urlopen(req, timeout=60) as resp:
             return json.loads(resp.read().decode("utf-8"))
@@ -57,7 +76,7 @@ def put_json(server, path, payload):
         die("上传 %s 失败：后台返回 %d，%s" % (path, e.code, detail))
 
 
-def stream_put_file(server, path, local_path):
+def stream_put_file(server, token, path, local_path):
     size = os.path.getsize(local_path)
     parts = urllib.parse.urlsplit(server)
     if parts.scheme == "https":
@@ -68,6 +87,7 @@ def stream_put_file(server, path, local_path):
         conn.putrequest("PUT", path)
         conn.putheader("Content-Type", "application/octet-stream")
         conn.putheader("Content-Length", str(size))
+        conn.putheader("Authorization", "Bearer " + token)
         conn.endheaders()
         with open(local_path, "rb") as f:
             while True:
@@ -109,7 +129,7 @@ def collect_media(edit_path, edit):
     return items
 
 
-def push(server, folder):
+def push(server, token, folder):
     folder = os.path.abspath(folder)
     if not os.path.isdir(folder):
         die("剪辑文件夹不存在：" + folder)
@@ -136,11 +156,11 @@ def push(server, folder):
     if missing:
         die("以下文件不存在：" + "、".join(missing))
     print("上传剪辑 %s 的分镜数据" % edit_id)
-    result = put_json(server, "/api/edits/%s/data" % edit_id, payload)
+    result = put_json(server, token, "/api/edits/%s/data" % edit_id, payload)
     if result.get("id") != edit_id:
         die("后台返回的剪辑编号不一致")
     for rel, local in media:
-        stream_put_file(server, "/api/edits/%s/media/%s" % (edit_id, rel), local)
+        stream_put_file(server, token, "/api/edits/%s/media/%s" % (edit_id, rel), local)
         print("%s %d 字节" % (rel, os.path.getsize(local)))
     print("完成")
 
@@ -160,8 +180,9 @@ def main():
     server = (args.server or os.environ.get("SBW_SERVER") or "").rstrip("/")
     if not server:
         die("未指定后台地址，请用 --server 指定，或设置环境变量 SBW_SERVER")
+    token = resolve_token()
     if args.cmd == "push":
-        push(server, args.folder)
+        push(server, token, args.folder)
 
 
 if __name__ == "__main__":
