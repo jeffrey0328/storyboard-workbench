@@ -1,12 +1,15 @@
-"""分镜工作台后台：剪辑列表、单条剪辑内容与媒体文件，数据全部放在一个数据文件夹里。
+"""分镜工作台后台：剪辑列表、单条剪辑内容与媒体文件，加账号、邀请与角色权限。
 
-启动：python server/app.py [--data DIR] [--host 127.0.0.1] [--port 8790]
+启动：python server/app.py [--data DIR] [--host 127.0.0.1] [--port 8790] [serve|create-owner|create-agent-token] [--name 名字]
 没给 --data 时读环境变量 SBW_DATA_DIR。只用 Python 标准库。
 """
 import argparse
+import hashlib
+import hmac
 import json
 import os
 import re
+import secrets
 import sqlite3
 import sys
 import tempfile
@@ -24,6 +27,61 @@ CONTENT_TYPES = {
     ".wav": "audio/wav",
 }
 CHUNK = 64 * 1024
+SESSION_COOKIE = "sbw_session"
+SESSION_TTL = 30 * 86400
+INVITE_TTL = 7 * 86400
+
+# method + path pattern -> allowed roles; "*" is one segment, trailing "..." is one or more; first hit wins
+PERMISSIONS = [
+    ("GET", ["api", "auth", "me"], ("owner", "invited", "agent")),
+    ("GET", ["api", "edits"], ("owner", "invited", "agent")),
+    ("GET", ["api", "edits", "*"], ("owner", "invited", "agent")),
+    ("GET", ["media", "*", "..."], ("owner", "invited", "agent")),
+    ("PUT", ["api", "edits", "*", "data"], ("owner", "agent")),
+    ("PUT", ["api", "edits", "*", "media", "..."], ("owner", "agent")),
+    ("POST", ["api", "invites"], ("owner",)),
+    ("POST", ["api", "edits"], ("owner", "agent")),
+    ("PATCH", ["api", "edits", "*"], ("owner",)),
+    ("POST", ["api", "edits", "*", "restore"], ("owner", "agent")),
+    ("PUT", ["api", "edits", "*", "shots", "*"], ("owner",)),
+    ("POST", ["api", "edits", "*", "review"], ("owner",)),
+    ("POST", ["api", "edits", "*", "submit"], ("owner", "agent")),
+]
+DEFAULT_ALLOWED = ("owner", "agent")
+
+
+def match_pattern(pattern, segs):
+    for i, part in enumerate(pattern):
+        if part == "...":
+            return len(segs) > i
+        if i >= len(segs):
+            return False
+        if part != "*" and part != segs[i]:
+            return False
+    return len(segs) == len(pattern)
+
+
+def token_hash(value):
+    return hashlib.sha256(value.encode("utf-8")).hexdigest()
+
+
+def hash_password(password):
+    salt = os.urandom(16)
+    dk = hashlib.scrypt(password.encode("utf-8"), salt=salt, n=16384, r=8, p=1, dklen=32)
+    return "scrypt$16384$8$1$%s$%s" % (salt.hex(), dk.hex())
+
+
+def verify_password(stored, password):
+    parts = str(stored or "").split("$")
+    if len(parts) != 6 or parts[0] != "scrypt":
+        return False
+    try:
+        want = bytes.fromhex(parts[5])
+        dk = hashlib.scrypt(password.encode("utf-8"), salt=bytes.fromhex(parts[4]),
+                            n=int(parts[1]), r=int(parts[2]), p=int(parts[3]), dklen=len(want))
+    except ValueError:
+        return False
+    return hmac.compare_digest(dk, want)
 
 
 def today():
@@ -41,6 +99,26 @@ class Store:
             "id TEXT PRIMARY KEY, title TEXT NOT NULL, status TEXT, "
             "created TEXT, updated TEXT, "
             "pinned INTEGER NOT NULL DEFAULT 0, archived INTEGER NOT NULL DEFAULT 0)"
+        )
+        con.execute(
+            "CREATE TABLE IF NOT EXISTS users ("
+            "id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL UNIQUE, "
+            "role TEXT NOT NULL, pw_hash TEXT NOT NULL, created INTEGER)"
+        )
+        con.execute(
+            "CREATE TABLE IF NOT EXISTS agent_tokens ("
+            "id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, "
+            "token_hash TEXT NOT NULL UNIQUE, created INTEGER)"
+        )
+        con.execute(
+            "CREATE TABLE IF NOT EXISTS invites ("
+            "id INTEGER PRIMARY KEY AUTOINCREMENT, token_hash TEXT NOT NULL UNIQUE, "
+            "created_by INTEGER, created INTEGER, expires INTEGER, used INTEGER, used_by INTEGER)"
+        )
+        con.execute(
+            "CREATE TABLE IF NOT EXISTS sessions ("
+            "id INTEGER PRIMARY KEY AUTOINCREMENT, token_hash TEXT NOT NULL UNIQUE, "
+            "user_id INTEGER, created INTEGER, expires INTEGER)"
         )
         con.commit()
         con.close()
@@ -89,14 +167,17 @@ class Store:
 
 class Handler(BaseHTTPRequestHandler):
     store = None
+    identity = None
     protocol_version = "HTTP/1.1"
 
     def log_message(self, fmt, *args):
         pass
 
-    def send_json(self, code, obj):
+    def send_json(self, code, obj, resp_headers=None):
         body = json.dumps(obj, ensure_ascii=False).encode("utf-8")
         self.send_response(code)
+        for name, value in resp_headers or ():
+            self.send_header(name, value)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
@@ -118,8 +199,225 @@ class Handler(BaseHTTPRequestHandler):
             return b""
         return self.rfile.read(length)
 
-    def do_GET(self):
+    def read_json_body(self):
+        try:
+            payload = json.loads(self.read_body().decode("utf-8"))
+        except (ValueError, UnicodeDecodeError):
+            return {}
+        return payload if isinstance(payload, dict) else {}
+
+    def get_cookie(self, name):
+        for part in (self.headers.get("Cookie") or "").split(";"):
+            key, _, value = part.strip().partition("=")
+            if key == name:
+                return value
+        return ""
+
+    def reject(self, code, msg):
+        if int(self.headers.get("Content-Length") or 0) > 0:
+            self.drain_body()
+        self.send_json(code, {"error": msg})
+
+    def is_public(self, method, segs):
+        if method == "POST" and segs in (["api", "auth", "login"], ["api", "auth", "logout"]):
+            return True
+        if segs[:2] == ["api", "invites"]:
+            if method == "GET" and len(segs) == 3:
+                return True
+            if method == "POST" and len(segs) == 4 and segs[3] == "redeem":
+                return True
+        return False
+
+    def resolve_identity(self):
+        auth = self.headers.get("Authorization") or ""
+        if auth.startswith("Bearer "):
+            con = self.store.connect()
+            try:
+                row = con.execute(
+                    "SELECT name FROM agent_tokens WHERE token_hash = ?",
+                    (token_hash(auth[7:].strip()),),
+                ).fetchone()
+            finally:
+                con.close()
+            if row is None:
+                self.reject(401, "Agent 口令不对")
+                return None
+            return {"role": "agent", "name": row[0]}
+        token = self.get_cookie(SESSION_COOKIE)
+        if token:
+            con = self.store.connect()
+            try:
+                row = con.execute(
+                    "SELECT users.id, users.name, users.role, sessions.expires"
+                    " FROM sessions JOIN users ON users.id = sessions.user_id"
+                    " WHERE sessions.token_hash = ?",
+                    (token_hash(token),),
+                ).fetchone()
+            finally:
+                con.close()
+            if row and row[3] and row[3] > int(time.time()):
+                return {"role": row[2], "name": row[1], "user_id": row[0]}
+        self.reject(401, "请先登录")
+        return None
+
+    def gate(self, method):
         segs = self.path_segments()
+        if segs is not None and self.is_public(method, segs):
+            self.identity = None
+            return True
+        allowed = DEFAULT_ALLOWED
+        if segs is not None:
+            for m, pattern, roles in PERMISSIONS:
+                if m == method and match_pattern(pattern, segs):
+                    allowed = roles
+                    break
+        identity = self.resolve_identity()
+        if identity is None:
+            return False
+        if identity["role"] not in allowed:
+            self.reject(403, "没有权限")
+            return False
+        self.identity = identity
+        return True
+
+    def session_cookie(self, token, max_age=SESSION_TTL):
+        return "%s=%s; HttpOnly; Path=/; Max-Age=%d; SameSite=Lax" % (
+            SESSION_COOKIE, token, max_age)
+
+    def create_session(self, con, user_id, now):
+        token = secrets.token_urlsafe(32)
+        con.execute(
+            "INSERT INTO sessions (token_hash, user_id, created, expires) VALUES (?, ?, ?, ?)",
+            (token_hash(token), user_id, now, now + SESSION_TTL),
+        )
+        return token
+
+    def auth_login(self):
+        payload = self.read_json_body()
+        name = str(payload.get("name") or "").strip()
+        password = payload.get("password")
+        password = password if isinstance(password, str) else ""
+        if not name or not password:
+            return self.send_json(400, {"error": "请输入名字和密码"})
+        con = self.store.connect()
+        try:
+            row = con.execute(
+                "SELECT id, name, role, pw_hash FROM users WHERE name = ?", (name,)
+            ).fetchone()
+            if row is None or not verify_password(row[3], password):
+                return self.send_json(401, {"error": "名字或密码不对"})
+            now = int(time.time())
+            token = self.create_session(con, row[0], now)
+            con.commit()
+        finally:
+            con.close()
+        return self.send_json(200, {"user": {"name": row[1], "role": row[2]}},
+                              [("Set-Cookie", self.session_cookie(token))])
+
+    def auth_logout(self):
+        token = self.get_cookie(SESSION_COOKIE)
+        if token:
+            con = self.store.connect()
+            try:
+                con.execute("DELETE FROM sessions WHERE token_hash = ?", (token_hash(token),))
+                con.commit()
+            finally:
+                con.close()
+        return self.send_json(200, {"ok": True},
+                              [("Set-Cookie", self.session_cookie("", 0))])
+
+    def auth_me(self):
+        return self.send_json(200, {"user": {
+            "name": self.identity["name"], "role": self.identity["role"]}})
+
+    def invite_create(self):
+        now = int(time.time())
+        token = secrets.token_urlsafe(32)
+        con = self.store.connect()
+        try:
+            con.execute(
+                "INSERT INTO invites (token_hash, created_by, created, expires) VALUES (?, ?, ?, ?)",
+                (token_hash(token), (self.identity or {}).get("user_id"), now, now + INVITE_TTL),
+            )
+            con.commit()
+        finally:
+            con.close()
+        return self.send_json(200, {"token": token, "expires_at": now + INVITE_TTL})
+
+    def invite_lookup(self, con, token):
+        return con.execute(
+            "SELECT used, expires FROM invites WHERE token_hash = ?", (token_hash(token),)
+        ).fetchone()
+
+    def invite_status(self, token):
+        con = self.store.connect()
+        try:
+            row = self.invite_lookup(con, token)
+        finally:
+            con.close()
+        if row is None:
+            return self.send_json(404, {"error": "邀请链接不存在"})
+        if row[0] is not None:
+            return self.send_json(410, {"error": "邀请链接已被使用"})
+        if row[1] <= int(time.time()):
+            return self.send_json(410, {"error": "邀请链接已过期"})
+        return self.send_json(200, {"valid": True})
+
+    def invite_redeem(self, token):
+        payload = self.read_json_body()
+        name = str(payload.get("name") or "").strip()
+        password = payload.get("password")
+        password = password if isinstance(password, str) else ""
+        if not name:
+            return self.send_json(400, {"error": "请填显示名和密码"})
+        if len(password) < 8:
+            return self.send_json(400, {"error": "密码至少 8 位"})
+        th = token_hash(token)
+        con = self.store.connect()
+        try:
+            if con.execute("SELECT 1 FROM users WHERE name = ?", (name,)).fetchone():
+                return self.send_json(400, {"error": "这个名字已经有人用了"})
+            row = self.invite_lookup(con, token)
+            if row is None:
+                return self.send_json(404, {"error": "邀请链接不存在"})
+            if row[0] is not None:
+                return self.send_json(410, {"error": "邀请链接已被使用"})
+            now = int(time.time())
+            if row[1] <= now:
+                return self.send_json(410, {"error": "邀请链接已过期"})
+            cur = con.execute(
+                "INSERT INTO users (name, role, pw_hash, created) VALUES (?, 'invited', ?, ?)",
+                (name, hash_password(password), now),
+            )
+            marked = con.execute(
+                "UPDATE invites SET used = ?, used_by = ?"
+                " WHERE token_hash = ? AND used IS NULL AND expires > ?",
+                (now, cur.lastrowid, th, now),
+            )
+            if marked.rowcount != 1:
+                con.rollback()
+                state = self.invite_lookup(con, token)
+                if state and state[0] is not None:
+                    return self.send_json(410, {"error": "邀请链接已被使用"})
+                return self.send_json(410, {"error": "邀请链接已过期"})
+            session_token = self.create_session(con, cur.lastrowid, now)
+            con.commit()
+        except sqlite3.IntegrityError:
+            con.rollback()
+            return self.send_json(400, {"error": "这个名字已经有人用了"})
+        finally:
+            con.close()
+        return self.send_json(200, {"user": {"name": name, "role": "invited"}},
+                              [("Set-Cookie", self.session_cookie(session_token))])
+
+    def do_GET(self):
+        if not self.gate("GET"):
+            return
+        segs = self.path_segments()
+        if segs is not None and segs == ["api", "auth", "me"]:
+            return self.auth_me()
+        if segs is not None and segs[:2] == ["api", "invites"] and len(segs) == 3:
+            return self.invite_status(segs[2])
         if segs is not None and segs[:2] == ["api", "edits"]:
             if len(segs) == 2:
                 return self.list_edits()
@@ -135,7 +433,29 @@ class Handler(BaseHTTPRequestHandler):
             return self.get_media(edit_id, segs[2:])
         return self.send_json(404, {"error": "找不到"})
 
+    def do_POST(self):
+        if not self.gate("POST"):
+            return
+        segs = self.path_segments()
+        if segs is not None:
+            if segs == ["api", "auth", "login"]:
+                return self.auth_login()
+            if segs == ["api", "auth", "logout"]:
+                return self.auth_logout()
+            if segs == ["api", "invites"]:
+                return self.invite_create()
+            if segs[:2] == ["api", "invites"] and len(segs) == 4 and segs[3] == "redeem":
+                return self.invite_redeem(segs[2])
+        return self.send_json(404, {"error": "找不到"})
+
+    def do_PATCH(self):
+        if not self.gate("PATCH"):
+            return
+        return self.send_json(404, {"error": "找不到"})
+
     def do_PUT(self):
+        if not self.gate("PUT"):
+            return
         segs = self.path_segments()
         if segs is not None and segs[:2] == ["api", "edits"] and len(segs) >= 4:
             edit_id = segs[2]
@@ -334,11 +654,69 @@ class Handler(BaseHTTPRequestHandler):
         return start, min(end, total - 1)
 
 
+def read_password_line():
+    raw = sys.stdin.buffer.readline()
+    if raw.endswith(b"\n"):
+        raw = raw[:-1]
+    if raw.endswith(b"\r"):
+        raw = raw[:-1]
+    return raw.decode("utf-8", "replace")
+
+
+def cmd_create_owner(store, name):
+    name = (name or "").strip()
+    if not name:
+        print("错误：请用 --name 指定主人名字", file=sys.stderr)
+        sys.exit(1)
+    password = read_password_line()
+    if len(password) < 8:
+        print("错误：密码至少 8 位", file=sys.stderr)
+        sys.exit(1)
+    con = store.connect()
+    try:
+        if con.execute("SELECT 1 FROM users WHERE role = 'owner'").fetchone():
+            print("错误：主人账号已存在", file=sys.stderr)
+            sys.exit(1)
+        try:
+            con.execute(
+                "INSERT INTO users (name, role, pw_hash, created) VALUES (?, 'owner', ?, ?)",
+                (name, hash_password(password), int(time.time())),
+            )
+            con.commit()
+        except sqlite3.IntegrityError:
+            print("错误：这个名字已经有人用了", file=sys.stderr)
+            sys.exit(1)
+    finally:
+        con.close()
+    print("主人账号已创建：%s" % name)
+
+
+def cmd_create_agent_token(store, name):
+    name = (name or "").strip()
+    if not name:
+        print("错误：请用 --name 指定口令名字", file=sys.stderr)
+        sys.exit(1)
+    token = secrets.token_urlsafe(32)
+    con = store.connect()
+    try:
+        con.execute(
+            "INSERT INTO agent_tokens (name, token_hash, created) VALUES (?, ?, ?)",
+            (name, token_hash(token), int(time.time())),
+        )
+        con.commit()
+    finally:
+        con.close()
+    print(token)
+
+
 def main():
     ap = argparse.ArgumentParser(description="分镜工作台后台")
     ap.add_argument("--data", help="数据文件夹（缺省读环境变量 SBW_DATA_DIR）")
     ap.add_argument("--host", default="127.0.0.1")
     ap.add_argument("--port", type=int, default=8790)
+    ap.add_argument("command", nargs="?", default="serve",
+                    choices=("serve", "create-owner", "create-agent-token"))
+    ap.add_argument("--name", help="create-owner 的主人名字，create-agent-token 的口令名字")
     args = ap.parse_args()
     data_dir = args.data or os.environ.get("SBW_DATA_DIR")
     if not data_dir:
@@ -346,6 +724,10 @@ def main():
         sys.exit(2)
     store = Store(data_dir)
     Handler.store = store
+    if args.command == "create-owner":
+        return cmd_create_owner(store, args.name)
+    if args.command == "create-agent-token":
+        return cmd_create_agent_token(store, args.name)
     server = ThreadingHTTPServer((args.host, args.port), Handler)
     print("后台已启动 http://%s:%d 数据文件夹 %s" % (args.host, args.port, store.data_dir))
     try:
