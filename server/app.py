@@ -489,6 +489,10 @@ class Handler(BaseHTTPRequestHandler):
                 return self.create_edit()
             if segs[:2] == ["api", "edits"] and len(segs) == 4 and segs[3] == "restore":
                 return self.restore_edit_handler(segs[2])
+            if segs[:2] == ["api", "edits"] and len(segs) == 4 and segs[3] == "submit":
+                return self.submit_edit_handler(segs[2])
+            if segs[:2] == ["api", "edits"] and len(segs) == 4 and segs[3] == "review":
+                return self.review_edit_handler(segs[2])
             if segs[:2] == ["api", "edits"] and len(segs) in (4, 5) and segs[3] == "comments":
                 if len(segs) == 4:
                     return self.comment_post(segs[2])
@@ -648,6 +652,40 @@ class Handler(BaseHTTPRequestHandler):
                 con.execute("UPDATE edits SET archived = 0, updated = ? WHERE id = ?",
                             (today(), edit_id))
                 con.commit()
+        finally:
+            con.close()
+        return self.get_edit(edit_id)
+
+    def submit_edit_handler(self, edit_id):
+        if not self.check_edit_id(edit_id):
+            return
+        if not isinstance(self.store.read_edit_json(edit_id), dict):
+            return self.send_json(400, {"error": "这条剪辑还没有内容"})
+        con = self.store.connect()
+        try:
+            con.execute("UPDATE edits SET status = '待审阅', updated = ? WHERE id = ?",
+                        (today(), edit_id))
+            con.commit()
+        finally:
+            con.close()
+        return self.get_edit(edit_id)
+
+    def review_edit_handler(self, edit_id):
+        if not self.check_edit_id(edit_id):
+            return
+        payload = self.read_json_body()
+        action = payload.get("action")
+        if action not in ("approve", "changes"):
+            return self.send_json(400, {"error": "参数不合法"})
+        con = self.store.connect()
+        try:
+            row = con.execute("SELECT status FROM edits WHERE id = ?", (edit_id,)).fetchone()
+            if not row or row[0] != "待审阅":
+                return self.send_json(400, {"error": "这条剪辑不是待审阅状态"})
+            status = "已通过" if action == "approve" else "返工中"
+            con.execute("UPDATE edits SET status = ?, updated = ? WHERE id = ?",
+                        (status, today(), edit_id))
+            con.commit()
         finally:
             con.close()
         return self.get_edit(edit_id)

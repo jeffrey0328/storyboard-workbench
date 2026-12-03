@@ -4,6 +4,7 @@
       python tools/sbw.py [--server URL] wait [--timeout 秒]
       python tools/sbw.py [--server URL] new --title <名字>
       python tools/sbw.py [--server URL] restore <剪辑编号>
+      python tools/sbw.py [--server URL] submit <剪辑编号>
 --server 缺省时读环境变量 SBW_SERVER。Agent 口令按优先级取：环境变量 SBW_TOKEN、
 SBW_TOKEN_FILE 指向的文件、tools/sbw-token.txt。只用 Python 标准库，读 edit.js 用本机 node。
 """
@@ -224,6 +225,11 @@ def restore_edit(server, token, edit_id):
     print("已找回剪辑 %s" % edit_id)
 
 
+def submit_edit(server, token, edit_id):
+    post_json(server, token, "/api/edits/%s/submit" % urllib.parse.quote(edit_id), {})
+    print("已提交剪辑 %s，现在是待审阅" % edit_id)
+
+
 def main():
     for stream in (sys.stdout, sys.stderr):
         try:
@@ -241,6 +247,8 @@ def main():
     p_new.add_argument("--title", required=True, help="剪辑名字")
     p_restore = sub.add_parser("restore", help="找回一条已归档的剪辑")
     p_restore.add_argument("edit_id", help="剪辑编号")
+    p_submit = sub.add_parser("submit", help="再次提交一条剪辑，置为待审阅")
+    p_submit.add_argument("edit_id", help="剪辑编号")
     args = ap.parse_args()
     server = (args.server or os.environ.get("SBW_SERVER") or "").rstrip("/")
     if not server:
@@ -254,6 +262,8 @@ def main():
         new_edit(server, token, args.title)
     elif args.cmd == "restore":
         restore_edit(server, token, args.edit_id)
+    elif args.cmd == "submit":
+        submit_edit(server, token, args.edit_id)
 
 
 if __name__ == "__main__":

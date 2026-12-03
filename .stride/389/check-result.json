@@ -30,7 +30,7 @@
       "status": "pass",
       "reason": "",
       "exit": 0,
-      "duration_sec": 1.1,
+      "duration_sec": 1.2,
       "output_tail": "PASS read",
       "name": "剪辑列表与内容读取",
       "type": "command",

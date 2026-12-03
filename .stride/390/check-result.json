@@ -1,0 +1,39 @@
+{
+  "task_id": 390,
+  "cwd": "D:\\ProductDev\\storyboard-workbench",
+  "summary": {
+    "all_checks_passed": true,
+    "passed_criteria": [
+      1388
+    ],
+    "failed_criteria": [],
+    "uncovered_criteria": [],
+    "unknown_criteria": []
+  },
+  "checks": [
+    {
+      "status": "pass",
+      "reason": "",
+      "exit": 0,
+      "duration_sec": 1.5,
+      "output_tail": "PASS flow",
+      "name": "提交审阅全流程与日期更新",
+      "type": "command",
+      "criteria": [
+        1388
+      ]
+    },
+    {
+      "status": "pass",
+      "reason": "",
+      "exit": 0,
+      "duration_sec": 1.4,
+      "output_tail": "PASS reject",
+      "name": "越权与不合法请求拒绝、状态不被破坏",
+      "type": "command",
+      "criteria": [
+        1388
+      ]
+    }
+  ]
+}
