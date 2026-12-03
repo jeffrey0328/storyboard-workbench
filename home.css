@@ -1,0 +1,91 @@
+/* 首页（电脑）：轮播、顶栏、账号菜单，并入原有「查看全部」相关样式 */
+/* #home 与 #allv 用 .view 透明度切换（保留页面过渡动效），不用 display:none */
+.view{position:absolute;inset:0;display:flex;flex-direction:column;min-height:0;transition:opacity .45s var(--ease),transform .45s var(--ease),visibility 0s}
+.view.off{opacity:0;visibility:hidden;pointer-events:none;transition:opacity .45s var(--ease),transform .45s var(--ease),visibility 0s .45s}
+#home.off{transform:translateX(-60px) scale(.97)}
+#allv.off{transform:translateX(60px)}
+
+.hd{flex:none;margin-bottom:auto;padding:14px 28px 6px;display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;position:relative;z-index:5}
+.hd h1{margin:0;font-size:22px;margin-right:auto}
+.search{width:min(300px,100%);background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:6px 16px;transition:border-color .25s}
+.tools .search{width:min(520px,70%);height:52px;font-size:17px;padding:0 24px}
+.tools{flex:none;display:flex;justify-content:center;align-items:center;gap:14px;padding:6px 28px 0}
+.plus{flex:none;width:44px;height:44px;border:0;background:none;color:var(--gold);padding:0;display:grid;place-items:center;transition:transform .3s var(--spring)}
+.plus:hover{transform:scale(1.18) rotate(90deg)}
+.gear{flex:none;width:34px;height:34px;margin-right:-8px;border:0;background:none;color:var(--text);display:grid;place-items:center;padding:0;cursor:pointer;transition:color .25s}
+.gear:hover{color:var(--gold)}
+.gear:focus-visible{outline:2px solid var(--gold);outline-offset:2px;color:var(--gold)}
+.cmenu{position:absolute;z-index:40;min-width:150px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:6px;box-shadow:0 18px 50px #000a;animation:pop .2s var(--spring) both;transform-origin:top left}
+.cmenu button{display:block;width:100%;text-align:left;background:none;border:0;border-radius:8px;padding:8px 12px}
+.cmenu button:hover,.cmenu button:focus-visible{background:var(--slate)}
+.search:focus{border-color:var(--gold);outline:none}
+
+.avwrap{position:relative}
+.avatar{width:40px;height:40px;border-radius:50%;border:1px solid var(--gold);background:var(--panel);color:var(--gold);font-weight:700;padding:0;display:grid;place-items:center;transition:transform .3s var(--spring)}
+.avatar:hover{transform:scale(1.08)}
+.avatar.pop{animation:pop .45s var(--spring) both}
+.menu,.invite{position:absolute;right:0;top:48px;width:260px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:8px;box-shadow:0 18px 50px #000a;z-index:20;animation:pop .25s var(--spring) both;transform-origin:top right}
+.menu .who{padding:6px 10px 8px;border-bottom:1px solid var(--line);margin-bottom:4px;display:flex;flex-direction:column}
+.menu .who span{color:var(--muted);font-size:12px}
+.menu button{display:block;width:100%;text-align:left;background:none;border:0;border-radius:8px;padding:8px 10px}
+.menu button:hover{background:var(--slate)}
+.invite{padding:14px;display:flex;flex-direction:column;gap:8px;width:300px}
+.invite .link{background:#12151c;border:1px dashed var(--gold);border-radius:8px;padding:6px 10px;font-size:12px;word-break:break-all;color:var(--gold)}
+.invite .sub{margin:0}
+.invite .btn,.invite .ghost{padding:4px 12px;font-size:13px}
+
+#stage{flex:0 1 440px;min-height:240px;position:relative;perspective:1400px;overflow:hidden;touch-action:pan-y;user-select:none}
+.cv{position:absolute;left:50%;top:50%;width:min(240px,52%);height:min(380px,80%);margin:0;padding:0;border:1px solid var(--line);border-radius:18px;background:var(--panel);overflow:hidden;text-align:left;display:flex;flex-direction:column;transition:transform .6s var(--spring),opacity .45s var(--ease),filter .45s}
+.cv.gone{opacity:0;pointer-events:none}
+.cv.cur{border-color:var(--gold);box-shadow:0 18px 50px #0009}
+.cv .cover{flex:1;min-height:0;position:relative;background:#12151c;container-type:size;display:grid;place-items:center}
+.cv .pic,.m-card .pic{width:min(calc(100cqw - 24px),calc((100cqh - 24px) * var(--r)));aspect-ratio:var(--r);border-radius:10px;position:relative;overflow:hidden;background-size:cover;background-position:center}
+.cv .pic::after,.m-card .pic::after{content:"";position:absolute;left:14%;right:14%;bottom:18%;height:30%;border-radius:8px;background:repeating-linear-gradient(90deg,#ffffff22 0 14%,transparent 14% 18%)}
+/* 有真实首帧截图时，隐藏渐变与条纹装饰 */
+.cv .pic.has::after,.m-card .pic.has::after{content:none}
+.cv .tags{position:absolute;left:10px;top:10px;display:flex;gap:6px}
+.tag{font-size:12px;border-radius:999px;padding:0 10px;background:#0009;border:1px solid var(--gold);color:var(--gold)}
+.tag.gray{border-color:var(--muted);color:var(--muted)}
+.cv .meta{padding:10px 14px 12px}
+.cv .trow{display:flex;align-items:center;gap:6px}
+.cv h3{flex:1;min-width:0;margin:0;font-size:16px;line-height:1.35}
+.cv .st{margin-top:4px}
+#empty{position:absolute;left:0;right:0;top:45%;text-align:center;color:var(--muted);transition:opacity .4s;margin:0;pointer-events:none}
+#empty.hide{opacity:0}
+.nav{flex:none;margin-top:auto;display:flex;justify-content:center;align-items:center;gap:18px;padding:6px 0 18px}
+.nav button{width:38px;height:38px;border-radius:50%;background:none;border:0;color:var(--text);font-size:20px;line-height:1;transition:color .25s}
+.nav button:hover{color:var(--gold)}
+.nav button:disabled{opacity:.35;cursor:default}
+
+/* 登录后：内容带弹性飞入；动效关闭时直接出现 */
+#home{background:var(--halo)}
+#home.pre .hd>*:not(.avwrap),#home.pre .fly{opacity:0}
+#home.pre .avwrap{opacity:0}
+#home.in .hd>*:not(.avwrap){animation:rise .75s var(--spring) both}
+#home.in .hd>*:nth-child(2){animation-delay:.06s}
+#home.in .hd>*:nth-child(3){animation-delay:.12s}
+#home.in .hd>*:nth-child(4){animation-delay:.18s}
+#home.in #stage{animation:rise .85s var(--spring) .12s both}
+#home.in .tools{animation:rise .8s var(--spring) .24s both}
+#home.in .nav{animation:rise .8s var(--spring) .3s both}
+#home.entering{animation:slideinl .5s var(--ease) both}
+
+/* —— 查看全部（原有功能，样式从旧 index.html 内联并入） —— */
+#chips{flex:none;display:flex;flex-wrap:wrap;gap:6px;padding:0 28px;min-height:8px}
+.chip{background:var(--slate);border:0;border-radius:999px;padding:0 12px;font-size:13px;animation:pop .3s var(--spring) both}
+.chip:hover{background:var(--red)}
+.bar2{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;padding:6px 28px 10px}
+.bar2 .sep{width:1px;height:20px;background:var(--line);margin:0 4px}
+select{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:999px;padding:4px 12px}
+#results{flex:1;min-height:0;overflow-y:auto;padding:4px 28px 24px}
+.grp{margin:14px 0 8px;font-size:14px;color:var(--muted);animation:rise .5s var(--ease) both}
+.wall{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:14px}
+.tile{background:var(--panel);border:1px solid var(--line);border-radius:14px;overflow:hidden;padding:0;text-align:left;animation:rise .5s var(--ease) both;transition:border-color .25s,transform .3s var(--spring)}
+.tile:hover{border-color:var(--gold);transform:translateY(-4px)}
+.tile .cover{aspect-ratio:3/4;background:#12151c center/cover no-repeat;transition:background-image .2s}
+.tile .meta{padding:8px 12px 10px}
+.tile h3{margin:0;font-size:14px;line-height:1.35}
+.hit{margin:4px 0 0;font-size:12px;color:var(--muted);line-height:1.4}
+mark{background:#f4c95d44;color:var(--gold);border-radius:3px}
+.none{color:var(--muted);padding:40px 0;text-align:center}
+#allv{background:var(--halo)}

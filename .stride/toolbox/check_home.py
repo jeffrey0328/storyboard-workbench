@@ -27,8 +27,8 @@ def build():
     if TMP.exists():
         shutil.rmtree(TMP)
     (TMP / "edits").mkdir(parents=True, exist_ok=True)
-    for f in ("index.html", "home.js", "edit.html"):
-        shutil.copy(ROOT / f, TMP / f)
+    for f in list(ROOT.glob("*.html")) + list(ROOT.glob("*.css")) + list(ROOT.glob("*.js")):
+        shutil.copy(f, TMP / f.name)
     shutil.copytree(ROOT / "sfx", TMP / "sfx")
     src = (SAMPLE / "edit.js").read_text(encoding="utf-8")
     spec = [("a", "AI 技术背景口播 · 样片", "规划中", "2026-12-02", src),

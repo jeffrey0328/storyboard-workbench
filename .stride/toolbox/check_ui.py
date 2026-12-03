@@ -293,7 +293,7 @@ def regress(b, errs):
     check(abs(pg.evaluate("document.getElementById('shots').scrollTop") - top) < 3, "follow off: list stays put")
     pg.check("#follow")
     img = pg.locator(".frames img >> nth=0")
-    pg.click(img); pg.wait_for_timeout(400)
+    img.click(); pg.wait_for_timeout(400)
     check(abs(pg.evaluate("document.getElementById('v').currentTime") - float(img.get_attribute("data-t"))) < 0.6, "clicking a frame seeks to its time")
     t0 = pg.evaluate("document.getElementById('v').currentTime")
     pg.click("#vplay"); pg.wait_for_timeout(700)

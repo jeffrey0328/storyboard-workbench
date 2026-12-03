@@ -1,16 +1,38 @@
+/* 首页逻辑：轮播、搜索（名字+口播稿全文）、查看全部、新建/改名/置顶/归档（假数据）。
+   轮播卡片、设置菜单、加号、滚轮换用已验收原型的实现；搜索/loadOne/chips/查看全部保留原有行为。 */
 (function () {
 'use strict';
 const $ = id => document.getElementById(id);
+const F = window.FAKE;
 const reduce = matchMedia('(prefers-reduced-motion:reduce)').matches;
 const STATUS = ['规划中', '待审阅', '返工中', '已通过'];
-const SCLS = { '规划中': 's-plan', '待审阅': 's-review', '返工中': 's-recut', '已通过': 's-done' };
 const DATES = [['all', '全部日期'], ['today', '今天'], ['week', '本周'], ['month', '本月'], ['custom', '自选范围']];
 const state = { q: '', status: '', date: 'all', from: '', to: '', layout: 'wall', view: 'home' };
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const list = (window.EDITS || []).map(e => ({
-  id: e.id, title: e.title, status: e.status || '', created: e.created || '', updated: e.updated || e.created || '',
-  shots: 0, dur: 0, frames: [], lines: [], text: e.title.toLowerCase()
-}));
+const fmtDur = s => Math.floor(s / 60) + ' 分 ' + Math.round(s % 60) + ' 秒';
+const cover = h => 'linear-gradient(160deg,hsl(' + h + ' 45% 34%),hsl(' + ((h + 40) % 360) + ' 35% 14%))';
+const hueOf = id => { let h = 0; for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) % 360; return h; };
+
+/* ---------- 数据：EDITS 行 + sb-new 新建 + sb-meta 覆盖层 ---------- */
+const items = (window.EDITS || []).map(e => {
+  const m = F.metaFor(e.id);
+  return {
+    id: e.id, title: m.title || e.title, status: m.status || e.status || '', created: e.created || '', updated: e.updated || e.created || '',
+    pinned: !!m.pinned, archived: !!m.archived,
+    shots: 0, dur: 0, frames: [], lines: [], text: (m.title || e.title || '').toLowerCase(),
+    isNew: false, loaded: false, hue: hueOf(e.id), ratioLabel: '16:9', ratioN: 16 / 9
+  };
+});
+F.getNews().forEach(n => {
+  const m = F.metaFor(n.id);
+  items.unshift({
+    id: n.id, title: m.title || n.title, status: m.status || '规划中', created: n.created, updated: n.updated,
+    pinned: !!m.pinned, archived: !!m.archived,
+    shots: 0, dur: 0, frames: [], lines: [], text: (m.title || n.title).toLowerCase(),
+    isNew: true, loaded: true, hue: n.hue, ratioLabel: n.ratio || '16:9', ratioN: F.ratioNum(n.ratio || '16:9')
+  });
+});
+window.H = { edits: items, cur: 0, q: '', fmtDur: fmtDur };
 
 function loadOne(it) {
   return new Promise(res => {
@@ -18,19 +40,36 @@ function loadOne(it) {
     const s = document.createElement('script');
     s.src = 'edits/' + it.id + '/edit.js';
     s.onload = s.onerror = () => {
-      const E = window.EDIT;
-      if (E) {
-        it.shots = E.shots.length; it.dur = E.D;
-        it.frames = E.shots.reduce((a, sh) => a.concat(sh.frames.map(f => 'edits/' + it.id + '/frames/' + f[0] + '.jpg')), []);
-        it.lines = E.subs.map(x => x[2]).concat(E.shots.map(sh => sh.sub));
+      const ED = window.EDIT;
+      it.loaded = true;
+      if (ED) {
+        it.shots = ED.shots.length; it.dur = ED.D;
+        it.frames = ED.shots.reduce((a, sh) => a.concat(sh.frames.map(f => 'edits/' + it.id + '/frames/' + f[0] + '.jpg')), []);
+        it.lines = ED.subs.map(x => x[2]).concat(ED.shots.map(sh => sh.sub));
         it.text = (it.title + ' ' + it.lines.join(' ')).toLowerCase();
+        probeRatio(it);
       }
       s.remove(); res();
     };
     document.head.appendChild(s);
   });
 }
+/* 画面比例由首帧图片推出（决定 6）：读取失败按 16:9 */
+function probeRatio(it) {
+  if (!it.frames[0]) return;
+  const im = new Image();
+  im.onload = () => {
+    if (!im.naturalWidth || !im.naturalHeight) return;
+    it.ratioN = im.naturalWidth / im.naturalHeight;
+    it.ratioLabel = F.ratioLabel(im.naturalWidth, im.naturalHeight);
+    layout();
+    if (window.isNarrow() && window.renderMHome) window.renderMHome(false);
+    if (state.view === 'all') renderAll();
+  };
+  im.src = it.frames[0];
+}
 
+/* ---------- 筛选与排序（决定 9：置顶优先、其余按 updated 降序） ---------- */
 const day = s => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s); return m ? new Date(+m[1], m[2] - 1, +m[3]) : null; };
 const today = () => { const n = new Date(); return new Date(n.getFullYear(), n.getMonth(), n.getDate()); };
 const weekStart = d => { const w = new Date(d); w.setDate(w.getDate() - ((w.getDay() + 6) % 7)); return w; };
@@ -46,10 +85,157 @@ function dateOk(it) {
 }
 function filtered() {
   const q = state.q.trim().toLowerCase();
-  return list.filter(it => (!q || it.text.includes(q)) && (!state.status || it.status === state.status) && dateOk(it))
-    .sort((a, b) => (b.updated || '').localeCompare(a.updated || ''));
+  return items.filter(it => !it.archived && (!q || it.text.includes(q)) && (!state.status || it.status === state.status) && dateOk(it))
+    .sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) || (b.updated || '').localeCompare(a.updated || ''));
 }
-const fmtDur = s => Math.floor(s / 60) + ' 分 ' + Math.round(s % 60) + ' 秒';
+window.HFiltered = filtered;
+
+/* ---------- 轮播卡片（原型实现） ---------- */
+const stage = $('stage');
+const nodes = new Map();
+let cur = 0;
+function subText(it) {
+  if (!it.loaded) return '读取中';
+  if (!it.shots) return '还没有镜头 · ' + it.updated;
+  return it.shots + ' 镜 · ' + fmtDur(it.dur) + ' · ' + it.updated;
+}
+function mkCard(it) {
+  const b = document.createElement('button'); b.type = 'button'; b.className = 'cv gone';
+  b.innerHTML = '<div class="cover"><div class="pic"></div><div class="tags"></div></div><div class="meta"><div class="trow"><h3></h3><span class="gear own" role="button" tabindex="0" aria-label="设置" title="设置"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M19.1 4.9 17 7M7 17l-2.1 2.1"/></svg></span></div><span class="sub"></span><br><span class="st"></span></div>';
+  const gear = b.querySelector('.gear');
+  gear.addEventListener('pointerdown', ev => ev.stopPropagation());
+  gear.addEventListener('pointerup', ev => ev.stopPropagation());
+  gear.addEventListener('click', ev => { ev.stopPropagation(); const r = gear.getBoundingClientRect(); openMenu(it, r.left, r.bottom + 4); });
+  gear.addEventListener('keydown', ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); ev.stopPropagation(); const r = gear.getBoundingClientRect(); openMenu(it, r.left, r.bottom + 4); } });
+  b.addEventListener('contextmenu', ev => { ev.preventDefault(); if (window.S.role === 'owner') openMenu(it, ev.clientX, ev.clientY); });
+  b.onclick = () => { if (dragged) return; const l = filtered(); if (l[cur] === it) openEdit(it); else { const p = l.indexOf(it); if (p >= 0) { cur = p; layout(); } } };
+  stage.appendChild(b); nodes.set(it, b); return b;
+}
+function fillCard(b, it) {
+  const pic = b.querySelector('.pic');
+  if (it.frames[0]) { pic.style.backgroundImage = 'url(\'' + it.frames[0] + '\')'; pic.classList.add('has'); }
+  else { pic.style.backgroundImage = ''; pic.style.background = cover(it.hue); pic.classList.remove('has'); }
+  b.querySelector('.cover').style.setProperty('--r', it.ratioN);
+  b.querySelector('.tags').innerHTML = (it.pinned ? '<span class="tag">置顶</span>' : '') + '<span class="tag gray">' + esc(it.ratioLabel) + '</span>';
+  b.querySelector('h3').textContent = it.title;
+  b.querySelector('.sub').textContent = subText(it);
+  const st = b.querySelector('.st'); st.textContent = it.status; st.className = 'st s-' + (it.status || '规划中');
+}
+function layout() {
+  const fl = filtered();
+  cur = Math.max(0, Math.min(cur, fl.length - 1));
+  nodes.forEach((n, it) => { if (fl.indexOf(it) < 0) n.classList.add('gone'); });
+  fl.forEach((it, i) => {
+    const n = nodes.get(it) || mkCard(it), o = i - cur;
+    fillCard(n, it);
+    n.classList.toggle('cur', o === 0);
+    n.classList.toggle('gone', Math.abs(o) > 3);
+    n.style.zIndex = 10 - Math.abs(o);
+    n.style.filter = 'brightness(' + (1 - 0.2 * Math.min(2, Math.abs(o))) + ')';
+    n.style.transform = 'translate(-50%,-50%) translateX(' + (o * 128) + '%) translateZ(' + (-Math.abs(o) * 150) + 'px) rotateY(' + (-o * 24) + 'deg) scale(' + (o === 0 ? 1.08 : 0.92) + ')';
+    n.tabIndex = o === 0 ? 0 : -1;
+  });
+  $('empty').classList.toggle('hide', fl.length > 0);
+  $('count').textContent = fl.length ? (cur + 1) + ' / ' + fl.length : '';
+  $('prev').disabled = cur <= 0; $('next').disabled = cur >= fl.length - 1;
+  closeMenu();
+}
+function renderHome(reset) {
+  if (window.isNarrow()) return window.renderMHome && window.renderMHome(reset);
+  if (reset) cur = 0;
+  layout();
+}
+window.renderHome = renderHome;
+
+/* ---------- 卡片设置菜单：改名、置顶、归档（假数据，写 sb-meta） ---------- */
+let menuEdit = null;
+const menu = $('cmenu');
+function closeMenu() { menuEdit = null; menu.hidden = true; }
+function openMenu(it, x, y) {
+  menuEdit = it; menu.querySelector('[data-act=pin]').textContent = it.pinned ? '取消置顶' : '置顶';
+  menu.hidden = false;
+  const a = $('app').getBoundingClientRect();
+  menu.style.left = Math.max(6, Math.min(x - a.left, a.width - menu.offsetWidth - 6)) + 'px';
+  menu.style.top = Math.max(6, Math.min(y - a.top, a.height - menu.offsetHeight - 6)) + 'px';
+  menu.querySelector('button').focus();
+}
+menu.addEventListener('click', async ev => {
+  const act = ev.target.dataset.act, c = menuEdit; if (!act || !c) return; closeMenu();
+  if (act === 'rename') { const v = await window.ask('改个名字', c.title); if (v) { c.title = v; c.text = (v + ' ' + c.lines.join(' ')).toLowerCase(); F.setMeta(c.id, { title: v }); renderHome(); if (state.view === 'all') renderAll(); toast2('已改名'); } }
+  else if (act === 'pin') { c.pinned = !c.pinned; F.setMeta(c.id, { pinned: c.pinned }); cur = filtered().indexOf(c); renderHome(); toast2(c.pinned ? '已置顶，排到最前面' : '已取消置顶'); }
+  else { c.archived = true; F.setMeta(c.id, { archived: true }); renderHome(); if (state.view === 'all') renderAll(); toast2('已归档，不再出现在轮播里'); }
+});
+document.addEventListener('pointerdown', ev => { if (!menu.hidden && !menu.contains(ev.target) && !ev.target.closest('.gear')) closeMenu(); });
+document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && !menu.hidden) closeMenu(); });
+stage.addEventListener('wheel', closeMenu, { passive: true });
+const toast2 = msg => window.toast(msg);
+
+/* ---------- 打开剪辑：保留原有 body.leave 飞出 + 300ms 跳转 ---------- */
+function openEdit(it) {
+  const go = () => { location.href = 'edit.html?edit=' + encodeURIComponent(it.id); };
+  if (reduce) return go();
+  document.body.classList.remove('enter'); document.body.classList.add('leave');
+  setTimeout(go, 300);
+}
+window.openEdit = openEdit;
+window.addEventListener('pageshow', () => { document.body.classList.remove('leave'); });
+
+/* ---------- 新建（假数据写 sb-new） ---------- */
+$('new-edit').onclick = async () => {
+  const v = await window.ask('新剪辑叫什么？（只需要一个名字）', '');
+  if (!v) return;
+  const n = F.addNew(v);
+  const it = { id: n.id, title: n.title, status: '规划中', created: n.created, updated: n.updated, pinned: false, archived: false,
+    shots: 0, dur: 0, frames: [], lines: [], text: n.title.toLowerCase(), isNew: true, loaded: true, hue: n.hue, ratioLabel: '16:9', ratioN: 16 / 9 };
+  items.unshift(it); state.q = ''; $('q').value = '';
+  cur = filtered().indexOf(it);
+  renderHome(); if (state.view === 'all') renderAll();
+  toast2('已新建，状态是“规划中”，镜头稍后由智能体补上');
+};
+
+/* ---------- 翻页、搜索、拖动、滚轮 ---------- */
+$('prev').onclick = () => { cur--; layout(); };
+$('next').onclick = () => { cur++; layout(); };
+$('q').addEventListener('input', () => { state.q = $('q').value; refresh(); });
+let dragged = false;
+(function () {
+  let x0 = null, id = null;
+  stage.addEventListener('pointerdown', e => { x0 = e.clientX; id = e.pointerId; dragged = false; });
+  stage.addEventListener('pointermove', e => {
+    if (x0 === null || e.pointerId !== id) return;
+    if (Math.abs(e.clientX - x0) > 8) dragged = true;
+  });
+  const end = e => {
+    if (x0 === null) return;
+    const dx = e.clientX - x0; x0 = null;
+    if (dragged && Math.abs(dx) > 50) { cur += dx < 0 ? 1 : -1; layout(); }
+    setTimeout(() => { dragged = false; }, 0);
+  };
+  stage.addEventListener('pointerup', end); stage.addEventListener('pointercancel', end);
+})();
+/* 首页轮播滚轮（原型 wheel.js 的 acc/lock 段并入本文件，决定 13） */
+let acc = 0, lock = 0;
+stage.addEventListener('wheel', e => {
+  if (state.view !== 'home' || window.isNarrow()) return;
+  e.preventDefault();
+  const now = performance.now();
+  if (now < lock) { acc = 0; return; }
+  acc += Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
+  if (Math.abs(acc) < 40) return;
+  cur += acc > 0 ? 1 : -1; layout(); acc = 0; lock = now + 380;
+}, { passive: false });
+document.addEventListener('keydown', e => {
+  if (state.view !== 'home' || window.S.screen !== 'home' || window.isNarrow()) return;
+  if (/INPUT|TEXTAREA/.test((document.activeElement || {}).tagName || '')) return;
+  if (e.key === 'ArrowLeft') { cur--; layout(); }
+  else if (e.key === 'ArrowRight') { cur++; layout(); }
+  else if (e.key === 'Enter' && e.target.tagName !== 'BUTTON') { const it = filtered()[cur]; if (it) openEdit(it); }
+});
+document.addEventListener('rolechange', () => renderHome(false));
+document.addEventListener('layoutchange', () => renderHome(false));
+window.addEventListener('resize', () => layout());
+
+/* ---------- 查看全部（原有实现保留） ---------- */
 function mark(text) {
   const q = state.q.trim();
   if (!q) return esc(text);
@@ -63,84 +249,7 @@ function snippet(it) {
   const l = it.lines.find(x => x.toLowerCase().includes(q));
   return l ? '<p class="hit">“' + mark(l) + '”</p>' : '';
 }
-function statusTag(it) { return it.status ? '<span class="st ' + (SCLS[it.status] || 's-plan') + '">' + esc(it.status) + '</span>' : ''; }
-function openEdit(id) {
-  const go = () => { location.href = 'edit.html?edit=' + encodeURIComponent(id); };
-  if (reduce) return go();
-  document.body.classList.remove('enter'); document.body.classList.add('leave');
-  setTimeout(go, 300);
-}
-window.addEventListener('pageshow', () => { document.body.classList.remove('leave'); });
-
-const stage = $('stage');
-let cur = 0;
-const cards = new Map();
-function buildCards() {
-  list.forEach(it => {
-    const b = document.createElement('button'); b.className = 'cv gone'; b.type = 'button';
-    b.innerHTML = '<div class="cover"' + (it.frames[0] ? ' style="background-image:url(\'' + it.frames[0] + '\')"' : '') + '></div>' +
-      '<div class="meta"><h3></h3><div class="sub">' + (it.dur ? fmtDur(it.dur) + ' · ' + it.shots + ' 镜' : '读取中') + '</div>' + statusTag(it) + '</div>';
-    b.querySelector('h3').textContent = it.title;
-    b.onclick = () => {
-      if (dragged) return;
-      const p = filtered().indexOf(it);
-      if (p === cur) openEdit(it.id); else if (p >= 0) { cur = p; layout(); }
-    };
-    cards.set(it, b); stage.appendChild(b);
-  });
-}
-function layout() {
-  const fl = filtered();
-  cur = Math.max(0, Math.min(cur, fl.length - 1));
-  const step = Math.min(190, stage.clientWidth * 0.3);
-  cards.forEach((b, it) => {
-    const p = fl.indexOf(it), d = p - cur;
-    if (p < 0 || Math.abs(d) > 3) {
-      b.classList.add('gone'); b.classList.remove('cur'); b.tabIndex = -1;
-      b.style.transform = 'translate(-50%,-50%) translateX(' + (p < 0 ? 0 : Math.sign(d) * step * 3.4) + 'px) scale(.55)';
-      return;
-    }
-    const a = Math.abs(d);
-    b.classList.remove('gone'); b.classList.toggle('cur', d === 0); b.tabIndex = d === 0 ? 0 : -1;
-    b.style.zIndex = 10 - a;
-    b.style.opacity = d === 0 ? 1 : 1 - a * 0.2;
-    b.style.transform = 'translate(-50%,-50%) translateX(' + d * step + 'px) translateZ(' + (-a * 140) + 'px) rotateY(' + Math.max(-55, Math.min(55, -d * 38)) + 'deg) scale(' + (1 - Math.min(a, 3) * 0.06) + ')';
-  });
-  $('empty').classList.toggle('hide', fl.length > 0);
-  $('count').textContent = fl.length ? (cur + 1) + ' / ' + fl.length : '';
-  $('prev').disabled = cur <= 0; $('next').disabled = cur >= fl.length - 1;
-}
-function move(n) { cur += n; layout(); }
-let dragged = false;
-(function () {
-  let x0 = null, id = null;
-  stage.addEventListener('pointerdown', e => { x0 = e.clientX; id = e.pointerId; dragged = false; });
-  stage.addEventListener('pointermove', e => {
-    if (x0 === null || e.pointerId !== id) return;
-    if (Math.abs(e.clientX - x0) > 8) { dragged = true; stage.classList.add('drag'); }
-  });
-  const end = e => {
-    if (x0 === null) return;
-    const dx = e.clientX - x0; x0 = null; stage.classList.remove('drag');
-    if (dragged && Math.abs(dx) > 40) move(dx < 0 ? 1 : -1);
-    setTimeout(() => { dragged = false; }, 0);
-  };
-  stage.addEventListener('pointerup', end); stage.addEventListener('pointercancel', end);
-  let wheelAt = 0;
-  stage.addEventListener('wheel', e => {
-    const d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
-    if (Math.abs(d) < 8 || Date.now() - wheelAt < 280) return;
-    wheelAt = Date.now(); move(d > 0 ? 1 : -1); e.preventDefault();
-  }, { passive: false });
-})();
-$('prev').onclick = () => move(-1); $('next').onclick = () => move(1);
-document.addEventListener('keydown', e => {
-  if (state.view !== 'home' || /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
-  if (e.key === 'ArrowLeft') move(-1);
-  else if (e.key === 'ArrowRight') move(1);
-  else if (e.key === 'Enter' && e.target.tagName !== 'BUTTON') { const it = filtered()[cur]; if (it) openEdit(it.id); }
-});
-window.addEventListener('resize', layout);
+function statusTag(it) { return it.status ? '<span class="st s-' + esc(it.status) + '">' + esc(it.status) + '</span>' : ''; }
 const dateSel = $('date');
 DATES.forEach(d => dateSel.add(new Option(d[1], d[0])));
 const range = document.createElement('span'); range.hidden = true;
@@ -158,12 +267,19 @@ $('d-from').onchange = e => { state.from = e.target.value; refresh(); };
 $('d-to').onchange = e => { state.to = e.target.value; refresh(); };
 $('lay-wall').onclick = () => { state.layout = 'wall'; refresh(); };
 $('lay-date').onclick = () => { state.layout = 'date'; refresh(); };
-$('q').oninput = e => { state.q = e.target.value; refresh(); };
 
 function showView(v) {
   state.view = v;
-  $('home').classList.toggle('off', v !== 'home'); $('allv').classList.toggle('off', v !== 'all');
-  if (v === 'all') renderAll(); else layout();
+  const tools = document.querySelector('.tools');
+  if (v === 'all') {
+    /* 原有行为：搜索框在两个视图共用。查看全部时把它移到本页顶部，返回时移回轮播下方 */
+    if (tools.parentElement !== $('allv')) $('allv').prepend(tools);
+    $('home').classList.add('off'); $('allv').classList.remove('off'); window.S.screen = 'allv';
+    renderAll();
+  } else {
+    if (tools.parentElement !== $('home')) $('home').insertBefore(tools, $('cmenu'));
+    window.show('home'); layout();
+  }
 }
 $('open-all').onclick = () => showView('all');
 $('back-home').onclick = () => showView('home');
@@ -172,15 +288,15 @@ function tile(it, i) {
   const t = document.createElement('button'); t.type = 'button'; t.className = 'tile';
   t.style.animationDelay = Math.min(i, 12) * 35 + 'ms';
   t.innerHTML = '<div class="cover" style="' + (it.frames[0] ? 'background-image:url(\'' + it.frames[0] + '\')' : '') + '"></div>' +
-    '<div class="meta"><h3>' + mark(it.title) + '</h3><div class="sub">' + (it.dur ? fmtDur(it.dur) + ' · ' + it.shots + ' 镜' : '') +
+    '<div class="meta"><h3>' + mark(it.title) + '</h3><div class="sub">' + (it.shots ? fmtDur(it.dur) + ' · ' + it.shots + ' 镜' : (it.isNew ? '' : '读取中')) +
     (it.updated ? ' · ' + it.updated : '') + '</div>' + statusTag(it) + snippet(it) + '</div>';
-  const cover = t.firstChild; let timer = null, k = 0;
+  const coverEl = t.firstChild; let timer = null, k = 0;
   t.onmouseenter = () => {
     if (it.frames.length < 2 || reduce) return;
-    timer = setInterval(() => { k = (k + 1) % it.frames.length; cover.style.backgroundImage = 'url(\'' + it.frames[k] + '\')'; }, 700);
+    timer = setInterval(() => { k = (k + 1) % it.frames.length; coverEl.style.backgroundImage = 'url(\'' + it.frames[k] + '\')'; }, 700);
   };
-  t.onmouseleave = () => { clearInterval(timer); k = 0; if (it.frames[0]) cover.style.backgroundImage = 'url(\'' + it.frames[0] + '\')'; };
-  t.onclick = () => openEdit(it.id);
+  t.onmouseleave = () => { clearInterval(timer); k = 0; if (it.frames[0]) coverEl.style.backgroundImage = 'url(\'' + it.frames[0] + '\')'; };
+  t.onclick = () => openEdit(it);
   return t;
 }
 function groupName(it) {
@@ -197,10 +313,10 @@ function renderAll() {
   const groups = state.layout === 'date' ? ['本周', '上周', '更早', '未记录日期'] : [''];
   let n = 0;
   groups.forEach(g => {
-    const items = fl.filter(it => !g || groupName(it) === g); if (!items.length) return;
-    if (g) { const h = document.createElement('div'); h.className = 'grp'; h.textContent = g + '（' + items.length + '）'; box.appendChild(h); }
+    const its = fl.filter(it => !g || groupName(it) === g); if (!its.length) return;
+    if (g) { const h = document.createElement('div'); h.className = 'grp'; h.textContent = g + '（' + its.length + '）'; box.appendChild(h); }
     const wall = document.createElement('div'); wall.className = 'wall';
-    items.forEach(it => wall.appendChild(tile(it, n++))); box.appendChild(wall);
+    its.forEach(it => wall.appendChild(tile(it, n++))); box.appendChild(wall);
   });
 }
 
@@ -215,15 +331,14 @@ function refresh() {
   cur = 0; renderChips();
   if (state.view === 'all') renderAll();
   layout();
+  if (window.renderMHome) window.renderMHome(true);
 }
-buildCards();
-if (!list.length) $('empty').textContent = '还没有剪辑。把剪辑文件夹放进 edits/ 并登记到 edits/index.js，格式见 edits/README.md。';
-layout();
-list.reduce((p, it) => p.then(() => loadOne(it)), Promise.resolve()).then(() => {
-  cards.forEach((b, it) => {
-    b.querySelector('.cover').style.backgroundImage = it.frames[0] ? 'url(\'' + it.frames[0] + '\')' : '';
-    b.querySelector('.sub').textContent = it.dur ? fmtDur(it.dur) + ' · ' + it.shots + ' 镜' : '读取失败';
-  });
-  layout();
+
+/* ---------- 启动 ---------- */
+if (!items.length) $('empty').textContent = '还没有剪辑。把剪辑文件夹放进 edits/ 并登记到 edits/index.js，格式见 edits/README.md。';
+if (window.S.screen === 'home') renderHome(true); else renderChips();
+items.filter(it => !it.isNew).reduce((p, it) => p.then(() => loadOne(it)), Promise.resolve()).then(() => {
+  renderHome(false);
+  if (state.view === 'all') renderAll();
 });
 })();

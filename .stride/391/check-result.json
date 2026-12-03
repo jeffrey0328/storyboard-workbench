@@ -1,0 +1,163 @@
+{
+  "task_id": 391,
+  "cwd": "D:\\ProductDev\\storyboard-workbench",
+  "summary": {
+    "all_checks_passed": true,
+    "passed_criteria": [
+      1390,
+      1391,
+      1392
+    ],
+    "failed_criteria": [],
+    "uncovered_criteria": [],
+    "unknown_criteria": []
+  },
+  "checks": [
+    {
+      "status": "pass",
+      "reason": "",
+      "exit": 0,
+      "duration_sec": 8.1,
+      "output_tail": "PASS carousel shows all 3 edits\nPASS card shows duration, shot count and status\nPASS counter starts at 1 / 3\nPASS arrow key moves to next\nPASS prev button moves back\nPASS dragging left moves to next\nPASS clicking the centre card opens its storyboard page\nPASS storyboard page still shows all 6 shot cards\nPASS back link returns to the home page\nPASS no page errors []",
+      "name": "首页轮播与进入/返回分镜页仍正常（原有功能）",
+      "type": "command",
+      "criteria": [
+        1392
+      ]
+    },
+    {
+      "status": "pass",
+      "reason": "",
+      "exit": 0,
+      "duration_sec": 7.0,
+      "output_tail": "PASS script-text search leaves only the matching edit\nPASS a sentence all three edits contain keeps all three\nPASS name search leaves only the matching edit\nPASS no match shows the empty message\nPASS search shows one removable tag\nPASS clicking the tag clears the search\nPASS no page errors []",
+      "name": "首页名字与口播稿搜索仍正常（原有功能）",
+      "type": "command",
+      "criteria": [
+        1392
+      ]
+    },
+    {
+      "status": "pass",
+      "reason": "",
+      "exit": 0,
+      "duration_sec": 10.0,
+      "output_tail": "PASS wall shows 3 tiles\nPASS status filter keeps one edit\nPASS custom date range keeps the two edits inside it\nPASS date grouping shows several groups\nPASS matched words are highlighted\nPASS hovering a tile cycles its frames\nPASS filter is kept when going back to the carousel\nPASS no page errors []",
+      "name": "查看全部页筛选/两种摆法/高亮/轮换画面仍正常（原有功能）",
+      "type": "command",
+      "criteria": [
+        1392
+      ]
+    },
+    {
+      "status": "pass",
+      "reason": "",
+      "exit": 0,
+      "duration_sec": 6.3,
+      "output_tail": "PASS home fades out gradually (opacity 0.28 mid-way)\nPASS home slides out before opening an edit\nPASS edit page slides in (opacity 0.99 just after load)\nPASS reduced motion: switch is instant (opacity 0.00)\nPASS no page errors []",
+      "name": "页面过渡动效与减少动效直切仍正常（原有功能）",
+      "type": "command",
+      "criteria": [
+        1392
+      ]
+    },
+    {
+      "status": "pass",
+      "reason": "",
+      "exit": 0,
+      "duration_sec": 7.6,
+      "output_tail": "PASS desktop: home visible after seeded sign-in\nPASS desktop: carousel shows 3 edits\nPASS desktop: avatar and plus button present\nPASS phone preview: fixed 390px screen frame\nPASS phone preview: portrait home shown\nPASS edit page: 6 shot cards\nPASS edit page: real video element present\nPASS layout contract: page itself does not scroll\nPASS layout contract: only the shot list scrolls\nPASS layout contract: timeline stays fixed on screen\nPASS narrow window: portrait home, desktop home hidden\nPASS narrow window: portrait edit page\nPASS narrow window: page itself does not scroll\nPASS no page errors []",
+      "name": "两页电脑/手机宽度加载无错、新版面元素在位、页面本身不滚动（版面契约）",
+      "type": "command",
+      "criteria": [
+        1390,
+        1391,
+        1392
+      ]
+    },
+    {
+      "status": "pass",
+      "reason": "",
+      "exit": 0,
+      "duration_sec": 9.4,
+      "output_tail": "PASS first visit: login page shown\nPASS login layout 2 switchable\nPASS login layout 3 switchable\nPASS login layout 1 switchable\nPASS empty account/password shows an error\nPASS sign-in: login box gives way to home with avatar\nPASS sign-in: fake session kept as owner\nPASS avatar opens the account menu\nPASS invite link generated and shown\nPASS copying the invite link shows a toast\nPASS opening the invite link shows the set-password page\nPASS set-password: missing name rejected\nPASS set-password: short password rejected\nPASS set-password: mismatch rejected\nPASS password strength meter reacts\nPASS set-password: invited person lands on home\nPASS set-password: session is invited\nPASS invited: no plus button, no card settings\nPASS logout returns to the login page\nPASS no page errors []",
+      "name": "登录页三种版面、登录进场、头像菜单、邀请链接、设密码校验与受邀者身份（假数据）",
+      "type": "command",
+      "criteria": [
+        1390
+      ]
+    },
+    {
+      "status": "pass",
+      "reason": "",
+      "exit": 0,
+      "duration_sec": 10.1,
+      "output_tail": "PASS plus opens the name-only dialog\nPASS new edit appears in the carousel\nPASS new edit is current, status 规划中\nPASS gear opens rename/pin/archive menu\nPASS Escape closes the menu\nPASS right-click opens the same menu\nPASS rename updates the card title\nPASS archive removes the edit from the carousel\nPASS archived edit hidden from view-all too\nPASS pin moves the edit to the front\nPASS pinned card carries the 置顶 tag\nPASS menu offers unpin for a pinned edit\nPASS no page errors []",
+      "name": "首页新建/改名/置顶/归档：加号与卡片设置图标、右键同一菜单（假数据）",
+      "type": "command",
+      "criteria": [
+        1390
+      ]
+    },
+    {
+      "status": "pass",
+      "reason": "",
+      "exit": 0,
+      "duration_sec": 7.4,
+      "output_tail": "PASS review bar: status chip shows 待审阅\nPASS 待审阅 shows 通过 and 要求修改\nPASS 要求修改 asks for an optional reason\nPASS asking for changes sets 返工中, bar goes quiet\nPASS home card reflects the new status\nPASS 返工中: no review buttons until resubmit\nPASS resubmit brings back 待审阅 and the buttons\nPASS approve sets 已通过\nPASS invited role does not see the review bar\nPASS no page errors []",
+      "name": "提交审阅条：通过/要求修改/重新提交的状态流转（假数据）",
+      "type": "command",
+      "criteria": [
+        1390
+      ]
+    },
+    {
+      "status": "pass",
+      "reason": "",
+      "exit": 0,
+      "duration_sec": 6.3,
+      "output_tail": "PASS six shot cards\nPASS first shot's start is fixed\nPASS shot 1 end starts at 6.0\nPASS changing shot 1 end moves shot 2 start\nPASS undo becomes available after a change\nPASS save hint says the change is kept\nPASS undo restores both boundaries\nPASS undo disabled again with empty stack\nPASS overlapping change shows a refusal toast\nPASS refused value snaps back\nPASS Ctrl+Z undoes the last change\nPASS no page errors []",
+      "name": "镜头卡片起止秒数输入、相邻边界联动、撤销与越界拒绝（假数据）",
+      "type": "command",
+      "criteria": [
+        1390
+      ]
+    },
+    {
+      "status": "pass",
+      "reason": "",
+      "exit": 0,
+      "duration_sec": 7.1,
+      "output_tail": "PASS cards show unread note counts\nPASS read notes show no badge\nPASS clicking a card opens the full-page notes sheet\nPASS sheet covers the whole page\nPASS sheet lists all notes of the shot\nPASS opening clears the unread badge\nPASS sending adds the note\nPASS sent note starts as 待处理\nPASS close returns to the cards\nPASS needs-answer note shows the reply box\nPASS answering turns the note back to 待处理\nPASS Escape closes the sheet\nPASS no page errors []",
+      "name": "意见未读数、点开全屏页、发送意见、回答提问（假数据）",
+      "type": "command",
+      "criteria": [
+        1390
+      ]
+    },
+    {
+      "status": "pass",
+      "reason": "",
+      "exit": 0,
+      "duration_sec": 10.6,
+      "output_tail": "PASS portrait home keeps the status filter chips\nPASS portrait home keeps the bottom search box\nPASS portrait home: no create or card settings\nPASS portrait search narrows the carousel\nPASS status chip filters the carousel\nPASS portrait avatar opens the account sheet\nPASS portrait edit page opens\nPASS video area takes more than half the screen\nPASS timeline keeps five tracks plus ruler\nPASS six horizontal shot cards\nPASS shot cards swipe horizontally\nPASS swiping browses the cards\nPASS swiping cards does not move the timeline\nPASS portrait: no boundary inputs, undo or review bar\nPASS sound buttons audition on the phone\nPASS tapping a card opens the full-page sheet\nPASS writing and sending a note works on the phone\nPASS tapping the timeline seeks the video\nPASS no page errors []",
+      "name": "手机宽度竖屏版面：能看/试听/写意见，管理控件不出现，滑卡片不动时间线",
+      "type": "command",
+      "criteria": [
+        1391
+      ]
+    },
+    {
+      "status": "pass",
+      "reason": "",
+      "exit": 0,
+      "duration_sec": 7.4,
+      "output_tail": "PASS clicking the timeline seeks the video\nPASS card and timeline sound buttons play the real sound files\nPASS follow-scroll moves the list to the current shot\nPASS current shot card highlighted\nPASS follow off: list stays put\nPASS clicking a frame seeks to its time\nPASS play button starts the video\nPASS time readout advances with playback\nPASS play button pauses the video\nPASS no page errors []",
+      "name": "分镜页原有功能：时间线定位、音效按钮、跟随滚动、帧点击、播放键（真实视频）",
+      "type": "command",
+      "criteria": [
+        1392
+      ]
+    }
+  ]
+}
