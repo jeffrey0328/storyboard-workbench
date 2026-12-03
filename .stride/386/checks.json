@@ -1,0 +1,10 @@
+{
+  "task_id": 386,
+  "cwd": "../..",
+  "criteria_ids": [1377, 1378, 1379],
+  "checks": [
+    {"name": "只填名字新建与命令新建、后续补内容", "type": "command", "run": "python .stride/toolbox/check_edits.py create", "timeout_sec": 180, "criteria": [1377]},
+    {"name": "改名生效与置顶排序", "type": "command", "run": "python .stride/toolbox/check_edits.py organize", "timeout_sec": 180, "criteria": [1378]},
+    {"name": "归档隐藏、命令找回与数据保留", "type": "command", "run": "python .stride/toolbox/check_edits.py archive", "timeout_sec": 180, "criteria": [1379]}
+  ]
+}

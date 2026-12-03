@@ -271,13 +271,17 @@ def check_roles(srv, data):
     st, h, b = get(srv.url + "/media/" + SAMPLE_ID + "/frames/shot1.jpg", use(invited_cookie))
     expect(st == 200, "invited user could not read the frame")
 
+    # This check verifies the permission gate, not handler existence. Task 386
+    # implements create/patch/restore, so those three accept the 404 stub (before
+    # 386) or the real 200 handler (after 386); 401/403 still fail. Routes owned by
+    # later tasks keep the exact 404 stub expectation.
     future = [
-        ("POST", "/api/edits", {"title": "新剪辑"}, 404, 404),
-        ("PATCH", "/api/edits/" + SAMPLE_ID, {"title": "改名"}, 404, 403),
-        ("PUT", "/api/edits/" + SAMPLE_ID + "/shots/0", {"start": 0, "end": 1}, 404, 403),
-        ("POST", "/api/edits/" + SAMPLE_ID + "/review", {"action": "approve"}, 404, 403),
-        ("POST", "/api/edits/" + SAMPLE_ID + "/restore", {}, 404, 404),
-        ("POST", "/api/edits/" + SAMPLE_ID + "/submit", {}, 404, 404),
+        ("POST", "/api/edits", {"title": "新剪辑"}, (200, 404), (200, 404)),
+        ("PATCH", "/api/edits/" + SAMPLE_ID, {"title": "改名"}, (200, 404), (403,)),
+        ("PUT", "/api/edits/" + SAMPLE_ID + "/shots/0", {"start": 0, "end": 1}, (404,), (403,)),
+        ("POST", "/api/edits/" + SAMPLE_ID + "/review", {"action": "approve"}, (404,), (403,)),
+        ("POST", "/api/edits/" + SAMPLE_ID + "/restore", {}, (200, 404), (200, 404)),
+        ("POST", "/api/edits/" + SAMPLE_ID + "/submit", {}, (404,), (404,)),
     ]
     for method, path, payload, want_owner, want_agent in future:
         st, h, b = req(method, srv.url + path, payload)
@@ -285,10 +289,11 @@ def check_roles(srv, data):
         st, h, b = req(method, srv.url + path, payload, headers=use(invited_cookie))
         expect(st == 403 and "没有权限" in err(b), "invited %s %s was not 403" % (method, path))
         st, h, b = req(method, srv.url + path, payload, headers=use(owner_cookie))
-        expect(st == want_owner, "owner %s %s got %d, want %d (gate must pass to the 404 stub)"
+        expect(st in want_owner, "owner %s %s got %d, want one of %s (gate must pass)"
                % (method, path, st, want_owner))
         st, h, b = req(method, srv.url + path, payload, headers=auth(srv))
-        expect(st == want_agent, "agent %s %s got %d, want %d" % (method, path, st, want_agent))
+        expect(st in want_agent, "agent %s %s got %d, want one of %s"
+               % (method, path, st, want_agent))
 
     st, h, b = req("POST", srv.url + "/api/invites", {})
     expect(st == 401, "anonymous invite creation was not 401")
