@@ -1,0 +1,40 @@
+{
+  "task_id": 387,
+  "cwd": "D:\\ProductDev\\storyboard-workbench",
+  "summary": {
+    "all_checks_passed": true,
+    "passed_criteria": [
+      1380,
+      1382
+    ],
+    "failed_criteria": [],
+    "uncovered_criteria": [],
+    "unknown_criteria": []
+  },
+  "checks": [
+    {
+      "status": "pass",
+      "reason": "",
+      "exit": 0,
+      "duration_sec": 1.1,
+      "output_tail": "PASS save",
+      "name": "主人改镜头起止保存且其余内容不变",
+      "type": "command",
+      "criteria": [
+        1380
+      ]
+    },
+    {
+      "status": "pass",
+      "reason": "",
+      "exit": 0,
+      "duration_sec": 1.3,
+      "output_tail": "PASS reject",
+      "name": "不合理改动拒绝与权限",
+      "type": "command",
+      "criteria": [
+        1382
+      ]
+    }
+  ]
+}
