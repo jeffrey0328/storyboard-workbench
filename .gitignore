@@ -4,3 +4,4 @@ edits/*
 *.mp4
 *.mov
 node_modules/
+__pycache__/
