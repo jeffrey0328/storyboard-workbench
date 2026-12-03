@@ -272,13 +272,14 @@ def check_roles(srv, data):
     expect(st == 200, "invited user could not read the frame")
 
     # This check verifies the permission gate, not handler existence. Task 386
-    # implements create/patch/restore, so those three accept the 404 stub (before
-    # 386) or the real 200 handler (after 386); 401/403 still fail. Routes owned by
-    # later tasks keep the exact 404 stub expectation.
+    # implements create/patch/restore and task 387 implements shot save, so those
+    # accept the 404 stub (before) or the real handler (after); a shot save may
+    # also legitimately answer 400. 401/403 still fail. Routes owned by later
+    # tasks keep the exact 404 stub expectation.
     future = [
         ("POST", "/api/edits", {"title": "新剪辑"}, (200, 404), (200, 404)),
         ("PATCH", "/api/edits/" + SAMPLE_ID, {"title": "改名"}, (200, 404), (403,)),
-        ("PUT", "/api/edits/" + SAMPLE_ID + "/shots/0", {"start": 0, "end": 1}, (404,), (403,)),
+        ("PUT", "/api/edits/" + SAMPLE_ID + "/shots/0", {"s": 0, "e": 1}, (200, 400, 404), (403,)),
         ("POST", "/api/edits/" + SAMPLE_ID + "/review", {"action": "approve"}, (404,), (403,)),
         ("POST", "/api/edits/" + SAMPLE_ID + "/restore", {}, (200, 404), (200, 404)),
         ("POST", "/api/edits/" + SAMPLE_ID + "/submit", {}, (404,), (404,)),
