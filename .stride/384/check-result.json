@@ -28,7 +28,7 @@
       "status": "pass",
       "reason": "",
       "exit": 0,
-      "duration_sec": 1.0,
+      "duration_sec": 1.1,
       "output_tail": "PASS guard",
       "name": "未登录拒绝与密码密文存储",
       "type": "command",

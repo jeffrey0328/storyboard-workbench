@@ -2,6 +2,8 @@
 
 用法：python tools/sbw.py [--server URL] push <剪辑文件夹>
       python tools/sbw.py [--server URL] wait [--timeout 秒]
+      python tools/sbw.py [--server URL] new --title <名字>
+      python tools/sbw.py [--server URL] restore <剪辑编号>
 --server 缺省时读环境变量 SBW_SERVER。Agent 口令按优先级取：环境变量 SBW_TOKEN、
 SBW_TOKEN_FILE 指向的文件、tools/sbw-token.txt。只用 Python 标准库，读 edit.js 用本机 node。
 """
@@ -76,6 +78,20 @@ def put_json(server, token, path, payload):
     except urllib.error.HTTPError as e:
         detail = e.read().decode("utf-8", "replace")[:300]
         die("上传 %s 失败：后台返回 %d，%s" % (path, e.code, detail))
+
+
+def post_json(server, token, path, payload):
+    url = server + path
+    body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+    req = urllib.request.Request(url, data=body, method="POST")
+    req.add_header("Content-Type", "application/json; charset=utf-8")
+    req.add_header("Authorization", "Bearer " + token)
+    try:
+        with urllib.request.urlopen(req, timeout=60) as resp:
+            return json.loads(resp.read().decode("utf-8"))
+    except urllib.error.HTTPError as e:
+        detail = e.read().decode("utf-8", "replace")[:300]
+        die("请求 %s 失败：后台返回 %d，%s" % (path, e.code, detail))
 
 
 def stream_put_file(server, token, path, local_path):
@@ -195,6 +211,19 @@ def wait(server, token, total):
             return
 
 
+def new_edit(server, token, title):
+    result = post_json(server, token, "/api/edits", {"title": title})
+    edit_id = result.get("id")
+    if not edit_id:
+        die("后台返回的新剪辑编号为空")
+    print(edit_id)
+
+
+def restore_edit(server, token, edit_id):
+    post_json(server, token, "/api/edits/%s/restore" % urllib.parse.quote(edit_id), {})
+    print("已找回剪辑 %s" % edit_id)
+
+
 def main():
     for stream in (sys.stdout, sys.stderr):
         try:
@@ -208,6 +237,10 @@ def main():
     p_push.add_argument("folder", help="剪辑文件夹（edits/<id>）")
     p_wait = sub.add_parser("wait", help="等待新意见：有新意见立刻打印并退出")
     p_wait.add_argument("--timeout", type=float, help="最长等待秒数，超时打印没有新意见；缺省一直等")
+    p_new = sub.add_parser("new", help="只填名字新建一条规划中的空剪辑，成功只打印新剪辑编号")
+    p_new.add_argument("--title", required=True, help="剪辑名字")
+    p_restore = sub.add_parser("restore", help="找回一条已归档的剪辑")
+    p_restore.add_argument("edit_id", help="剪辑编号")
     args = ap.parse_args()
     server = (args.server or os.environ.get("SBW_SERVER") or "").rstrip("/")
     if not server:
@@ -217,6 +250,10 @@ def main():
         push(server, token, args.folder)
     elif args.cmd == "wait":
         wait(server, token, args.timeout)
+    elif args.cmd == "new":
+        new_edit(server, token, args.title)
+    elif args.cmd == "restore":
+        restore_edit(server, token, args.edit_id)
 
 
 if __name__ == "__main__":
