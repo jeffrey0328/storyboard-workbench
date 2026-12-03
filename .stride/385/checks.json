@@ -1,0 +1,9 @@
+{
+  "task_id": 385,
+  "cwd": "../..",
+  "criteria_ids": [1374, 1375],
+  "checks": [
+    {"name": "意见送达与等待唤醒", "type": "command", "run": "python .stride/toolbox/check_comments.py deliver", "timeout_sec": 240, "criteria": [1374]},
+    {"name": "处理状态与可见范围", "type": "command", "run": "python .stride/toolbox/check_comments.py status", "timeout_sec": 180, "criteria": [1375]}
+  ]
+}
