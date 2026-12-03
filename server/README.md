@@ -33,4 +33,14 @@ Create an agent upload token (the token is printed once to stdout; only its hash
 - Login is `POST /api/auth/login` with name and password; the session is an HttpOnly `sbw_session` cookie valid for 30 days. `POST /api/auth/logout` ends it. Passwords are stored as scrypt hashes.
 - The owner creates one-time invite links with `POST /api/invites` (valid 7 days). A guest redeems `POST /api/invites/<token>/redeem` with a display name and a password (at least 8 characters) and is signed in automatically.
 - Every other route needs a session cookie or an agent token; anonymous requests get 401, wrong roles get 403.
-- Roles: owner — everything (uploads, invites, and the later edit/review routes); invited — read edits and media only; agent — upload edit data and media, and the later restore/submit routes.
+- Roles: owner — everything (uploads, invites, comments, and the later edit/review routes); invited — read edits and media, write own comments; agent — upload edit data and media, read and mark comments, and the later restore/submit routes.
+
+## Comments
+
+Signed-in people (owner, invited) leave per-shot notes on an edit; the agent reads and marks them.
+
+- `POST /api/edits/<id>/comments` with `{"shot", "text", "send"}` upserts the caller's single draft per shot (`send: true` saves and sends at once — the sidebar flow). Saving blank text deletes the draft. Agents cannot write.
+- `POST /api/edits/<id>/comments/send` sends all of the caller's drafts on that edit at once (the web flow's "send comments" button).
+- `GET /api/edits/<id>/comments` returns every sent comment (visible to all signed-in roles, with the author's name) plus the caller's own drafts.
+- `PATCH /api/edits/<id>/comments/<cid>` (agent only) sets the handling status — `待处理` / `已处理` / `需要你回答`, optionally with a one-line `question` kept only on `需要你回答`. Drafts cannot be marked.
+- `GET /api/comments/wait?timeout=<sec>` (agent only, default 25, clamped to 1–60) blocks until comments newer than that token's server-side cursor arrive, then returns them and advances the cursor — a delivered comment never wakes the agent twice, and comments sent while nobody waits are delivered on the next call. `python tools/sbw.py wait [--timeout N]` wraps it: it prints one line per new comment and exits, or prints `没有新意见` after `--timeout` seconds of nothing.

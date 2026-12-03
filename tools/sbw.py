@@ -1,6 +1,7 @@
-"""Agent 命令行：把本机一条剪辑（分镜数据、视频、截图）整条上传到工作台后台。
+"""Agent 命令行：把本机一条剪辑（分镜数据、视频、截图）整条上传到工作台后台，或等待新意见。
 
 用法：python tools/sbw.py [--server URL] push <剪辑文件夹>
+      python tools/sbw.py [--server URL] wait [--timeout 秒]
 --server 缺省时读环境变量 SBW_SERVER。Agent 口令按优先级取：环境变量 SBW_TOKEN、
 SBW_TOKEN_FILE 指向的文件、tools/sbw-token.txt。只用 Python 标准库，读 edit.js 用本机 node。
 """
@@ -11,6 +12,7 @@ import os
 import re
 import subprocess
 import sys
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -165,6 +167,34 @@ def push(server, token, folder):
     print("完成")
 
 
+def fetch_wait_batch(server, token):
+    req = urllib.request.Request(server + "/api/comments/wait?timeout=25", method="GET")
+    req.add_header("Authorization", "Bearer " + token)
+    try:
+        with urllib.request.urlopen(req, timeout=35) as resp:
+            return json.loads(resp.read().decode("utf-8"))
+    except urllib.error.HTTPError as e:
+        detail = e.read().decode("utf-8", "replace")[:300]
+        die("等待意见失败：后台返回 %d，%s" % (e.code, detail))
+    except OSError as e:
+        die("等待意见失败：%s" % e)
+
+
+def wait(server, token, total):
+    start = time.monotonic()
+    while True:
+        comments = fetch_wait_batch(server, token).get("comments") or []
+        if comments:
+            for c in comments:
+                print("《%s》（%s）镜头 %s｜%s：%s"
+                      % (c.get("title"), c.get("edit_id"), c.get("shot"),
+                         c.get("author"), c.get("text")))
+            return
+        if total is not None and time.monotonic() - start >= total:
+            print("没有新意见")
+            return
+
+
 def main():
     for stream in (sys.stdout, sys.stderr):
         try:
@@ -176,6 +206,8 @@ def main():
     sub = ap.add_subparsers(dest="cmd", required=True)
     p_push = sub.add_parser("push", help="上传一条剪辑")
     p_push.add_argument("folder", help="剪辑文件夹（edits/<id>）")
+    p_wait = sub.add_parser("wait", help="等待新意见：有新意见立刻打印并退出")
+    p_wait.add_argument("--timeout", type=float, help="最长等待秒数，超时打印没有新意见；缺省一直等")
     args = ap.parse_args()
     server = (args.server or os.environ.get("SBW_SERVER") or "").rstrip("/")
     if not server:
@@ -183,6 +215,8 @@ def main():
     token = resolve_token()
     if args.cmd == "push":
         push(server, token, args.folder)
+    elif args.cmd == "wait":
+        wait(server, token, args.timeout)
 
 
 if __name__ == "__main__":
