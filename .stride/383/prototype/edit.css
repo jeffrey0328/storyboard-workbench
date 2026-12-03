@@ -2,8 +2,8 @@
 #edit.entering{animation:slidein .5s var(--ease) both}
 .eh{flex:none;padding:14px 28px 6px;display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px}
 .eh h1{margin:0;font-size:22px}
-.back{color:var(--muted);background:none;border:1px solid var(--line);border-radius:8px;padding:3px 12px;font-size:14px}
-.back:hover{color:var(--gold);border-color:var(--gold)}
+.back{color:var(--muted);background:none;border:0;padding:3px 12px;font-size:14px}
+.back:hover{color:var(--gold)}
 .follow{margin-left:auto;display:inline-flex;align-items:center;gap:6px;cursor:pointer;font-size:14px}
 .follow input{accent-color:var(--gold);width:16px;height:16px}
 
@@ -31,8 +31,8 @@
 .blk.pip{background:var(--teal)}
 .blk.card{background:var(--gold)}
 .blk.sub{background:#232a3a;color:var(--muted);font-weight:400;top:6px;bottom:6px;line-height:18px;font-size:11px}
-.mk{position:absolute;top:1px;width:24px;height:24px;margin-left:-12px;border-radius:50%;border:2px solid var(--gold);background:var(--bg);color:var(--gold);font-size:11px;display:grid;place-items:center;padding:0}
-.mk:hover{background:var(--gold);color:#10131a}
+.mk{position:absolute;top:1px;width:24px;height:24px;margin-left:-12px;border-radius:50%;border:0;background:none;color:var(--gold);font-size:11px;display:grid;place-items:center;padding:0}
+.mk:hover{color:#fff1c2}
 .cut{position:absolute;top:0;bottom:0;background:var(--red);opacity:.9;min-width:3px}
 .head{position:absolute;top:0;bottom:0;width:2px;background:#fff;pointer-events:none;z-index:3}
 
@@ -40,7 +40,7 @@
 .em.wide{--pw:var(--pw-wide)}
 .player{display:flex;flex-direction:column;min-height:0;min-width:0;container-type:size}
 .vid{position:relative;flex:none;width:min(100%,calc(100cqh * var(--vr,1.7778)));aspect-ratio:var(--vr,1.7778);background:linear-gradient(160deg,#1a2234,#000);border-radius:14px;display:grid;place-items:center}
-.vid button{width:56px;height:56px;border-radius:50%;background:#0008;border:2px solid var(--gold);color:var(--gold);font-size:20px}
+.vid button{width:56px;height:56px;border-radius:50%;background:none;border:0;color:var(--gold);font-size:20px}
 .vid span{position:absolute;right:12px;bottom:8px;font-size:12px;color:var(--muted)}
 .sfx{display:inline-flex;align-items:center;gap:6px;background:#12151c;border:1px solid var(--gold);color:var(--gold);border-radius:999px;padding:3px 12px 3px 8px;margin:0 6px 6px 0;font-size:13px}
 .sfx:hover{background:var(--gold);color:#10131a}
@@ -75,8 +75,8 @@
 
 .shot{cursor:pointer;transition:border-color .25s}
 .shot:hover{border-color:#f4c95d66}
-.nbtn{position:relative;margin-left:auto;flex:none;width:38px;height:30px;border-radius:999px;background:#12151c;border:1px solid var(--line);color:var(--muted);display:grid;place-items:center;padding:0}
-.nbtn:hover{border-color:var(--gold);color:var(--gold)}
+.nbtn{position:relative;margin-left:auto;flex:none;width:38px;height:30px;border:0;background:none;color:var(--muted);display:grid;place-items:center;padding:0}
+.nbtn:hover{color:var(--gold)}
 .ub{position:absolute;top:-8px;right:-6px;min-width:20px;height:20px;border-radius:999px;background:var(--red);color:#10131a;font:700 12px/20px "Microsoft YaHei",sans-serif;font-style:normal;text-align:center;padding:0 5px}
 #app:not(.narrow) .ms-top{padding:20px max(36px,calc((100% - 760px) / 2)) 10px}
 #app:not(.narrow) .ms-body{padding:8px max(36px,calc((100% - 760px) / 2)) 32px}

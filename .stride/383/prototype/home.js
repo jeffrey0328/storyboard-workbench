@@ -14,7 +14,7 @@ function visible() {
 }
 function mkCard(e) {
   const b = document.createElement('button'); b.type = 'button'; b.className = 'cv gone';
-  b.innerHTML = '<div class="cover"><div class="pic"></div><div class="tags"></div><span class="gear own" role="button" tabindex="0" aria-label="设置" title="设置"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M19.1 4.9 17 7M7 17l-2.1 2.1"/></svg></span></div><div class="meta"><h3></h3><span class="sub"></span><br><span class="st"></span></div>';
+  b.innerHTML = '<div class="cover"><div class="pic"></div><div class="tags"></div></div><div class="meta"><div class="trow"><h3></h3><span class="gear own" role="button" tabindex="0" aria-label="设置" title="设置"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M19.1 4.9 17 7M7 17l-2.1 2.1"/></svg></span></div><span class="sub"></span><br><span class="st"></span></div>';
   const gear = b.querySelector('.gear');
   gear.addEventListener('pointerdown', ev => ev.stopPropagation());
   gear.addEventListener('pointerup', ev => ev.stopPropagation());

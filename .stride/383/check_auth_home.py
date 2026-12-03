@@ -36,15 +36,18 @@ with sync_playwright() as p:
     check(pg.inner_text("#inv-link").startswith("https://") and pg.is_visible("#inv-copy"), "invite link generated with copy button")
     pg.wait_for_timeout(400); shot(pg, "invite-link")
     check(pg.inner_text("#inv-close").strip() == "" and pg.get_attribute("#inv-close", "aria-label") == "关闭" and pg.locator("#inv-close svg").count() == 1, "the invite panel close button is an icon with an accessible label")
+    check(pg.evaluate("() => { const c = getComputedStyle(document.getElementById('inv-close')); return c.borderTopWidth + '|' + c.backgroundColor; }") == "0px|rgba(0, 0, 0, 0)", "the invite panel close icon has no border and no circle background")
     pg.click("#inv-close")
 
     n0 = pg.locator(".cv:not(.gone)").count()
     box = lambda sel: pg.locator(sel).first.bounding_box()
     check(pg.locator("#acts").count() == 0 and not pg.locator("#home button:has-text('改名')").is_visible() and pg.locator("#hd #new-edit, .hd #new-edit").count() == 0 and "新建剪辑" not in pg.inner_text("#home"), "the button row under the carousel and the top-right 新建剪辑 button are gone")
     pl, se, st, nv = box("#new-edit"), box("#q"), box("#stage"), box(".nav")
-    check(pl["y"] > st["y"] + st["height"] - 5 and abs(pl["y"] + pl["height"] / 2 - (se["y"] + se["height"] / 2)) < 6 and pl["x"] + pl["width"] <= se["x"], "the plus and the search box sit on one line right under the carousel, plus on the left")
-    mid = (pl["x"] + se["x"] + se["width"]) / 2
-    check(abs(mid - 640) < 8, "the plus and the search box are centred together (centre %d of 1280)" % mid)
+    cb = box(".cv.cur:not(.gone)"); cb = cb["y"] + cb["height"]
+    check(se["x"] + se["width"] <= pl["x"] and abs(pl["y"] + pl["height"] / 2 - (se["y"] + se["height"] / 2)) < 6 and abs(se["y"] - cb) <= 120 and abs(pl["y"] - cb) <= 120, "the search box and the plus sit on one line right under the current card, search on the left (card bottom %d, search top %d, plus top %d)" % (cb, se["y"], pl["y"]))
+    check(nv["y"] > se["y"] + se["height"], "the arrows and the count sit on the row below the search box")
+    mid = (se["x"] + pl["x"] + pl["width"]) / 2
+    check(abs(mid - 640) < 8, "the search box and the plus are centred together (centre %d of 1280)" % mid)
     check(se["width"] >= 480 and se["height"] >= 48, "the search box is large (%d x %d px)" % (se["width"], se["height"]))
     check(pg.inner_text("#new-edit").strip() == "" and pg.get_attribute("#new-edit", "aria-label") == "新建" and E_(pg, "getComputedStyle(document.getElementById('new-edit')).backgroundColor") == "rgba(0, 0, 0, 0)" and E_(pg, "getComputedStyle(document.getElementById('new-edit')).borderTopWidth") == "0px" and E_(pg, "getComputedStyle(document.getElementById('new-edit')).color") == "rgb(244, 201, 93)", "the plus is a bare gold icon: no words, no card or pill, accessible label 新建")
     shot(pg, "home-tools-desktop")
@@ -53,6 +56,10 @@ with sync_playwright() as p:
 
     g = pg.locator(".cv.cur:not(.gone) .gear")
     check(pg.locator(".cv:not(.gone) .gear").count() >= 3 and g.inner_text().strip() == "" and g.get_attribute("aria-label") == "设置" and g.locator("svg").count() == 1, "every card carries an icon-only settings button labelled 设置")
+    gg, hh = box(".cv.cur:not(.gone) .gear"), box(".cv.cur:not(.gone) h3")
+    check(gg["y"] < hh["y"] + hh["height"] and gg["y"] + gg["height"] > hh["y"] and gg["x"] >= hh["x"] + hh["width"] - 10, "the settings icon sits at the right end of the title line, vertically in line with the title")
+    flat = lambda sel: pg.evaluate("(s) => { const c = getComputedStyle(document.querySelector(s)); return c.borderTopWidth + '|' + c.backgroundColor; }", sel)
+    check(all(flat(s) == "0px|rgba(0, 0, 0, 0)" for s in ("#prev", "#next", ".cv.cur:not(.gone) .gear", "#new-edit")), "arrows, settings icon and plus have no border and no circle background")
     g.click(); pg.wait_for_timeout(300)
     items = pg.locator("#cmenu button").all_inner_texts()
     check(pg.is_visible("#cmenu") and items == ["改名", "置顶", "归档"] and "dlg" not in (pg.get_attribute("#mask", "class") or "x") and pg.is_hidden("#mask"), "clicking the settings icon opens a menu with 改名, 置顶, 归档 (and the card did not open)")
