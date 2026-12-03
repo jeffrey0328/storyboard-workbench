@@ -46,8 +46,23 @@ PERMISSIONS = [
     ("PUT", ["api", "edits", "*", "shots", "*"], ("owner",)),
     ("POST", ["api", "edits", "*", "review"], ("owner",)),
     ("POST", ["api", "edits", "*", "submit"], ("owner", "agent")),
+    ("GET", ["api", "edits", "*", "comments"], ("owner", "invited", "agent")),
+    ("POST", ["api", "edits", "*", "comments"], ("owner", "invited")),
+    ("POST", ["api", "edits", "*", "comments", "send"], ("owner", "invited")),
+    ("PATCH", ["api", "edits", "*", "comments", "*"], ("agent",)),
+    ("GET", ["api", "comments", "wait"], ("agent",)),
 ]
 DEFAULT_ALLOWED = ("owner", "agent")
+COMMENT_STATUSES = ("待处理", "已处理", "需要你回答")
+COMMENT_COLS = ("id, edit_id, shot, text, author, state, status, question, created, sent_at")
+
+
+def comment_obj(row):
+    return {
+        "id": row[0], "edit_id": row[1], "shot": row[2], "text": row[3],
+        "author": row[4], "state": row[5], "status": row[6],
+        "question": row[7], "created": row[8], "sent_at": row[9],
+    }
 
 
 def match_pattern(pattern, segs):
@@ -119,6 +134,21 @@ class Store:
             "CREATE TABLE IF NOT EXISTS sessions ("
             "id INTEGER PRIMARY KEY AUTOINCREMENT, token_hash TEXT NOT NULL UNIQUE, "
             "user_id INTEGER, created INTEGER, expires INTEGER)"
+        )
+        con.execute(
+            "CREATE TABLE IF NOT EXISTS comments ("
+            "id INTEGER PRIMARY KEY AUTOINCREMENT, edit_id TEXT NOT NULL, "
+            "shot INTEGER NOT NULL, text TEXT NOT NULL, user_id INTEGER NOT NULL, "
+            "author TEXT NOT NULL, state TEXT NOT NULL DEFAULT 'draft', "
+            "status TEXT, question TEXT, created INTEGER NOT NULL, sent_at INTEGER)"
+        )
+        con.execute(
+            "CREATE UNIQUE INDEX IF NOT EXISTS idx_comments_draft "
+            "ON comments(user_id, edit_id, shot) WHERE state='draft'"
+        )
+        con.execute(
+            "CREATE TABLE IF NOT EXISTS comment_cursors ("
+            "token_hash TEXT PRIMARY KEY, last_id INTEGER NOT NULL DEFAULT 0, updated INTEGER)"
         )
         con.commit()
         con.close()
@@ -416,6 +446,8 @@ class Handler(BaseHTTPRequestHandler):
         segs = self.path_segments()
         if segs is not None and segs == ["api", "auth", "me"]:
             return self.auth_me()
+        if segs is not None and segs == ["api", "comments", "wait"]:
+            return self.comments_wait()
         if segs is not None and segs[:2] == ["api", "invites"] and len(segs) == 3:
             return self.invite_status(segs[2])
         if segs is not None and segs[:2] == ["api", "edits"]:
@@ -426,6 +458,8 @@ class Handler(BaseHTTPRequestHandler):
                 if not EDIT_ID_RE.match(edit_id):
                     return self.send_json(400, {"error": "剪辑编号不合法"})
                 return self.get_edit(edit_id)
+            if len(segs) == 4 and segs[3] == "comments":
+                return self.comment_list(segs[2])
         elif segs is not None and segs[0] == "media" and len(segs) >= 3:
             edit_id = segs[1]
             if not EDIT_ID_RE.match(edit_id):
@@ -446,11 +480,19 @@ class Handler(BaseHTTPRequestHandler):
                 return self.invite_create()
             if segs[:2] == ["api", "invites"] and len(segs) == 4 and segs[3] == "redeem":
                 return self.invite_redeem(segs[2])
+            if segs[:2] == ["api", "edits"] and len(segs) in (4, 5) and segs[3] == "comments":
+                if len(segs) == 4:
+                    return self.comment_post(segs[2])
+                if segs[4] == "send":
+                    return self.comment_send_all(segs[2])
         return self.send_json(404, {"error": "找不到"})
 
     def do_PATCH(self):
         if not self.gate("PATCH"):
             return
+        segs = self.path_segments()
+        if segs is not None and segs[:2] == ["api", "edits"] and len(segs) == 5 and segs[3] == "comments":
+            return self.comment_patch(segs[2], segs[4])
         return self.send_json(404, {"error": "找不到"})
 
     def do_PUT(self):
@@ -513,6 +555,191 @@ class Handler(BaseHTTPRequestHandler):
         con = self.store.connect()
         try:
             return con.execute("SELECT 1 FROM edits WHERE id = ?", (edit_id,)).fetchone() is not None
+        finally:
+            con.close()
+
+    def check_edit_for_comment(self, edit_id):
+        if not EDIT_ID_RE.match(edit_id):
+            self.send_json(400, {"error": "剪辑编号不合法"})
+            return False
+        if not self.edit_exists(edit_id):
+            self.send_json(404, {"error": "找不到这条剪辑"})
+            return False
+        return True
+
+    def comment_post(self, edit_id):
+        if not self.check_edit_for_comment(edit_id):
+            return
+        payload = self.read_json_body()
+        shot = payload.get("shot")
+        if isinstance(shot, bool) or not isinstance(shot, int) or shot < 0:
+            return self.send_json(400, {"error": "镜头编号不合法"})
+        text = payload.get("text")
+        if not isinstance(text, str):
+            return self.send_json(400, {"error": "请写意见内容"})
+        uid = self.identity["user_id"]
+        now = int(time.time())
+        con = self.store.connect()
+        try:
+            if not text.strip():
+                con.execute(
+                    "DELETE FROM comments WHERE user_id = ? AND edit_id = ? AND shot = ?"
+                    " AND state = 'draft'",
+                    (uid, edit_id, shot),
+                )
+                con.commit()
+                return self.send_json(200, {"comment": None})
+            row = con.execute(
+                "SELECT id FROM comments WHERE user_id = ? AND edit_id = ? AND shot = ?"
+                " AND state = 'draft'",
+                (uid, edit_id, shot),
+            ).fetchone()
+            if row is None:
+                cur = con.execute(
+                    "INSERT INTO comments (edit_id, shot, text, user_id, author, state, created)"
+                    " VALUES (?, ?, ?, ?, ?, 'draft', ?)",
+                    (edit_id, shot, text, uid, self.identity["name"], now),
+                )
+                cid = cur.lastrowid
+            else:
+                cid = row[0]
+                con.execute("UPDATE comments SET text = ? WHERE id = ?", (text, cid))
+            if payload.get("send"):
+                con.execute(
+                    "UPDATE comments SET state = 'sent', status = '待处理', sent_at = ?"
+                    " WHERE id = ?",
+                    (now, cid),
+                )
+            con.commit()
+            out = con.execute(
+                "SELECT %s FROM comments WHERE id = ?" % COMMENT_COLS, (cid,)
+            ).fetchone()
+        finally:
+            con.close()
+        return self.send_json(200, {"comment": comment_obj(out)})
+
+    def comment_send_all(self, edit_id):
+        if not self.check_edit_for_comment(edit_id):
+            return
+        uid = self.identity["user_id"]
+        now = int(time.time())
+        con = self.store.connect()
+        try:
+            ids = [r[0] for r in con.execute(
+                "SELECT id FROM comments WHERE user_id = ? AND edit_id = ? AND state = 'draft'"
+                " ORDER BY id",
+                (uid, edit_id),
+            ).fetchall()]
+            if ids:
+                con.execute(
+                    "UPDATE comments SET state = 'sent', status = '待处理', sent_at = ?"
+                    " WHERE id IN (%s)" % ",".join("?" * len(ids)),
+                    [now] + ids,
+                )
+                con.commit()
+            rows = con.execute(
+                "SELECT %s FROM comments WHERE id IN (%s) ORDER BY id"
+                % (COMMENT_COLS, ",".join("?" * len(ids))),
+                ids,
+            ).fetchall() if ids else []
+        finally:
+            con.close()
+        return self.send_json(200, {"sent": len(ids), "comments": [comment_obj(r) for r in rows]})
+
+    def comment_list(self, edit_id):
+        if not self.check_edit_for_comment(edit_id):
+            return
+        uid = (self.identity or {}).get("user_id")
+        con = self.store.connect()
+        try:
+            rows = con.execute(
+                "SELECT %s FROM comments WHERE edit_id = ?"
+                " AND (state = 'sent' OR (state = 'draft' AND user_id = ?))"
+                " ORDER BY id" % COMMENT_COLS,
+                (edit_id, uid),
+            ).fetchall()
+        finally:
+            con.close()
+        return self.send_json(200, {"comments": [comment_obj(r) for r in rows]})
+
+    def comment_patch(self, edit_id, cid_raw):
+        if not self.check_edit_for_comment(edit_id):
+            return
+        payload = self.read_json_body()
+        status = payload.get("status")
+        if status not in COMMENT_STATUSES:
+            return self.send_json(400, {"error": "状态不合法"})
+        try:
+            cid = int(str(cid_raw))
+        except ValueError:
+            return self.send_json(404, {"error": "找不到这条意见"})
+        question = None
+        con = self.store.connect()
+        try:
+            row = con.execute(
+                "SELECT state FROM comments WHERE id = ? AND edit_id = ?", (cid, edit_id)
+            ).fetchone()
+            if row is None:
+                return self.send_json(404, {"error": "找不到这条意见"})
+            if row[0] == "draft":
+                return self.send_json(400, {"error": "草稿不能标状态"})
+            if status == "需要你回答":
+                q = payload.get("question")
+                if isinstance(q, str):
+                    question = q.strip() or None
+            con.execute("UPDATE comments SET status = ?, question = ? WHERE id = ?",
+                        (status, question, cid))
+            con.commit()
+            out = con.execute(
+                "SELECT %s FROM comments WHERE id = ?" % COMMENT_COLS, (cid,)
+            ).fetchone()
+        finally:
+            con.close()
+        return self.send_json(200, {"comment": comment_obj(out)})
+
+    def comments_wait(self):
+        auth = self.headers.get("Authorization") or ""
+        th = token_hash(auth[7:].strip())
+        query = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
+        try:
+            timeout = int(query.get("timeout", [""])[0])
+        except ValueError:
+            timeout = 25
+        timeout = min(60, max(1, timeout))
+        deadline = time.monotonic() + timeout
+        con = self.store.connect()
+        try:
+            row = con.execute(
+                "SELECT last_id FROM comment_cursors WHERE token_hash = ?", (th,)
+            ).fetchone()
+            cursor = row[0] if row else 0
+            while True:
+                rows = con.execute(
+                    "SELECT c.id, c.edit_id, COALESCE(e.title, c.edit_id), c.shot,"
+                    " c.author, c.text, c.sent_at"
+                    " FROM comments c LEFT JOIN edits e ON e.id = c.edit_id"
+                    " WHERE c.state = 'sent' AND c.id > ? ORDER BY c.id",
+                    (cursor,),
+                ).fetchall()
+                if rows:
+                    new_cursor = rows[-1][0]
+                    con.execute(
+                        "INSERT INTO comment_cursors (token_hash, last_id, updated)"
+                        " VALUES (?, ?, ?)"
+                        " ON CONFLICT(token_hash) DO UPDATE SET"
+                        " last_id = excluded.last_id, updated = excluded.updated",
+                        (th, new_cursor, int(time.time())),
+                    )
+                    con.commit()
+                    comments = [
+                        {"id": r[0], "edit_id": r[1], "title": r[2], "shot": r[3],
+                         "author": r[4], "text": r[5], "sent_at": r[6]}
+                        for r in rows
+                    ]
+                    return self.send_json(200, {"comments": comments, "cursor": new_cursor})
+                if time.monotonic() >= deadline:
+                    return self.send_json(200, {"comments": [], "cursor": cursor})
+                time.sleep(0.5)
         finally:
             con.close()
 
