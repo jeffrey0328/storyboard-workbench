@@ -1,0 +1,11 @@
+{
+  "task_id": 382,
+  "cwd": "../..",
+  "criteria_ids": [1366, 1367, 1368, 1369],
+  "checks": [
+    {"name": "首页轮播与进入、返回", "type": "command", "run": "python .stride/toolbox/check_home.py carousel", "timeout_sec": 180, "criteria": [1366]},
+    {"name": "首页搜索与小标签", "type": "command", "run": "python .stride/toolbox/check_home.py search", "timeout_sec": 180, "criteria": [1367]},
+    {"name": "查看全部页筛选、摆法、高亮、轮换画面", "type": "command", "run": "python .stride/toolbox/check_home.py all", "timeout_sec": 180, "criteria": [1368]},
+    {"name": "过渡动效与减少动效", "type": "command", "run": "python .stride/toolbox/check_home.py transition", "timeout_sec": 180, "criteria": [1369]}
+  ]
+}

@@ -4,12 +4,14 @@ One folder per edit. Everything here except this file and `index.example.js` is 
 
 ```
 edits/
-  index.js              window.EDITS = [{ id, title }, ...]   (list shown in the dropdown)
+  index.js              window.EDITS = [{ id, title, status, created, updated }, ...]   (list shown on the home page and in the dropdown)
   <id>/
     edit.js             sets window.EDIT (see below)
     final.mp4           the rendered video that plays in the page
     frames/<name>.jpg   one still per shot frame, named in edit.js
 ```
+
+Entries in `index.js`: `status` is one of `规划中`, `待审阅`, `返工中`, `已通过`; `created` and `updated` are `YYYY-MM-DD` dates written by whoever edits the entry (the home page sorts by `updated` and filters by it). `status` and dates are optional; an entry without them shows no status and counts as "未记录日期".
 
 `window.EDIT` fields:
 
