@@ -1,0 +1,79 @@
+{
+  "task_id": 391,
+  "cwd": "../..",
+  "criteria_ids": [1390, 1391, 1392],
+  "checks": [
+    {
+      "name": "首页轮播与进入/返回分镜页仍正常（原有功能）",
+      "type": "command",
+      "run": "python .stride/toolbox/check_home.py carousel",
+      "criteria": [1392]
+    },
+    {
+      "name": "首页名字与口播稿搜索仍正常（原有功能）",
+      "type": "command",
+      "run": "python .stride/toolbox/check_home.py search",
+      "criteria": [1392]
+    },
+    {
+      "name": "查看全部页筛选/两种摆法/高亮/轮换画面仍正常（原有功能）",
+      "type": "command",
+      "run": "python .stride/toolbox/check_home.py all",
+      "criteria": [1392]
+    },
+    {
+      "name": "页面过渡动效与减少动效直切仍正常（原有功能）",
+      "type": "command",
+      "run": "python .stride/toolbox/check_home.py transition",
+      "criteria": [1392]
+    },
+    {
+      "name": "两页电脑/手机宽度加载无错、新版面元素在位、页面本身不滚动（版面契约）",
+      "type": "command",
+      "run": "python .stride/toolbox/check_ui.py load",
+      "criteria": [1390, 1391, 1392]
+    },
+    {
+      "name": "登录页三种版面、登录进场、头像菜单、邀请链接、设密码校验与受邀者身份（假数据）",
+      "type": "command",
+      "run": "python .stride/toolbox/check_ui.py auth",
+      "criteria": [1390]
+    },
+    {
+      "name": "首页新建/改名/置顶/归档：加号与卡片设置图标、右键同一菜单（假数据）",
+      "type": "command",
+      "run": "python .stride/toolbox/check_ui.py manage",
+      "criteria": [1390]
+    },
+    {
+      "name": "提交审阅条：通过/要求修改/重新提交的状态流转（假数据）",
+      "type": "command",
+      "run": "python .stride/toolbox/check_ui.py review",
+      "criteria": [1390]
+    },
+    {
+      "name": "镜头卡片起止秒数输入、相邻边界联动、撤销与越界拒绝（假数据）",
+      "type": "command",
+      "run": "python .stride/toolbox/check_ui.py shots",
+      "criteria": [1390]
+    },
+    {
+      "name": "意见未读数、点开全屏页、发送意见、回答提问（假数据）",
+      "type": "command",
+      "run": "python .stride/toolbox/check_ui.py notes",
+      "criteria": [1390]
+    },
+    {
+      "name": "手机宽度竖屏版面：能看/试听/写意见，管理控件不出现，滑卡片不动时间线",
+      "type": "command",
+      "run": "python .stride/toolbox/check_ui.py phone",
+      "criteria": [1391]
+    },
+    {
+      "name": "分镜页原有功能：时间线定位、音效按钮、跟随滚动、帧点击、播放键（真实视频）",
+      "type": "command",
+      "run": "python .stride/toolbox/check_ui.py regress",
+      "criteria": [1392]
+    }
+  ]
+}
