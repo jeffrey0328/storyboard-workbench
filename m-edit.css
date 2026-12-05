@@ -56,7 +56,7 @@
 .mc-time{font-size:12px;color:var(--muted)}
 .mc-frame .ub{top:8px;left:8px;right:auto}
 .mc-sfx{display:flex;flex-wrap:wrap;gap:6px}
-.mc-body .mc-sfx{flex-wrap:nowrap;overflow:hidden;margin-top:auto}
+.mc-body .mc-sfx{flex-wrap:nowrap;overflow:hidden}
 .mc-sfx .sfx{margin:0;min-height:30px;border-radius:10px;padding:0 9px;font-size:12px;white-space:nowrap}
 .mc-sub{margin:0;font-size:13px;line-height:1.45}
 .mc-body .mc-sub{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}

@@ -13,14 +13,15 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 #proto b{color:var(--text)}
 #proto .grp{display:inline-flex;align-items:center;gap:4px}
 #proto .note{margin-left:auto}
+.note{background:#12151c;border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:13px}
 @media(max-width:700px){#proto{padding:4px 8px;gap:2px 8px}#proto .note{display:none}}
 .pb{background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:1px 10px;font-size:12px;line-height:20px}
 .pb:hover{border-color:var(--gold)}
 .pb.on{background:var(--gold);border-color:var(--gold);color:#10131a;font-weight:700}
 
-#frame{flex:1;min-height:0;position:relative;overflow:hidden;background:#07090c}
+#frame{flex:1;min-height:0;position:relative;overflow:clip;background:#07090c}
 #phone{position:absolute;inset:0}
-#app{position:absolute;inset:0;overflow:hidden;background:var(--bg)}
+#app{position:absolute;inset:0;overflow:clip;background:var(--bg)}
 #statusbar,#proto-t{display:none}
 /* 手机预览：固定 390×844 的手机屏幕，窗口放不下就整体等比缩小（--k 由 ui.js 按窗口算出） */
 @media(min-width:500px){
@@ -41,6 +42,8 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 }
 .screen{position:absolute;inset:0;display:flex;flex-direction:column;min-height:0}
 .screen.off{display:none}
+.m-top{flex:none;display:flex;align-items:center;gap:10px;padding:14px 18px 6px}
+.m-top h1{margin:0;font-size:22px;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
 .btn{background:var(--gold);color:#10131a;border:0;border-radius:999px;padding:6px 18px;font-weight:700;transition:transform .2s var(--spring)}
 .btn:hover{transform:scale(1.05)}
@@ -70,11 +73,14 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 @keyframes rise{from{opacity:0;transform:translateY(40px)}to{opacity:1;transform:none}}
 @keyframes slidein{from{opacity:0;transform:translateX(56px)}to{opacity:1;transform:none}}
 @keyframes slideinl{from{opacity:0;transform:translateX(-56px)}to{opacity:1;transform:none}}
-@keyframes flyout{to{opacity:0;transform:translateX(-56px) scale(.96)}}
-/* 页面间跳转：飞出（body.leave）后 300ms 才换页；载入时 body.enter 滑入。
-   控制条不参与：动画的 fill:both 会覆盖窄屏收起用的 translateY(-100%) */
-body.enter>*:not(#proto){animation:slideinl .5s var(--ease) both}
-body.leave>*:not(#proto){animation:flyout .32s ease-in both}
+/* 只移动当前页面；控制条、预览手机框和状态栏留在原位。 */
+body.enter[data-page="index"] #home:not(.off),
+body.enter[data-page="index"] #m-home:not(.off){animation:slideinl .5s var(--ease) backwards}
+body.leave{--exit-x:-56px}
+body.leave[data-page="edit"]{--exit-x:56px}
+body.leave #home:not(.off),body.leave #allv:not(.off),body.leave #m-home:not(.off),
+body.leave #edit:not(.off),body.leave #m-edit:not(.off){animation:flyout .3s ease both;pointer-events:none}
+@keyframes flyout{to{opacity:0;transform:translateX(var(--exit-x))}}
 @media(prefers-reduced-motion:reduce){*{transition-duration:.01s!important;animation-duration:.01s!important;animation-delay:0s!important}}
 .icon{display:inline-grid;place-items:center;padding:0;border:0;border-radius:0;background:none}
 .back.icon{width:44px;height:36px}

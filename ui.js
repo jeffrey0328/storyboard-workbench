@@ -33,6 +33,11 @@ new ResizeObserver(() => {
   show(S.screen); fire('layoutchange');
 }).observe(app);
 const phoneBox = $('phone'), frame = $('frame');
+const widthKey = 'sb-preview-width';
+function setWidth(width) {
+  document.body.classList.toggle('phone', width === 'phone');
+  document.querySelectorAll('[data-width]').forEach(x => x.classList.toggle('on', x.dataset.width === width));
+}
 const fit = () => {
   const framed = document.body.classList.contains('phone') && innerWidth >= 500;
   const k = framed ? Math.min(1, (frame.clientWidth - 56) / 390, (frame.clientHeight - 56) / 844) : 1;
@@ -41,13 +46,20 @@ const fit = () => {
 window.scaleK = () => app.offsetWidth ? app.getBoundingClientRect().width / app.offsetWidth : 1;
 new ResizeObserver(fit).observe(frame);
 document.querySelectorAll('[data-width]').forEach(b => b.onclick = () => {
-  document.body.classList.toggle('phone', b.dataset.width === 'phone'); fit();
-  document.querySelectorAll('[data-width]').forEach(x => x.classList.toggle('on', x === b));
+  setWidth(b.dataset.width); fit();
+  try { sessionStorage.setItem(widthKey, b.dataset.width); } catch (e) { /* 存储不可用时只切换当前页 */ }
 });
+try { if (sessionStorage.getItem(widthKey) === 'phone') setWidth('phone'); } catch (e) { /* 默认跟随窗口宽度 */ }
+app.classList.toggle('narrow', app.clientWidth < 700);
 $('proto-t').onclick = () => { const o = $('proto').classList.toggle('open'); $('proto-t').setAttribute('aria-expanded', o); };
 
 /* ---------- 会话与身份 ---------- */
-const sessName = role => { const s = F.getSession(); return (s && s.name) || DEFAULT_NAME[role]; };
+const names = { ...DEFAULT_NAME };
+function sessName(role) {
+  const s = F.getSession();
+  if (s && s.role === role && s.name) names[role] = s.name;
+  return names[role];
+}
 function setRole(r, persist) {
   S.role = r;
   app.classList.toggle('role-owner', r === 'owner'); app.classList.toggle('role-invited', r === 'invited');
@@ -84,6 +96,16 @@ function show(name) {
 }
 window.show = show;
 
+/* 双页 URL 保留：退出动效结束后才换页。 */
+window.goTo = href => {
+  if (reduce()) { location.href = href; return; }
+  if (document.body.classList.contains('leave')) return;
+  document.body.classList.remove('enter');
+  document.body.classList.add('leave');
+  setTimeout(() => { location.href = href; }, 300);
+};
+window.addEventListener('pageshow', () => { document.body.classList.remove('leave'); });
+
 /* ---------- 登录页 / 设密码页（假会话） ---------- */
 function setMode(m) {
   S.mode = m;
@@ -101,6 +123,7 @@ document.querySelectorAll('[data-l]').forEach(b => b.onclick = () => {
 });
 function toAuth(m) {
   if (PAGE !== 'index') return;
+  document.body.classList.remove('enter');
   $('menu').hidden = true; $('invite').hidden = true;
   const a = $('auth');
   a.classList.remove('leaving'); $('authcard').style.visibility = '';
@@ -202,7 +225,7 @@ window.enter = enter;
     if (want) history.replaceState(null, '', 'index.html');
     if (s) setRole(s.role, false);
     if (want === 'login' || want === 'setpw') { F.setSession(null); toAuth(want); }
-    else if (s) { show('home'); }
+    else if (s) { show('home'); document.body.classList.add('enter'); }
     else { setRole('owner', false); toAuth('login'); }
   } else {
     if (!s) { location.replace('index.html'); return; }

@@ -30,6 +30,7 @@ function timeline() {
     const b = blk(sh, (s.pip || /画中画/.test(s.form) ? 'pip' : 'speak'), s.s, s.e, (i + 1) + ' ' + s.title, () => { E.seek(s.s); select(s.id, true); });
     b.dataset.uid = s.id; b.setAttribute('aria-label', '跳到镜头 ' + (i + 1));
   });
+  E.cards().forEach(c => blk(cd, 'card', c.s, c.e, c.t, () => E.seek(c.s)));
   const subs = E.subs();
   subs.forEach(c => blk(sb, 'sub', c[0], c[1], c[2], () => E.seek(c[0])));
   E.sfxArr().forEach(x => {
@@ -68,9 +69,8 @@ window.renderMEdit = () => {
     const el = document.createElement('article'); el.className = 'mc'; el.dataset.uid = s.id;
     const sf = sfxOf(s);
     el.innerHTML = window.ShotSheet.frameHtml(s, i, 'mc-frame', window.unreadHtml(s.id)) + '<div class="mc-body"><h3>' + s.title + '</h3><span class="mc-time">' + s.s.toFixed(1) + '–' + s.e.toFixed(1) + ' 秒</span>' +
-      '<p class="mc-sub">' + s.sub + '</p>' +
       (sf.length ? '<div class="mc-sfx">' + sf.map(x => '<button class="sfx" data-k="' + x.k + '">▶ ' + (E.SFX[x.k] || x.k).replace(/（.*/, '') + '</button>').join('') + '</div>' : '') +
-      '</div>';
+      '<p class="mc-sub">' + s.sub + '</p></div>';
     el.addEventListener('click', ev => { if (!ev.target.closest('.sfx')) { window.ShotSheet.open(s.id); E.seek(s.s); select(s.id, true); } });
     box.appendChild(el);
   });
@@ -80,12 +80,6 @@ window.renderMEdit = () => {
 window.dragCarousel($('m-list'), '.mc');
 
 $('m-vplay').onclick = () => window.E.toggle();
-$('m-back').onclick = () => {
-  const go = () => { location.href = 'index.html'; };
-  if (matchMedia('(prefers-reduced-motion:reduce)').matches) return go();
-  document.body.classList.remove('enter'); document.body.classList.add('leave');
-  setTimeout(go, 300);
-};
 $('m-tlscroll').addEventListener('click', e => {
   if (e.target.closest('button,.m-head')) return;
   const r = $('m-tlin').getBoundingClientRect(), t = (e.clientX - r.left) / r.width * D;

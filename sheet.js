@@ -19,7 +19,7 @@ let sheet;
 
 const frameHtml = (s, i, cls, badge) => {
   const img = firstFrame(s);
-  const bg = img ? 'background:url(\'' + img + '\') center/cover' : 'background:' + cover(hueOf(s.id));
+  const bg = img ? 'background:url(\'' + img + '\') center/cover' : 'background:' + cover(s.hue ?? hueOf(s.id));
   return '<div class="' + cls + (img ? ' has-img' : '') + '" style="' + bg + '"><div class="mc-art' + (s.pip ? ' pip' : '') + '"></div><span class="mc-form' + (s.pip ? ' pip' : '') + '">' + s.form + '</span><span class="mc-no">' + (i + 1) + '</span>' + (badge || '') + '</div>';
 };
 const el = () => {

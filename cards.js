@@ -5,6 +5,7 @@ if (!window.E) return;
 const E = window.E;
 const $ = id => document.getElementById(id);
 const app = $('app');
+const cover = h => 'linear-gradient(160deg,hsl(' + h + ' 45% 34%),hsl(' + ((h + 40) % 360) + ' 35% 14%))';
 
 window.revealShot = uid => {
   const el = $('shot' + uid); if (!el) return;
@@ -20,11 +21,12 @@ function cardHtml(s, i) {
   const sfxHere = E.sfxList().filter(x => x.t >= s.s && x.t < s.e + 0.2);
   const sfxBtns = sfxHere.length ? sfxHere.map(x => '<button class="sfx" data-k="' + x.k + '">▶ ' + x.t.toFixed(1) + 's ' + (E.SFX[x.k] || x.k) + '</button>').join('') : '无';
   const frames = (s.frames || []).map(f => '<figure><img src="' + E.base + 'frames/' + f[0] + '.jpg" alt="镜头' + s.id + ' ' + f[2] + '" data-t="' + f[1] + '"><figcaption>' + f[2] + '</figcaption></figure>').join('');
-  return '<div class="frames">' + frames + '</div>' +
+  return (frames ? '<div class="frames">' + frames + '</div>' : '<div class="frame" style="background:' + cover(s.hue ?? (s.id * 47 + 158) % 360) + '">' + (i + 1) + '</div>') +
     '<div class="info"><h2>镜头 ' + (i + 1) + ' · ' + s.title + '<span class="badge ' + (s.pip ? 'pip' : '') + '">' + s.form + '</span>' + NOTE_BTN(s.id, i) + '</h2>' +
     '<div class="time"><span class="ro">' + s.s.toFixed(1) + '–' + s.e.toFixed(1) + ' 秒</span>' +
     '<span class="own">起 <input data-f="s" aria-label="镜头' + (i + 1) + '起始秒" value="' + s.s.toFixed(1) + '"' + (i === 0 ? ' disabled' : '') + '> 止 <input data-f="e" aria-label="镜头' + (i + 1) + '结束秒" value="' + s.e.toFixed(1) + '"> 秒</span></div>' +
-    '<div class="cells"><div class="cell"><b>画面</b>' + s.on + (s.items ? '<br>' + s.items : '') + '</div><div class="cell"><b>字幕</b>' + s.sub + '</div><div class="cell"><b>音效</b>' + sfxBtns + '</div><div class="cell"><b>用意</b>' + s.why + '</div></div>' +
+    '<div class="cells"><div class="cell"><b>字幕</b>' + s.sub + '</div><div class="cell"><b>音效</b>' + sfxBtns + '</div><div class="cell"><b>用意</b>' + s.why + '</div>' +
+    (s.on ? '<div class="cell"><b>画面</b>' + s.on + (s.items ? '<br>' + s.items : '') + '</div>' : '') + '</div>' +
     '</div>';
 }
 

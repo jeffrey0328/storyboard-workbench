@@ -1,9 +1,9 @@
 /* 手机竖屏：登录页与设密码页（单独排版，不是电脑页缩小） */
 .m{background:var(--bg)}
 .m .m-big{width:100%;min-height:54px;font-size:17px;border-radius:16px}
-.shrink{z-index:60!important;position:fixed!important;margin:0!important;right:auto!important;bottom:auto!important;transform:none!important}
+.shrink{margin:0;right:auto;bottom:auto}
 #m-auth{overflow:hidden}
-.m-hero{position:absolute;inset:0;pointer-events:none;transition:opacity .5s var(--ease)}
+.m-hero{position:absolute;inset:0;overflow:clip;pointer-events:none;transition:opacity .5s var(--ease)}
 #m-auth.leaving .m-hero,#m-auth.leaving .m-lsw{opacity:0}
 .m-wall{position:absolute;left:-12%;right:-12%;top:-8%;height:64%;display:grid;grid-template-columns:repeat(3,1fr);gap:12px;transform:rotate(-6deg);overflow:hidden}
 .m-wall i{border-radius:16px;border:1px solid var(--line);animation:drift 8s ease-in-out infinite alternate}

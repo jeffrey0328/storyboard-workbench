@@ -20,8 +20,7 @@
 .labels span{height:26px;line-height:26px}
 .labels .r{height:20px}
 .tlscroll{overflow:hidden;border-radius:6px}
-/* 190%（原型 220%）：保证 1280 宽下时间线中点仍可点（回归断言按原有「点时间线跳到中点」基准） */
-.tlin{width:190%;display:flex;flex-direction:column;gap:3px;position:relative}
+.tlin{width:220%;display:flex;flex-direction:column;gap:3px;position:relative}
 .tlhint{margin:6px 0 0}
 .track{position:relative;height:26px;background:#12151c;border-radius:6px;overflow:hidden}
 .track.ruler{height:20px;background:none;overflow:visible}
@@ -41,7 +40,7 @@
 .em.wide{--pw:var(--pw-wide)}
 .player{display:flex;flex-direction:column;min-height:0;min-width:0;container-type:size}
 .vid{position:relative;flex:none;width:min(100%,calc(100cqh * var(--vr,1.7778)));aspect-ratio:var(--vr,1.7778);background:linear-gradient(160deg,#1a2234,#000);border-radius:14px;display:grid;place-items:center;overflow:hidden}
-.vid video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000;display:block}
+.vid video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:block}
 .vid button{position:relative;z-index:2;width:56px;height:56px;border-radius:50%;background:none;border:0;color:var(--gold);font-size:20px}
 .vid span{position:absolute;right:12px;bottom:8px;font-size:12px;color:var(--muted);z-index:2}
 .sfx{display:inline-flex;align-items:center;gap:6px;background:#12151c;border:1px solid var(--gold);color:var(--gold);border-radius:999px;padding:3px 12px 3px 8px;margin:0 6px 6px 0;font-size:13px}
@@ -53,6 +52,7 @@
 #shots{flex:1;min-height:0;overflow-y:auto;padding-right:8px}
 .shot{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px;margin-bottom:12px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:14px;align-items:start}
 .shot.on{border-color:var(--gold)}
+.shot .frame{width:130px;aspect-ratio:16/10;border-radius:8px;border:1px solid var(--line);display:grid;place-items:center;font-size:26px;font-weight:700;color:#ffffffb0}
 /* 卡片左图：真实首帧截图（点击跳到该帧时间），多帧竖排 */
 .shot .frames{display:flex;flex-direction:column;gap:8px;margin:0;width:130px}
 .shot .frames figure{margin:0}
@@ -71,7 +71,6 @@
 @container (max-width:430px){.cells{grid-template-columns:1fr}}
 .cell b{display:block;color:var(--muted);font-weight:400;font-size:12px}
 .notes{margin-top:6px;display:flex;flex-direction:column;gap:6px}
-.note{background:#12151c;border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:13px}
 .note .who{color:var(--muted);font-size:12px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .ns{border-radius:999px;padding:0 10px;font-size:12px;color:#10131a;font-weight:700}
 .ns.待处理{background:#8f9ab0}.ns.已处理{background:var(--teal)}.ns.需要你回答{background:var(--red)}

@@ -29,13 +29,14 @@ function place(p) {
     n.classList.toggle('cur', Math.round(p) === i);
   });
 }
-window.renderMHome = reset => {
+window.renderMHome = (reset, selected) => {
   if (!window.isNarrow()) return;
   const chips = $('m-chips');
   chips.innerHTML = CHIPS.map(c => '<button class="' + (c === M.chip ? 'on' : '') + '" aria-pressed="' + (c === M.chip) + '">' + c + '</button>').join('');
   chips.querySelectorAll('button').forEach((b, i) => b.onclick = () => { M.chip = CHIPS[i]; window.renderMHome(true); });
   const feed = $('m-feed'), l = list();
-  feed.innerHTML = ''; if (reset) cur = 0; cur = clamp(cur, 0, Math.max(0, l.length - 1)); pos = cur;
+  if (reset) cur = l.findIndex(it => it.id === selected);
+  feed.innerHTML = ''; cur = clamp(cur, 0, Math.max(0, l.length - 1)); pos = cur;
   cards = l.map((e, i) => {
     const b = document.createElement('button'); b.type = 'button'; b.className = 'm-card' + (e.pinned ? ' pin' : '');
     const picStyle = e.frames[0] ? 'background-image:url(\'' + e.frames[0] + '\')' : 'background:' + cover(e.hue);
@@ -67,7 +68,7 @@ window.renderMHome = reset => {
   };
   feed.addEventListener('pointerup', end); feed.addEventListener('pointercancel', end);
 })();
-if (window.isNarrow() && window.S.screen === 'home') window.renderMHome(true);
+if (window.isNarrow() && window.S.screen === 'home') window.renderHome(true);
 $('m-q').addEventListener('input', () => { M.q = $('m-q').value; window.renderMHome(true); });
 $('m-avatar').onclick = () => { $('m-menu').hidden = false; };
 $('m-menu-x').onclick = () => { $('m-menu').hidden = true; };

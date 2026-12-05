@@ -4,7 +4,11 @@
 'use strict';
 const F = window.FAKE;
 if (!F.getSession()) return; // 无会话已由 ui.js 跳回首页
-const SRC = window.EDIT;
+const SRC = EDIT_NEW ? {
+  D: 60, SFX: {}, sfx: [], cards: [], cuts: [], subs: [],
+  shots: [{ id: 1, s: 0, e: 6, title: '（等智能体补上）', form: '口播', sub: '', why: '' }]
+} : window.EDIT;
+if (!SRC) return;
 const $ = id => document.getElementById(id);
 const app = $('app');
 const D = SRC.D, MIN = 0.5;
@@ -12,20 +16,19 @@ const r1 = x => Math.round(x * 10) / 10;
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const pct = t => (t / D * 100) + '%';
 const copy = o => JSON.parse(JSON.stringify(o));
-const reduce = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
 const canEdit = () => window.S.role === 'owner' && !app.classList.contains('narrow');
 
 /* ---------- E 状态：真实数据 + sb-meta 覆盖 ---------- */
-const row = (window.EDITS || []).find(e => e.id === EDIT_ID) || {};
 const meta = F.metaFor(EDIT_ID);
 const E = window.E = {
-  edit: { id: EDIT_ID, title: meta.title || row.title || SRC.title, ratio: 16 / 9, ratioLabel: '16:9' },
-  shots: copy(SRC.shots), notes: F.notesSeed(), drafts: {}, stack: [], status: meta.status || row.status || '',
+  edit: { id: EDIT_ID, title: meta.title || EDIT_PICK.title || SRC.title, ratio: 16 / 9 },
+  shots: copy(SRC.shots), notes: F.notesSeed(), stack: [], status: meta.status || EDIT_PICK.status || (EDIT_NEW ? '规划中' : ''),
   sel: 0, open: 0, draft: {}, D: D, SFX: SRC.SFX, base: EDIT_BASE
 };
 document.title = E.edit.title + ' · 分镜工作台';
 E.sfxList = () => SRC.sfx; // 供 cards.js / medit.js 取音效点位与轨道数据
 E.sfxArr = () => SRC.sfx;
+E.cards = () => SRC.cards;
 E.subs = () => SRC.subs;
 E.cuts = () => SRC.cuts;
 
@@ -44,18 +47,21 @@ document.addEventListener('click', e => {
 /* ---------- 真实视频与播放时钟 ---------- */
 const v = $('v');
 let fallback = false;
-v.src = EDIT_BASE + SRC.video;
-v.addEventListener('error', () => {
+function useSilentMedia() {
   if (fallback) return;
   fallback = true; // 素材不在（或没接后台）：换静音音轨，时钟与播放键照常用
   v.src = F.silentWav(D);
   v.load();
-});
+}
+v.addEventListener('error', useSilentMedia);
+if (SRC.video) v.src = EDIT_BASE + SRC.video;
+else useSilentMedia();
 v.addEventListener('loadedmetadata', () => {
   if (fallback) return;
   if (v.videoWidth && v.videoHeight) {
     E.edit.ratio = v.videoWidth / v.videoHeight; // 写回比例供 split.js 用（决定 6）
     app.style.setProperty('--vr', E.edit.ratio);
+    if (window.syncSplit) window.syncSplit();
   }
 });
 v.addEventListener('play', () => { $('vplay').textContent = '❚❚'; const m = $('m-vplay'); if (m) m.textContent = '❚❚'; });
@@ -118,13 +124,12 @@ E.render = () => {
   if (window.ShotSheet) window.ShotSheet.render();
 };
 
-/* ---------- 返回首页：保留原有 body.leave 飞出 + 300ms 跳转 ---------- */
-$('back').onclick = () => {
-  const go = () => { location.href = 'index.html'; };
-  if (reduce()) return go();
-  document.body.classList.remove('enter'); document.body.classList.add('leave');
-  setTimeout(go, 300);
-};
+/* ---------- 返回首页 ---------- */
+function goBack() {
+  try { sessionStorage.setItem('sb-return-edit', EDIT_ID); } catch (e) { /* 无存储时仍可回首页 */ }
+  window.goTo('index.html');
+}
+$('back').onclick = $('m-back').onclick = goBack;
 
 /* ---------- 提交审阅条：状态写 sb-meta（假数据） ---------- */
 let asking = false;
@@ -186,7 +191,7 @@ requestAnimationFrame(tick);
 function init() {
   const ed = $(window.isNarrow() ? 'm-edit' : 'edit');
   ed.classList.add('entering'); setTimeout(() => ed.classList.remove('entering'), 520);
-  E.sel = E.shots[0].id;
+  E.sel = E.shots[0]?.id || 0;
   $('ed-title').textContent = E.edit.title;
   window.moveVideo();
   E.render(); window.renderStatus();

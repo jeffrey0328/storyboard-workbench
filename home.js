@@ -94,6 +94,11 @@ window.HFiltered = filtered;
 const stage = $('stage');
 const nodes = new Map();
 let cur = 0;
+let returnEdit;
+try {
+  returnEdit = sessionStorage.getItem('sb-return-edit');
+  sessionStorage.removeItem('sb-return-edit');
+} catch (e) { /* 无存储时从第一张开始 */ }
 function subText(it) {
   if (!it.loaded) return '读取中';
   if (!it.shots) return '还没有镜头 · ' + it.updated;
@@ -113,8 +118,8 @@ function mkCard(it) {
 }
 function fillCard(b, it) {
   const pic = b.querySelector('.pic');
-  if (it.frames[0]) { pic.style.backgroundImage = 'url(\'' + it.frames[0] + '\')'; pic.classList.add('has'); }
-  else { pic.style.backgroundImage = ''; pic.style.background = cover(it.hue); pic.classList.remove('has'); }
+  pic.style.backgroundImage = it.frames[0] ? 'url(\'' + it.frames[0] + '\')' : cover(it.hue);
+  pic.classList.toggle('has', !!it.frames[0]);
   b.querySelector('.cover').style.setProperty('--r', it.ratioN);
   b.querySelector('.tags').innerHTML = (it.pinned ? '<span class="tag">置顶</span>' : '') + '<span class="tag gray">' + esc(it.ratioLabel) + '</span>';
   b.querySelector('h3').textContent = it.title;
@@ -124,12 +129,18 @@ function fillCard(b, it) {
 function layout() {
   const fl = filtered();
   cur = Math.max(0, Math.min(cur, fl.length - 1));
-  nodes.forEach((n, it) => { if (fl.indexOf(it) < 0) n.classList.add('gone'); });
+  nodes.forEach((n, it) => {
+    if (!fl.includes(it)) {
+      n.classList.add('gone');
+      n.classList.remove('cur');
+      n.tabIndex = -1;
+    }
+  });
   fl.forEach((it, i) => {
     const n = nodes.get(it) || mkCard(it), o = i - cur;
     fillCard(n, it);
     n.classList.toggle('cur', o === 0);
-    n.classList.toggle('gone', Math.abs(o) > 3);
+    n.classList.toggle('gone', Math.abs(o) > 2);
     n.style.zIndex = 10 - Math.abs(o);
     n.style.filter = 'brightness(' + (1 - 0.2 * Math.min(2, Math.abs(o))) + ')';
     n.style.transform = 'translate(-50%,-50%) translateX(' + (o * 128) + '%) translateZ(' + (-Math.abs(o) * 150) + 'px) rotateY(' + (-o * 24) + 'deg) scale(' + (o === 0 ? 1.08 : 0.92) + ')';
@@ -141,8 +152,11 @@ function layout() {
   closeMenu();
 }
 function renderHome(reset) {
-  if (window.isNarrow()) return window.renderMHome && window.renderMHome(reset);
-  if (reset) cur = 0;
+  const selected = returnEdit;
+  if (window.isNarrow() && !window.renderMHome) return;
+  returnEdit = null;
+  if (window.isNarrow()) return window.renderMHome(reset || !!selected, selected);
+  if (reset || selected) cur = filtered().findIndex(it => it.id === selected);
   layout();
 }
 window.renderHome = renderHome;
@@ -170,15 +184,9 @@ document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && !menu.hi
 stage.addEventListener('wheel', closeMenu, { passive: true });
 const toast2 = msg => window.toast(msg);
 
-/* ---------- 打开剪辑：保留原有 body.leave 飞出 + 300ms 跳转 ---------- */
-function openEdit(it) {
-  const go = () => { location.href = 'edit.html?edit=' + encodeURIComponent(it.id); };
-  if (reduce) return go();
-  document.body.classList.remove('enter'); document.body.classList.add('leave');
-  setTimeout(go, 300);
-}
+/* ---------- 打开剪辑 ---------- */
+function openEdit(it) { window.goTo('edit.html?edit=' + encodeURIComponent(it.id)); }
 window.openEdit = openEdit;
-window.addEventListener('pageshow', () => { document.body.classList.remove('leave'); });
 
 /* ---------- 新建（假数据写 sb-new） ---------- */
 $('new-edit').onclick = async () => {

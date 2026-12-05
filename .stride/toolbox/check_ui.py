@@ -69,10 +69,21 @@ def load(b, errs):
     pg.goto(url()); pg.wait_for_timeout(1200)
     check(pg.locator("#home").is_visible(), "desktop: home visible after seeded sign-in")
     check(pg.locator(".cv:not(.gone)").count() == 3, "desktop: carousel shows 3 edits")
+    check(pg.locator(".cv .pic.has").evaluate_all(
+        "pics => pics.length === 3 && pics.every(pic => getComputedStyle(pic).backgroundSize === 'cover' && getComputedStyle(pic).backgroundPosition === '50% 50%')"),
+        "desktop: loaded thumbnails show each full cover in its own aspect-ratio box")
     check(pg.locator("#avatar").is_visible() and pg.locator("#new-edit").is_visible(), "desktop: avatar and plus button present")
     pg.click('[data-width="phone"]'); pg.wait_for_timeout(700)
     check(pg.evaluate("document.getElementById('app').clientWidth") == 390, "phone preview: fixed 390px screen frame")
     check(pg.locator("#m-home").is_visible(), "phone preview: portrait home shown")
+    pg.locator(".m-card.cur").click()
+    pg.wait_for_url("**/edit.html?edit=a")
+    check(pg.locator("#m-edit").is_visible() and pg.locator("#statusbar").is_visible(),
+          "phone preview: opening an edit keeps the same simulated phone frame")
+    pg.click("#m-back")
+    pg.wait_for_url("**/index.html")
+    check(pg.locator("#m-home").is_visible() and pg.locator("#statusbar").is_visible(),
+          "phone preview: returning home keeps the same simulated phone frame")
     pg.click('[data-width="auto"]'); pg.wait_for_timeout(400)
     pg.goto(url("edit.html") + "?edit=a"); pg.wait_for_timeout(1200)
     check(pg.locator("#edit").is_visible() and pg.locator(".shot").count() == 6, "edit page: 6 shot cards")
@@ -85,6 +96,9 @@ def load(b, errs):
     check(m.locator("#m-home").is_visible() and not m.locator("#home").is_visible(), "narrow window: portrait home, desktop home hidden")
     m.goto(url("edit.html") + "?edit=a"); m.wait_for_timeout(1200)
     check(m.locator("#m-edit").is_visible() and not m.locator("#edit").is_visible(), "narrow window: portrait edit page")
+    card_list = m.locator("#m-list").bounding_box()
+    check(card_list is not None and card_list["y"] + card_list["height"] <= 844,
+          "narrow window: the full shot card strip fits below the timeline")
     check(m.evaluate("document.body.scrollHeight <= innerHeight + 1"), "narrow window: page itself does not scroll")
 
 
@@ -124,6 +138,16 @@ def auth(b, errs):
     check(not pg.locator("#new-edit").is_visible() and pg.locator(".gear:visible").count() == 0, "invited: no plus button, no card settings")
     pg.click("#avatar"); pg.click("#logout"); pg.wait_for_timeout(600)
     check(pg.locator("#login-form").is_visible(), "logout returns to the login page")
+    m = page(b, errs, seed=False, viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
+    m.goto(url())
+    m.click("#proto-t")
+    m.click("#go-setpw")
+    m.click("#proto-t")
+    for layout in ("1", "2", "3"):
+        m.click(f'.m-lsw [data-l="{layout}"]')
+        card = m.locator("#m-card").bounding_box()
+        check(card is not None and card["x"] >= 0 and card["x"] + card["width"] <= 390,
+              f"phone set-password layout {layout} stays fully within the screen")
 
 
 def manage(b, errs):
@@ -132,8 +156,15 @@ def manage(b, errs):
     pg.click("#new-edit"); pg.wait_for_timeout(300)
     check(pg.locator("#mask").is_visible() and "新" in pg.inner_text("#dlg-t"), "plus opens the name-only dialog")
     pg.fill("#dlg-in", "测试新剪辑"); pg.click('#dlg button[type="submit"]'); pg.wait_for_timeout(700)
-    check(pg.locator(".cv:not(.gone)").count() == 4, "new edit appears in the carousel")
+    check(pg.inner_text("#count") == "1 / 4" and pg.locator(".cv:not(.gone)").count() == 3,
+          "new edit enters the four-item carousel; only the two nearest neighbours are rendered beside it")
     check(pg.inner_text(".cv.cur h3") == "测试新剪辑" and "规划中" in pg.inner_text(".cv.cur"), "new edit is current, status 规划中")
+    pg.locator(".cv.cur").click()
+    pg.wait_for_selector("#shot1")
+    check(pg.inner_text("#ed-title") == "测试新剪辑" and pg.locator(".shot").count() == 1
+          and "等智能体补上" in pg.inner_text("#shot1"), "new edit opens its own planning storyboard")
+    pg.go_back()
+    pg.wait_for_selector(".cv.cur .gear")
     pg.click(".cv.cur .gear"); pg.wait_for_timeout(300)
     check(pg.locator("#cmenu").is_visible() and pg.locator("#cmenu button").count() == 3, "gear opens rename/pin/archive menu")
     pg.keyboard.press("Escape"); pg.wait_for_timeout(200)
@@ -248,6 +279,8 @@ def phone(b, errs):
     vid = pg.locator(".m-vid").bounding_box()
     check(vid["height"] > 844 * 0.5, "video area takes more than half the screen")
     check(pg.locator(".mtk").count() == 6, "timeline keeps five tracks plus ruler")
+    check(pg.locator(".mtk.cd .mblk.card").count() == 4, "the card track shows all four card cues")
+    check(pg.locator(".mc-body .mc-sfx + .mc-sub").count() > 0, "card sound buttons are above the subtitle as in the prototype")
     check(pg.locator(".mc").count() == 6, "six horizontal shot cards")
     check(pg.evaluate("var l=document.getElementById('m-list'); l.scrollWidth > l.clientWidth"), "shot cards swipe horizontally")
     before_tl = pg.evaluate("document.getElementById('m-tlscroll').scrollLeft")
@@ -260,7 +293,7 @@ def phone(b, errs):
     check(pg.locator(".time input:visible").count() == 0 and not pg.locator("#undo").is_visible() and not pg.locator("#rbar").is_visible(), "portrait: no boundary inputs, undo or review bar")
     pg.click(".mc-sfx .sfx >> visible=true >> nth=0"); pg.wait_for_timeout(400)
     check(any("sfx/" in s for s in pg.evaluate("window.__plays")), "sound buttons audition on the phone")
-    pg.click(".mc.sel"); pg.wait_for_timeout(700)
+    pg.click(".mc.sel .mc-frame"); pg.wait_for_timeout(700)
     check(pg.locator("#m-full").is_visible(), "tapping a card opens the full-page sheet")
     pg.fill(".mc-comp input", "手机上写的意见"); pg.click(".mc-send"); pg.wait_for_timeout(500)
     check("手机上写的意见" in pg.inner_text("#m-full .notes"), "writing and sending a note works on the phone")
@@ -278,8 +311,11 @@ def regress(b, errs):
     pg = page(b, errs, viewport={"width": 1280, "height": 800})
     pg.goto(url("edit.html") + "?edit=a"); pg.wait_for_timeout(1500)
     ruler = pg.locator("#ruler").bounding_box()
-    pg.mouse.click(ruler["x"] + ruler["width"] * 0.5, ruler["y"] + ruler["height"] / 2); pg.wait_for_timeout(500)
-    check(abs(pg.evaluate("document.getElementById('v').currentTime") - 61.06 * 0.5) < 1.5, "clicking the timeline seeks the video")
+    timeline = pg.locator("#tlscroll").bounding_box()
+    click_x = timeline["x"] + timeline["width"] / 2
+    pg.mouse.click(click_x, ruler["y"] + ruler["height"] / 2); pg.wait_for_timeout(500)
+    expected = (click_x - ruler["x"]) / ruler["width"] * 61.06
+    check(abs(pg.evaluate("document.getElementById('v').currentTime") - expected) < 1.5, "clicking the timeline seeks the video")
     n0 = len(pg.evaluate("window.__plays"))
     pg.click(".shot .sfx >> nth=0"); pg.wait_for_timeout(300)
     pg.click("#t-sfx .mk >> nth=0"); pg.wait_for_timeout(300)

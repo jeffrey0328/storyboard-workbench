@@ -8,7 +8,7 @@
 <link rel="stylesheet" href="edit.css">
 <link rel="stylesheet" href="m-edit.css">
 </head>
-<body class="enter" data-page="edit">
+<body data-page="edit">
 <div id="proto" aria-label="控制条">
   <b>控制条（假数据）</b>
   <span class="grp">宽度
@@ -29,7 +29,7 @@
 
 <div id="frame"><div id="phone"><div id="statusbar" aria-hidden="true"><b>9:41</b><i class="sb-notch"></i><span class="sb-r"><svg viewBox="0 0 18 12" width="18" height="12" fill="currentColor"><rect x="0" y="8" width="3" height="4" rx="1"/><rect x="5" y="5.5" width="3" height="6.5" rx="1"/><rect x="10" y="3" width="3" height="9" rx="1"/><rect x="15" y="0" width="3" height="12" rx="1"/></svg><svg viewBox="0 0 28 12" width="26" height="12" fill="none" stroke="currentColor"><rect x=".5" y=".5" width="23" height="11" rx="3.5"/><rect x="2.5" y="2.5" width="16" height="7" rx="2" fill="currentColor" stroke="none"/><path d="M26 4v4" stroke-width="2" stroke-linecap="round"/></svg></span></div><div id="app" class="role-owner" data-page="edit">
 
-  <section id="edit" class="screen entering" aria-label="分镜页">
+  <section id="edit" class="screen off" aria-label="分镜页">
     <header class="eh">
       <button class="back icon" id="back" aria-label="返回首页" title="返回首页"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10v9.5h13V10"/><path d="M10 19.5v-5h4v5"/></svg></button>
       <h1 id="ed-title">剪辑</h1>
@@ -81,17 +81,16 @@
 </div></div></div>
 
 <script src="edits/index.js"></script>
+<script src="fake.js"></script>
 <script>
 var EDIT_Q = new URLSearchParams(location.search).get('edit');
-var EDIT_PICK = (window.EDITS || []).find(function (e) { return e.id === EDIT_Q; }) || (window.EDITS || [])[0];
+var EDIT_ROWS = window.EDITS || [];
+var EDIT_NEW = window.FAKE.getNews().find(function (e) { return e.id === EDIT_Q; });
+var EDIT_PICK = EDIT_NEW || EDIT_ROWS.find(function (e) { return e.id === EDIT_Q; }) || EDIT_ROWS[0];
 var EDIT_ID = EDIT_PICK && EDIT_PICK.id, EDIT_BASE = 'edits/' + EDIT_ID + '/';
-if (EDIT_PICK) document.write('<script src="' + EDIT_BASE + 'edit.js"><\/script>');
-else document.body.insertAdjacentHTML('afterbegin', '<p style="padding:28px">还没有剪辑。把剪辑文件夹放进 edits/ 并登记到 edits/index.js，格式见 edits/README.md。</p>');
+if (EDIT_PICK && !EDIT_NEW) document.write('<script src="' + EDIT_BASE + 'edit.js"><\/script>');
+else if (!EDIT_PICK) document.body.insertAdjacentHTML('afterbegin', '<p style="padding:28px">还没有剪辑。把剪辑文件夹放进 edits/ 并登记到 edits/index.js，格式见 edits/README.md。</p>');
 </script>
-<script>
-if (!window.EDIT) throw new Error("No edit loaded");
-</script>
-<script src="fake.js"></script>
 <script src="ui.js"></script>
 <script src="edit.js"></script>
 <script src="cards.js"></script>
