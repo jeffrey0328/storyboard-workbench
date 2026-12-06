@@ -1,0 +1,8 @@
+{
+  "task_id": 394,
+  "cwd": "../..",
+  "criteria_ids": [1399],
+  "checks": [
+    {"name": "Agent 提交后审阅条出现，主人通过或退回后分镜和首页列表一致", "type": "command", "run": "python .stride/toolbox/check_page_review.py", "criteria": [1399], "timeout_sec": 90}
+  ]
+}
