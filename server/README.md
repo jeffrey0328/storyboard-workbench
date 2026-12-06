@@ -14,8 +14,8 @@ Use the desktop account menu to generate a single-use invite for a guest. To vie
 local edit through the server, upload it with `tools/sbw.py` using an agent token.
 The server pages show the server's edits and never load edits or demo accounts from
 the browser's local files. Opening `index.html` from disk still runs the offline
-demo. The server's storyboard page supports comments and edit review. Shot editing
-is not connected to the pages yet.
+demo. The server's storyboard page supports playback, seeking, comments and edit
+review. Shot times are read-only on the page; an agent can change them through MCP.
 
 ## Data folder
 
@@ -31,18 +31,18 @@ Create the owner once on the server (the password is read from stdin, at least 8
 
     python server/app.py --data DIR create-owner --name NAME
 
-Create an agent upload token (the token is printed once to stdout; only its hash is stored, several tokens are allowed):
+Create an agent token (the token is printed once to stdout; only its hash is stored, several tokens are allowed):
 
     python server/app.py --data DIR create-agent-token --name NAME
 
-`tools/sbw.py` sends the token as `Authorization: Bearer ...`. Token sources, in priority order: the `SBW_TOKEN` environment variable, the file named by `SBW_TOKEN_FILE`, then `tools/sbw-token.txt` (git-ignored).
+`tools/sbw.py` and `tools/sbw_mcp.py` send the token as `Authorization: Bearer ...`. Token sources, in priority order: the `SBW_TOKEN` environment variable, the file named by `SBW_TOKEN_FILE`, then `tools/sbw-token.txt` (git-ignored).
 
 ## Auth and roles
 
 - Login is `POST /api/auth/login` with name and password; the session is an HttpOnly `sbw_session` cookie valid for 30 days. `POST /api/auth/logout` ends it. Passwords are stored as scrypt hashes.
 - The owner creates one-time invite links with `POST /api/invites` (valid 7 days). A guest redeems `POST /api/invites/<token>/redeem` with a display name and a password (at least 8 characters) and is signed in automatically.
 - The two page entry points and their listed styles, scripts, and sound effects are public. Edit data and media still need a session cookie or an agent token; anonymous requests get 401, wrong roles get 403.
-- Roles: owner — everything (uploads, invites, comments, and the later edit/review routes); invited — read edits and media, write own comments; agent — upload edit data and media, read and mark comments, and the later restore/submit routes.
+- Roles: owner — manage edits, invites, comments and review; invited — read edits and media, write own comments; agent — upload edit data and media, update shot times, read and mark comments, restore and submit edits.
 
 ## Edit management
 
@@ -63,9 +63,87 @@ carousel and the full list show the server's latest status and modification date
 - `POST /api/edits/<id>/restore` (owner, agent) un-archives the edit and bumps `updated`; already-unarchived is a harmless 200.
 - `POST /api/edits/<id>/submit` (owner, agent) sets the status to `待审阅` and bumps `updated` to today from any current status; the request body is ignored and no content file is written. A missing `edit.json` gets 400 `这条剪辑还没有内容` with nothing changed. Response body equals `GET /api/edits/<id>`.
 - `POST /api/edits/<id>/review` (owner only) answers the latest submit with `{"action": "approve"}` → `已通过` or `{"action": "changes"}` → `返工中`, bumping `updated` to today; no content file is written. A missing/other/non-string action gets 400 `参数不合法`; a status that is not `待审阅` gets 400 `这条剪辑不是待审阅状态`. Response body equals `GET /api/edits/<id>`.
-- `PUT /api/edits/<id>/shots/<n>` (owner only) changes shot `n` (0-based array index) start/stop seconds with body `{"s": <num>, "e": <num>}`. Only `s` and `e` of that shot change; everything else (other shots, cards, sfx, cuts, subs, titles) is untouched and `updated` becomes today. Rejected with a Chinese reason and nothing written: `s < 0`, `s >= e`, `e` beyond the video length `D` (equal is allowed), overlap with another shot, bad shot index (`\d+`), missing/out-of-range shot or empty `edit.json` (404), missing `D`, or non-numeric/non-finite `s`/`e`. Response body equals `GET /api/edits/<id>`. No page changes here; undo is page-side (task 396).
+- `PUT /api/edits/<id>/shots/<n>` (owner, agent) changes shot `n` (0-based array index) using `{"s": <num>, "e": <num>}`. Agent requests must include `X-SBW-Expected-Shot` containing URL-encoded JSON `[shot_id, expected_start, expected_end]`; the header is optional for existing owner callers. If the shot no longer matches, the server returns 409 and asks the caller to read the storyboard again. Invalid times, missing video length, and overlapping shots are rejected with a Chinese reason. Touching another shot's boundary or ending at the video length is allowed. A rejection leaves the content and date intact. Success changes only the shot's `s` and `e` and updates the modification date; the response is the full edit detail.
 - `GET /api/edits` lists only unarchived edits, pinned first, then most recently updated first; entries carry `pinned`. There is no show-archived query switch. `GET /api/edits/<id>` adds the `pinned` and `archived` booleans and still serves archived edits.
 - Commands: `python tools/sbw.py new --title NAME` creates an edit and prints only the new id; `python tools/sbw.py restore <id>` brings an archived edit back; `python tools/sbw.py submit <id>` resubmits an edit for review (status `待审阅`).
+
+## Agent storyboard workflow through MCP
+
+`tools/sbw_mcp.py` uses [MCP stdio](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports#stdio)
+and opens no listening port. It calls the backend at `SBW_SERVER` with the
+existing agent credential. It exposes seven tools:
+
+| Tool | Result |
+| --- | --- |
+| `create_storyboard(title)` | Creates a planning edit with a server-generated ID. |
+| `list_storyboards()` | Lists unarchived edits. |
+| `get_storyboard(edit_id)` | Reads the full edit, including the current shots. |
+| `save_storyboard(edit_id, edit)` | Fills or replaces the full storyboard for a planning or returned edit. The title matches the existing name and the save does not alter the review state. |
+| `upload_storyboard_media(edit_id, local_path, media_path)` | Streams one prepared video or image from inside the current workspace to a path within the edit. Retry using the same edit and media path. |
+| `submit_storyboard(edit_id)` | Checks the full data and every referenced file, moves the edit to `待审阅`, and returns `url`. If something is missing it names the missing data or file and keeps the draft. |
+| `update_shot_timing(...)` | Updates one shot after checking its current ID and times. |
+
+The checked saves and submissions use the existing data and submit routes with
+`X-SBW-Storyboard-Workflow: 1`. The existing CLI and browser flows still use
+their previous contracts; use the updated backend with the packaged plugin.
+The review URL opens the edit directly. If sign-in is needed, only the edit ID
+is carried through sign-in and the browser returns to that edit on the same site.
+
+### OpenCode V2 plugin
+
+```sh
+python tools/build_opencode_plugin.py
+```
+
+The ZIP is written to `.stride/396/outputs/opencode-storyboard-workbench.zip`.
+See [install and uninstall](../plugins/opencode/README.md) for the project-only
+setup and [storyboard data guidance](../plugins/opencode/skills/storyboard-workflow/SKILL.md)
+for a complete example. The package includes the runtime and this guidance; it
+does not contain a token or test media.
+
+For a local proof with generated title cards and no footage of people, create
+the separate media fixture:
+
+```sh
+python .stride/toolbox/check_storyboard_workflow.py --fixture .stride/396/outputs/synthetic-proof
+```
+
+Copy that folder into the location used by the Agent. Create the edit using the
+title in `storyboard.json`, save that JSON as `edit`, upload `demo.webm` and
+`frames/opening.jpg` to the corresponding relative paths, then submit. This
+fixture generator uses Playwright and Microsoft Edge.
+
+### Direct MCP configuration
+
+For clients that do not load the plugin, the following is the direct
+[OpenCode V2](https://opencode.ai/docs/mcp-servers) configuration from the
+repository root. Set `SBW_SERVER` and the credential in OpenCode's environment,
+or use a token file.
+
+```json
+{
+  "mcp": {
+    "servers": {
+      "storyboard": {
+        "type": "local",
+        "protocol": "legacy",
+        "command": ["python", "tools/sbw_mcp.py"],
+        "environment": {
+          "SBW_SERVER": "{env:SBW_SERVER}",
+          "SBW_TOKEN": "{env:SBW_TOKEN}"
+        }
+      }
+    }
+  }
+}
+```
+
+To change timing, find the shot under `edit.shots`. Pass the zero-based
+`shot_index`, the positive integer `shot_id`, `edit_id`, the previous times
+as `expected_start` and `expected_end`, and the new `start` and `end`. On a
+conflict, read the current edit again. Refresh the browser to see the saved
+times. The browser's manual timing controls remain available in the offline demo
+only.
 
 ## Comments
 

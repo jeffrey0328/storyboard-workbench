@@ -56,6 +56,8 @@ def check_invite(browser, server, errors):
     login(owner, "wrong-password")
     expect(owner.locator("#lg-err")).to_contain_text("名字或密码不对")
     login(owner)
+    owner.wait_for_url(edit_url(server))
+    owner.goto(server.url + "/index.html")
     expect(owner.locator("#home")).to_be_visible()
     guest = new_page(browser, errors, reduced_motion="reduce")
     url = invite(owner, guest)
@@ -105,9 +107,9 @@ def check_roles(browser, server, errors):
     for page, visible in ((owner, True), (guest, False)):
         page.goto(edit_url(server))
         expect(page.locator("#ed-status")).to_have_text("待审阅")
-        for selector in ("#rb-ok", "#undo", "#shots .time input"):
-            assertion = expect(page.locator(selector).first)
-            (assertion.to_be_visible if visible else assertion.to_be_hidden)()
+        assertion = expect(page.locator("#rb-ok"))
+        (assertion.to_be_visible if visible else assertion.to_be_hidden)()
+        expect(page.locator("#undo, #shots .time input")).to_have_count(0)
 
 
 def check_data(browser, server, errors):

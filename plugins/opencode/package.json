@@ -1,0 +1,12 @@
+{
+  "name": "opencode-storyboard-workbench",
+  "version": "1.0.0",
+  "type": "module",
+  "exports": {
+    ".": "./index.js"
+  },
+  "files": ["index.js", "README.md", "tools", "skills"],
+  "dependencies": {
+    "@opencode/plugin": "2.4.5"
+  }
+}

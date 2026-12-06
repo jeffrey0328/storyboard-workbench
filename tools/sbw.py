@@ -47,9 +47,6 @@ def resolve_token():
             token = f.readline().strip()
     except OSError:
         token = ""
-    if not token:
-        die("未找到 Agent 口令：请设置环境变量 SBW_TOKEN 或 SBW_TOKEN_FILE，"
-            "或把口令写入 tools/sbw-token.txt")
     return token
 
 
@@ -254,6 +251,9 @@ def main():
     if not server:
         die("未指定后台地址，请用 --server 指定，或设置环境变量 SBW_SERVER")
     token = resolve_token()
+    if not token:
+        die("未找到 Agent 口令：请设置环境变量 SBW_TOKEN 或 SBW_TOKEN_FILE，"
+            "或把口令写入 tools/sbw-token.txt")
     if args.cmd == "push":
         push(server, token, args.folder)
     elif args.cmd == "wait":

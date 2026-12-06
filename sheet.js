@@ -97,7 +97,7 @@ function render() {
   renderedShot = s;
   sh.hidden = false;
   sh.innerHTML = '<header class="ms-top"><button class="m-back" id="ms-close" aria-label="关闭，回到镜头卡片" title="关闭"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button><h2>' + esc(s.title) + '</h2></header>' +
-    '<div class="ms-body">' + frameHtml(s, i, 'ms-frame') + '<div class="ms-meta"><span class="mc-time">' + s.s.toFixed(1) + '–' + s.e.toFixed(1) + ' 秒</span></div>' +
+    '<div class="ms-body">' + frameHtml(s, i, 'ms-frame') + '<div class="ms-meta"><span class="mc-time">' + E.timeRange(s) + '</span></div>' +
     (sf.length ? '<div class="mc-sfx">' + sf.map(x => '<button class="sfx" data-k="' + esc(x.k) + '">▶ ' + x.t.toFixed(1) + 's ' + esc(E.SFX[x.k] || x.k) + '</button>').join('') + '</div>' : '') +
     '<p class="mc-sub">' + esc(s.sub) + '</p>' +
     '<h4>意见</h4><div class="notes">' + notesHtml(s.id) + '</div>' +

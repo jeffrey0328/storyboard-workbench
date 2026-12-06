@@ -7,7 +7,6 @@ import argparse
 import hashlib
 import hmac
 import json
-import math
 import os
 import re
 import secrets
@@ -18,10 +17,13 @@ import time
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
+from storyboard import finite_num, storyboard_media, valid_media_path
+
 EDIT_ID_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,63}$")
 RANGE_RE = re.compile(r"bytes=(\d*)-(\d*)$")
 CONTENT_TYPES = {
     ".mp4": "video/mp4",
+    ".webm": "video/webm",
     ".jpg": "image/jpeg",
     ".jpeg": "image/jpeg",
     ".png": "image/png",
@@ -61,7 +63,7 @@ PERMISSIONS = [
     ("POST", ["api", "edits"], ("owner", "agent")),
     ("PATCH", ["api", "edits", "*"], ("owner",)),
     ("POST", ["api", "edits", "*", "restore"], ("owner", "agent")),
-    ("PUT", ["api", "edits", "*", "shots", "*"], ("owner",)),
+    ("PUT", ["api", "edits", "*", "shots", "*"], ("owner", "agent")),
     ("POST", ["api", "edits", "*", "review"], ("owner",)),
     ("POST", ["api", "edits", "*", "submit"], ("owner", "agent")),
     ("GET", ["api", "edits", "*", "comments"], ("owner", "invited", "agent")),
@@ -73,6 +75,7 @@ PERMISSIONS = [
 DEFAULT_ALLOWED = ("owner", "agent")
 COMMENT_STATUSES = ("待处理", "已处理", "需要你回答")
 COMMENT_COLS = ("id, edit_id, shot, text, author, state, status, question, created, sent_at")
+STORYBOARD_CHECK = "X-SBW-Storyboard-Workflow"
 
 
 def comment_obj(row):
@@ -119,10 +122,6 @@ def verify_password(stored, password):
 
 def today():
     return time.strftime("%Y-%m-%d")
-
-
-def plain_num(v):
-    return isinstance(v, (int, float)) and not isinstance(v, bool)
 
 
 class Store:
@@ -208,11 +207,14 @@ class Store:
 
     def safe_media_path(self, edit_id, segments):
         """Resolve a relative media path; return the absolute path only if it stays inside the media folder."""
-        if not segments or any(s in ("", ".", "..") for s in segments):
+        if not segments or not all(valid_media_path(s) for s in segments):
             return None
-        base = os.path.realpath(self.media_base(edit_id))
+        expected_base = self.media_base(edit_id)
+        base = os.path.realpath(expected_base)
+        if os.path.normcase(base) != os.path.normcase(expected_base):
+            return None
         target = os.path.realpath(os.path.join(base, *segments))
-        if target == base or target.startswith(base + os.sep):
+        if target.startswith(base + os.sep):
             return target
         return None
 
@@ -695,10 +697,27 @@ class Handler(BaseHTTPRequestHandler):
     def submit_edit_handler(self, edit_id):
         if not self.check_edit_id(edit_id):
             return
-        if not isinstance(self.store.read_edit_json(edit_id), dict):
-            return self.send_json(400, {"error": "这条剪辑还没有内容"})
         con = self.store.connect()
         try:
+            con.execute("BEGIN IMMEDIATE")
+            edit = self.store.read_edit_json(edit_id)
+            if self.headers.get(STORYBOARD_CHECK) == "1":
+                archived, = con.execute("SELECT archived FROM edits WHERE id = ?", (edit_id,)).fetchone()
+                if archived:
+                    return self.send_json(409, {"error": "请先找回已归档的剪辑"})
+                try:
+                    paths = storyboard_media(edit)
+                except ValueError as exc:
+                    return self.send_json(400, {"error": str(exc)})
+                missing = []
+                for path in paths:
+                    target = self.store.safe_media_path(edit_id, path.split("/"))
+                    if target is None or not os.path.isfile(target) or not os.path.getsize(target):
+                        missing.append(path)
+                if missing:
+                    return self.send_json(400, {"error": "请先上传缺少的媒体：" + "、".join(missing)})
+            elif not isinstance(edit, dict):
+                return self.send_json(400, {"error": "这条剪辑还没有内容"})
             con.execute("UPDATE edits SET status = '待审阅', updated = ? WHERE id = ?",
                         (today(), edit_id))
             con.commit()
@@ -729,40 +748,63 @@ class Handler(BaseHTTPRequestHandler):
     def put_shot(self, edit_id, shot_seg):
         if not self.check_edit_id(edit_id):
             return
-        if not re.fullmatch(r"\d+", shot_seg):
+        if not re.fullmatch(r"[0-9]+", shot_seg):
             return self.send_json(400, {"error": "镜头编号不合法"})
-        n = int(shot_seg)
-        data = self.store.read_edit_json(edit_id)
-        shots = data.get("shots") if isinstance(data, dict) else None
-        if not isinstance(shots, list) or n >= len(shots) or not isinstance(shots[n], dict):
-            return self.send_json(404, {"error": "找不到这个镜头"})
-        D = data.get("D")
-        if not plain_num(D):
-            return self.send_json(400, {"error": "这条剪辑还没有视频长度"})
+        try:
+            n = int(shot_seg)
+        except ValueError:
+            return self.send_json(400, {"error": "镜头编号不合法"})
         payload = self.read_json_body()
         s, e = payload.get("s"), payload.get("e")
-        if not plain_num(s) or not plain_num(e) or not math.isfinite(s) or not math.isfinite(e):
-            return self.send_json(400, {"error": "参数不合法"})
-        if s < 0:
-            return self.send_json(400, {"error": "起点不能小于 0"})
-        if s >= e:
-            return self.send_json(400, {"error": "起点必须早于终点"})
-        if e > D:
-            return self.send_json(400, {"error": "终点超出视频长度"})
-        for j, other in enumerate(shots):
-            if j == n or not isinstance(other, dict):
-                continue
-            other_s, other_e = other.get("s"), other.get("e")
-            if not plain_num(other_s) or not plain_num(other_e):
-                continue
-            if s < other_e and other_s < e:
-                return self.send_json(400, {"error": "与镜头 %d 重叠" % j})
-        shots[n]["s"] = s
-        shots[n]["e"] = e
-        self.store.write_edit_json(edit_id, data)
+        expected = None
+        header = self.headers.get("X-SBW-Expected-Shot")
+        if header is not None:
+            try:
+                expected = json.loads(urllib.parse.unquote(header))
+            except (ValueError, RecursionError):
+                return self.send_json(400, {"error": "镜头版本参数不合法"})
+            if (not isinstance(expected, list) or len(expected) != 3
+                    or type(expected[0]) is not int or expected[0] < 1
+                    or not all(finite_num(v) for v in expected[1:])):
+                return self.send_json(400, {"error": "镜头版本参数不合法"})
+        elif self.identity["role"] == "agent":
+            return self.send_json(400, {"error": "请先读取剪辑并提供原镜头编号和起止秒数"})
+
         con = self.store.connect()
         try:
+            # Full storyboard uploads and title changes also hold SQLite's write lock.
+            con.execute("BEGIN IMMEDIATE")
+            data = self.store.read_edit_json(edit_id)
+            shots = data.get("shots") if isinstance(data, dict) else None
+            shot = shots[n] if isinstance(shots, list) and n < len(shots) else None
+            if expected is not None and (
+                not isinstance(shot, dict) or type(shot.get("id")) is not int
+                or not all(finite_num(shot.get(key)) for key in ("s", "e"))
+                or expected != [shot["id"], shot["s"], shot["e"]]
+            ):
+                return self.send_json(409, {"error": "镜头已变化，请重新读取剪辑后再修改"})
+            if not isinstance(shot, dict):
+                return self.send_json(404, {"error": "找不到这个镜头"})
+            D = data.get("D")
+            if not finite_num(D):
+                return self.send_json(400, {"error": "这条剪辑还没有视频长度"})
+            if not finite_num(s) or not finite_num(e):
+                return self.send_json(400, {"error": "参数不合法"})
+            if s < 0:
+                return self.send_json(400, {"error": "起点不能小于 0"})
+            if s >= e:
+                return self.send_json(400, {"error": "起点必须早于终点"})
+            if e > D:
+                return self.send_json(400, {"error": "终点超出视频长度"})
+            for j, other in enumerate(shots):
+                if j == n or not isinstance(other, dict):
+                    continue
+                other_s, other_e = other.get("s"), other.get("e")
+                if finite_num(other_s) and finite_num(other_e) and s < other_e and other_s < e:
+                    return self.send_json(400, {"error": "与镜头 %d 重叠" % j})
             con.execute("UPDATE edits SET updated = ? WHERE id = ?", (today(), edit_id))
+            shot.update(s=s, e=e)
+            self.store.write_edit_json(edit_id, data)
             con.commit()
         finally:
             con.close()
@@ -969,6 +1011,18 @@ class Handler(BaseHTTPRequestHandler):
         if not isinstance(payload, dict):
             return self.send_json(400, {"error": "请求体不是合法的 JSON"})
         edit = payload.get("edit")
+        if self.headers.get(STORYBOARD_CHECK) == "1":
+            if payload.keys() != {"edit"}:
+                return self.send_json(400, {"error": "只接受分镜资料"})
+            try:
+                storyboard_media(edit)
+            except ValueError as exc:
+                return self.send_json(400, {"error": str(exc)})
+            try:
+                json.dumps(edit, allow_nan=False)
+            except (ValueError, RecursionError):
+                return self.send_json(400, {"error": "分镜资料必须是有效的 JSON"})
+            return self.save_storyboard_draft(edit_id, edit)
         title = payload.get("title")
         if not title and isinstance(edit, dict):
             title = edit.get("title")
@@ -977,6 +1031,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json(400, {"error": "缺少标题"})
         con = self.store.connect()
         try:
+            con.execute("BEGIN IMMEDIATE")
             row = con.execute(
                 "SELECT status, created, updated FROM edits WHERE id = ?", (edit_id,)
             ).fetchone()
@@ -994,11 +1049,32 @@ class Handler(BaseHTTPRequestHandler):
                 " status = excluded.status, created = excluded.created, updated = excluded.updated",
                 (edit_id, title, status, created, updated),
             )
+            if edit is not None:
+                self.store.write_edit_json(edit_id, edit)
             con.commit()
         finally:
             con.close()
-        if edit is not None:
+        return self.get_edit(edit_id)
+
+    def save_storyboard_draft(self, edit_id, edit):
+        con = self.store.connect()
+        try:
+            con.execute("BEGIN IMMEDIATE")
+            record = con.execute("SELECT title, archived, status FROM edits WHERE id = ?", (edit_id,)).fetchone()
+            if record is None:
+                return self.send_json(404, {"error": "请先新建剪辑"})
+            title, archived, status = record
+            if archived:
+                return self.send_json(409, {"error": "请先找回已归档的剪辑"})
+            if status not in ("规划中", "返工中"):
+                return self.send_json(409, {"error": "只有规划中或返工中的剪辑可以重新填写整份分镜"})
+            if edit["title"] != title:
+                return self.send_json(400, {"error": "分镜标题应与剪辑名字一致"})
+            con.execute("UPDATE edits SET updated = ? WHERE id = ?", (today(), edit_id))
             self.store.write_edit_json(edit_id, edit)
+            con.commit()
+        finally:
+            con.close()
         return self.get_edit(edit_id)
 
     def drain_body(self):

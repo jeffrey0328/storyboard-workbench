@@ -163,6 +163,16 @@ window.toAuth = toAuth;
 const query = new URLSearchParams(location.search);
 let inviteToken = null;
 
+function editLink(id) {
+  if (!id || id.length > 64 || !/^[a-z0-9]/.test(id) || /[^a-z0-9-]/.test(id)) return null;
+  return '/edit.html?edit=' + id;
+}
+
+function loginForEdit() {
+  const id = query.get('edit');
+  location.replace(editLink(id) ? '/index.html?open_edit=' + id : '/index.html');
+}
+
 async function openHome(animate) {
   try {
     await window.loadServerHome();
@@ -192,6 +202,9 @@ window.authenticate = async (mode, name, password) => {
     url.searchParams.delete('invite');
     history.replaceState(null, '', url);
     inviteToken = null;
+  } else {
+    const destination = editLink(query.get('open_edit'));
+    if (destination) { location.replace(destination); return; }
   }
   await openHome(true);
 };
@@ -326,9 +339,11 @@ async function initServer() {
       inviteToken = token;
       toAuth('setpw');
     } else if (!user) {
-      if (PAGE === 'edit') location.replace('/index.html');
+      if (PAGE === 'edit') loginForEdit();
       else toAuth('login');
     } else if (PAGE === 'index') {
+      const destination = editLink(query.get('open_edit'));
+      if (destination) { location.replace(destination); return; }
       pageStatus('正在读取剪辑列表…');
       await openHome(false);
     } else {
@@ -348,7 +363,7 @@ async function initServer() {
       window.initEdit();
     }
   } catch (error) {
-    if (PAGE === 'edit' && error.status === 401) location.replace('/index.html');
+    if (PAGE === 'edit' && error.status === 401) loginForEdit();
     else pageStatus(error.message, { retry: error.status !== 404, back: PAGE === 'edit' });
   }
 }
