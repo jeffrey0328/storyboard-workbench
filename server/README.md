@@ -23,7 +23,23 @@ review. Shot times are read-only on the page; an agent can change them through M
 
 ## Migrate
 
-Stop the server, copy the whole data folder to the new machine, point `--data` (or `SBW_DATA_DIR`) at the copy, start again.
+The live copy is the program directory plus one data folder. Stop the service, copy both, start again, then point the reverse proxy at the new process.
+
+Typical layout on a Linux host:
+
+- program: `/opt/storyboard/current` (this repo's `server/`, pages, `sfx/`, `tools/`)
+- data: `/var/lib/storyboard` (`sbw.db`, `edits/<id>/…`)
+- process: systemd unit `storyboard.service`, listening on `127.0.0.1:8790`
+- public name: Nginx `server_name` plus the certificate for that name
+
+To move:
+
+1. Stop `storyboard.service`.
+2. Copy the program directory and the whole data folder. Permissions stay with the service account.
+3. Install the unit and Nginx site on the new machine, changing only the domain and certificate paths.
+4. Start the service and reload Nginx. Accounts, edits, comments and videos come across with the data folder.
+
+A second copy on the same machine is the same steps with another data directory, port and `server_name`.
 
 ## Accounts
 
