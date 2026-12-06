@@ -150,36 +150,101 @@ function goBack() {
 }
 $('back').onclick = $('m-back').onclick = goBack;
 
-/* ---------- 提交审阅条：状态写 sb-meta（假数据） ---------- */
+/* ---------- 提交审阅条 ---------- */
+const reviewBar = $('rbar');
 let asking = false;
-function setStatus(s, msg) {
-  if (!offline) return window.toast(API.pendingWrite);
+let reviewPending = false;
+let reviewNeedsRefresh = false;
+let reviewVersion = 0;
+let statusRead = null;
+let statusReadFailed = false;
+let statusTimer = null;
+function setDemoStatus(s, msg) {
   E.status = s; F.setMeta(id, { status: s }); asking = false;
-  window.renderStatus(); if (msg) window.toast(msg);
+  renderStatus(); window.toast(msg);
 }
-window.renderStatus = () => {
-  const st = E.status, chip = $('ed-status'), bar = $('rbar');
+function updateReviewStatus(status) {
+  if (status === E.status) return;
+  E.status = status;
+  asking = false;
+  renderStatus();
+}
+function syncReviewButtons() {
+  reviewBar.querySelectorAll('button').forEach(button => {
+    button.disabled = reviewPending || reviewNeedsRefresh;
+  });
+}
+function refreshReviewStatus() {
+  if (statusTimer === null || reviewPending || statusRead) return;
+  const version = reviewVersion;
+  statusRead = API.getEdit(id).then(({ status }) => {
+    if (statusTimer === null || version !== reviewVersion) return;
+    statusReadFailed = false;
+    const needsUnlock = reviewNeedsRefresh;
+    reviewNeedsRefresh = false;
+    if (status !== E.status) updateReviewStatus(status);
+    else if (needsUnlock) syncReviewButtons();
+  }).catch(() => {
+    if (statusTimer === null || version !== reviewVersion || statusReadFailed) return;
+    statusReadFailed = true;
+    window.toast('审阅状态读取失败，稍后会自动重试。');
+  }).finally(() => { statusRead = null; });
+}
+async function submitReview(action) {
+  if (!canEdit() || E.status !== '待审阅' || reviewPending || reviewNeedsRefresh) return;
+  const approved = action === 'approve';
+  const decidedStatus = approved ? '已通过' : '返工中';
+  const message = approved ? '已通过，剪辑变成“已通过”' : '已要求修改，剪辑变成“返工中”，退回重剪';
+  if (offline) return setDemoStatus(decidedStatus, message);
+  reviewPending = true;
+  reviewVersion++; // 写入前发出的读取不能覆盖本次决定。
+  syncReviewButtons();
+  try {
+    const { status } = await API.reviewEdit(id, action);
+    if (statusTimer === null) return;
+    updateReviewStatus(status);
+    if (status === decidedStatus) window.toast(message);
+  } catch (error) {
+    if (statusTimer === null) return;
+    reviewNeedsRefresh = true;
+    window.toast('审阅提交失败：' + error.message);
+  } finally {
+    reviewPending = false;
+    syncReviewButtons();
+    if (reviewNeedsRefresh) {
+      await statusRead; // 等旧读取收尾，再核对服务器状态。
+      refreshReviewStatus();
+    }
+  }
+}
+function renderStatus() {
+  const st = E.status, chip = $('ed-status');
   chip.textContent = st; chip.className = 'st s-' + st;
   if (window.mStatus) window.mStatus();
-  bar.className = 'rbar own' + (st === '待审阅' ? '' : ' quiet');
+  reviewBar.classList.toggle('quiet', st !== '待审阅');
+  if (!offline && !canEdit()) {
+    reviewBar.replaceChildren();
+    return;
+  }
   if (st === '待审阅' && asking) {
-    bar.innerHTML = '<span class="msg">要改什么？（可以不填，直接在镜头上写意见也行）</span><input id="rb-why" aria-label="要求修改的说明" placeholder="例如：节奏再快一点"><button class="no" id="rb-send">确认要求修改</button><button class="ghost" id="rb-cancel">先不</button>';
-    $('rb-send').onclick = () => setStatus('返工中', '已要求修改，剪辑变成“返工中”，退回重剪');
-    $('rb-cancel').onclick = () => { asking = false; window.renderStatus(); };
+    const prompt = offline
+      ? '<span class="msg">要改什么？（可以不填，直接在镜头上写意见也行）</span><input id="rb-why" aria-label="要求修改的说明" placeholder="例如：节奏再快一点">'
+      : '<span class="msg">修改说明请写在镜头意见里。</span>';
+    reviewBar.innerHTML = prompt + '<button class="no" id="rb-send">确认要求修改</button><button class="ghost" id="rb-cancel">先不</button>';
+    $('rb-send').onclick = () => submitReview('changes');
+    $('rb-cancel').onclick = () => { asking = false; renderStatus(); };
   } else if (st === '待审阅') {
-    bar.innerHTML = '<span class="msg">智能体提交了这一版，等你审阅。</span><button class="ok" id="rb-ok">通过</button><button class="no" id="rb-no">要求修改</button>';
-    $('rb-ok').onclick = () => setStatus('已通过', '已通过，剪辑变成“已通过”');
-    $('rb-no').onclick = () => {
-      if (!offline) return window.toast(API.pendingWrite);
-      asking = true; window.renderStatus();
-    };
+    reviewBar.innerHTML = '<span class="msg">智能体提交了这一版，等你审阅。</span><button class="ok" id="rb-ok">通过</button><button class="no" id="rb-no">要求修改</button>';
+    $('rb-ok').onclick = () => submitReview('approve');
+    $('rb-no').onclick = () => { asking = true; renderStatus(); };
   } else {
     const t = { '返工中': '已要求修改，智能体正在重剪；重新提交后这里会再出现“通过”和“要求修改”。', '已通过': '这一版已通过。', '规划中': '还在规划中；智能体提交后，这里会出现“通过”和“要求修改”。' };
-    bar.innerHTML = '<span class="msg">' + (t[st] || '这个剪辑还没有提交审阅。') + '</span>';
+    reviewBar.innerHTML = '<span class="msg">' + (t[st] || '这个剪辑还没有提交审阅。') + '</span>';
   }
-};
+  syncReviewButtons();
+}
 if (offline) {
-  $('demo-resubmit').onclick = () => setStatus('待审阅', '智能体重新提交了，剪辑变成“待审阅”');
+  $('demo-resubmit').onclick = () => setDemoStatus('待审阅', '智能体重新提交了，剪辑变成“待审阅”');
   $('demo-agent').onclick = () => {
     let n = 0; Object.values(E.notes).forEach(l => l.forEach(x => { if (x.state === '待处理') { x.state = '已处理'; n++; } }));
     E.render(); window.toast(n ? '智能体处理了 ' + n + ' 条意见，状态变成“已处理”' : '没有“待处理”的意见了');
@@ -218,8 +283,20 @@ function init() {
   E.sel = E.shots[0]?.id || 0;
   $('ed-title').textContent = E.edit.title;
   window.moveVideo();
-  E.render(); window.renderStatus();
-  if (!offline) window.ShotNotes.start();
+  E.render(); renderStatus();
+  if (!offline) {
+    window.ShotNotes.start();
+    statusTimer = setInterval(refreshReviewStatus, 3000);
+    function refreshOnReturn() {
+      if (!document.hidden) refreshReviewStatus();
+    }
+    document.addEventListener('visibilitychange', refreshOnReturn);
+    addEventListener('pagehide', () => {
+      clearInterval(statusTimer);
+      statusTimer = null;
+      document.removeEventListener('visibilitychange', refreshOnReturn);
+    }, { once: true });
+  }
   if (window.syncSplit) window.syncSplit();
   $('shots').scrollTop = 0; $('m-list').scrollLeft = 0;
   document.querySelector('.em').classList.remove('wide');
@@ -236,5 +313,5 @@ window.moveVideo = () => {
 if (offline) window.addEventListener('load', init);
 else window.initEdit = init;
 document.addEventListener('rolechange', () => { if (E.shots.length) E.render(); });
-document.addEventListener('layoutchange', () => { window.moveVideo(); if (E.shots.length) { E.render(); window.renderStatus(); } });
+document.addEventListener('layoutchange', () => { window.moveVideo(); if (E.shots.length) { E.render(); renderStatus(); } });
 })();

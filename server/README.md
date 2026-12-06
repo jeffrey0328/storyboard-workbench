@@ -14,8 +14,8 @@ Use the desktop account menu to generate a single-use invite for a guest. To vie
 local edit through the server, upload it with `tools/sbw.py` using an agent token.
 The server pages show the server's edits and never load edits or demo accounts from
 the browser's local files. Opening `index.html` from disk still runs the offline
-demo. The server's storyboard page supports comments; shot editing and edit review
-are not connected to the pages yet.
+demo. The server's storyboard page supports comments and edit review. Shot editing
+is not connected to the pages yet.
 
 ## Data folder
 
@@ -45,6 +45,12 @@ Create an agent upload token (the token is printed once to stdout; only its hash
 - Roles: owner — everything (uploads, invites, comments, and the later edit/review routes); invited — read edits and media, write own comments; agent — upload edit data and media, read and mark comments, and the later restore/submit routes.
 
 ## Edit management
+
+After the agent submits or resubmits an edit, any open storyboard page picks up
+the review status within its three-second refresh cycle. The desktop owner can
+approve the edit or confirm a request for changes. Put revision instructions in
+shot comments. Invited users and phone layouts show the status only. The home
+carousel and the full list show the server's latest status and modification date.
 
 - `POST /api/edits` (owner, agent) with `{"title": "..."}` creates an empty edit: server-generated id `edit-<8 hex>`, status `规划中`, created and updated today, no `edit.json` yet. A blank title gets 400.
 - `PATCH /api/edits/<id>` (owner only) accepts `title`, `pinned`, `archived` (the last two must be JSON booleans); nothing recognizable gets 400. Renaming also updates `edit.json` when it exists. Pinning alone does not touch `updated`; renaming or archiving sets it to today. Archiving deletes no files, media or comments.

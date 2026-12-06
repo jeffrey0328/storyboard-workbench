@@ -59,6 +59,7 @@ window.SBW = {
   redeem: (token, name, password) => request('invites/' + segment(token) + '/redeem', 'POST', { name, password }),
   listEdits: () => request('edits'),
   getEdit: id => request(editPath(id)),
+  reviewEdit: (id, action) => request(editPath(id) + '/review', 'POST', { action }),
   getComments: async id => (await request(editPath(id) + '/comments')).comments,
   saveComment: (id, shot, text, send) => request(editPath(id) + '/comments', 'POST', { shot, text, send }),
   sendComments: id => request(editPath(id) + '/comments/send', 'POST'),
