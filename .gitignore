@@ -6,3 +6,4 @@ edits/*
 node_modules/
 __pycache__/
 tools/sbw-token.txt
+.stride/396/outputs/

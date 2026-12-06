@@ -67,13 +67,58 @@ carousel and the full list show the server's latest status and modification date
 - `GET /api/edits` lists only unarchived edits, pinned first, then most recently updated first; entries carry `pinned`. There is no show-archived query switch. `GET /api/edits/<id>` adds the `pinned` and `archived` booleans and still serves archived edits.
 - Commands: `python tools/sbw.py new --title NAME` creates an edit and prints only the new id; `python tools/sbw.py restore <id>` brings an archived edit back; `python tools/sbw.py submit <id>` resubmits an edit for review (status `待审阅`).
 
-## Agent shot timing through MCP
+## Agent storyboard workflow through MCP
 
 `tools/sbw_mcp.py` uses [MCP stdio](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports#stdio)
-and opens no listening port. It calls the existing backend at `SBW_SERVER`.
-With [OpenCode V2](https://opencode.ai/docs/mcp-servers), use this configuration
-from the repository root. Set `SBW_SERVER` and the credential in OpenCode's
-environment, or use either of the token-file options above.
+and opens no listening port. It calls the backend at `SBW_SERVER` with the
+existing agent credential. It exposes seven tools:
+
+| Tool | Result |
+| --- | --- |
+| `create_storyboard(title)` | Creates a planning edit with a server-generated ID. |
+| `list_storyboards()` | Lists unarchived edits. |
+| `get_storyboard(edit_id)` | Reads the full edit, including the current shots. |
+| `save_storyboard(edit_id, edit)` | Fills or replaces the full storyboard for a planning or returned edit. The title matches the existing name and the save does not alter the review state. |
+| `upload_storyboard_media(edit_id, local_path, media_path)` | Streams one prepared video or image from inside the current workspace to a path within the edit. Retry using the same edit and media path. |
+| `submit_storyboard(edit_id)` | Checks the full data and every referenced file, moves the edit to `待审阅`, and returns `url`. If something is missing it names the missing data or file and keeps the draft. |
+| `update_shot_timing(...)` | Updates one shot after checking its current ID and times. |
+
+The checked saves and submissions use the existing data and submit routes with
+`X-SBW-Storyboard-Workflow: 1`. The existing CLI and browser flows still use
+their previous contracts; use the updated backend with the packaged plugin.
+The review URL opens the edit directly. If sign-in is needed, only the edit ID
+is carried through sign-in and the browser returns to that edit on the same site.
+
+### OpenCode V2 plugin
+
+```sh
+python tools/build_opencode_plugin.py
+```
+
+The ZIP is written to `.stride/396/outputs/opencode-storyboard-workbench.zip`.
+See [install and uninstall](../plugins/opencode/README.md) for the project-only
+setup and [storyboard data guidance](../plugins/opencode/skills/storyboard-workflow/SKILL.md)
+for a complete example. The package includes the runtime and this guidance; it
+does not contain a token or test media.
+
+For a local proof with generated title cards and no footage of people, create
+the separate media fixture:
+
+```sh
+python .stride/toolbox/check_storyboard_workflow.py --fixture .stride/396/outputs/synthetic-proof
+```
+
+Copy that folder into the location used by the Agent. Create the edit using the
+title in `storyboard.json`, save that JSON as `edit`, upload `demo.webm` and
+`frames/opening.jpg` to the corresponding relative paths, then submit. This
+fixture generator uses Playwright and Microsoft Edge.
+
+### Direct MCP configuration
+
+For clients that do not load the plugin, the following is the direct
+[OpenCode V2](https://opencode.ai/docs/mcp-servers) configuration from the
+repository root. Set `SBW_SERVER` and the credential in OpenCode's environment,
+or use a token file.
 
 ```json
 {
@@ -93,17 +138,12 @@ environment, or use either of the token-file options above.
 }
 ```
 
-1. `list_storyboards` returns the unarchived edits under `edits`.
-2. `get_storyboard(edit_id)` returns the full edit detail. Find the target in
-   `edit.shots` and note its array index (starting at zero), `id`, `s` and `e`.
-3. `update_shot_timing` takes `edit_id`, `shot_index`, `shot_id` (the positive
-   integer `id`), `expected_start`, `expected_end`, `start` and `end`. It returns
-   the updated edit detail. If the shot has changed, read it again before
-   deciding whether to retry.
-
-Refresh the storyboard page to see the updated card and timeline. The video,
-subtitles, sound points and review status are preserved. Manual timing edits and
-undo are deferred on the server page; the offline demo retains its controls.
+To change timing, find the shot under `edit.shots`. Pass the zero-based
+`shot_index`, the positive integer `shot_id`, `edit_id`, the previous times
+as `expected_start` and `expected_end`, and the new `start` and `end`. On a
+conflict, read the current edit again. Refresh the browser to see the saved
+times. The browser's manual timing controls remain available in the offline demo
+only.
 
 ## Comments
 

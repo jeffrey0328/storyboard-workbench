@@ -20,7 +20,7 @@ def rpc(method, params, message_id=None):
     return message
 
 
-def mcp(server, calls, token=None):
+def mcp(server, calls, token=None, *, cwd=ROOT):
     requests = [
         rpc("initialize", {"protocolVersion": "2025-11-25", "capabilities": {},
                            "clientInfo": {"name": "storyboard-check", "version": "1"}}, 1),
@@ -33,14 +33,15 @@ def mcp(server, calls, token=None):
     result = subprocess.run(
         [sys.executable, os.path.join(ROOT, "tools", "sbw_mcp.py")],
         input="\n".join(json.dumps(message) for message in requests) + "\n",
-        cwd=ROOT, env=env, capture_output=True, encoding="utf-8", timeout=30,
+        cwd=cwd, env=env, capture_output=True, encoding="utf-8", timeout=30,
     )
     assert result.returncode == 0, result.stderr
     messages = [json.loads(line) for line in result.stdout.splitlines() if line.strip()]
     assert [item["id"] for item in messages] == list(range(1, len(requests)))
     assert messages[0]["result"]["protocolVersion"] == "2025-11-25"
     assert {tool["name"] for tool in messages[1]["result"]["tools"]} == {
-        "list_storyboards", "get_storyboard", "update_shot_timing",
+        "list_storyboards", "get_storyboard", "update_shot_timing", "create_storyboard",
+        "save_storyboard", "upload_storyboard_media", "submit_storyboard",
     }
     return [message["result"] for message in messages[2:]]
 
