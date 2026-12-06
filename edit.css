@@ -30,6 +30,7 @@
 .blk{position:absolute;top:2px;bottom:2px;border-radius:5px;font-size:12px;line-height:22px;padding:0 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border:0;color:#10131a;font-weight:700;touch-action:none}
 .blk.speak{background:var(--slate);color:var(--text)}
 .blk.pip{background:var(--teal)}
+#t-shots .blk.hl{box-shadow:inset 0 0 0 2px var(--gold)}
 .blk.card{background:var(--gold)}
 .blk.sub{background:#232a3a;color:var(--muted);font-weight:400;top:6px;bottom:6px;line-height:18px;font-size:11px}
 .mk{position:absolute;top:1px;width:24px;height:24px;margin-left:-12px;border-radius:50%;border:0;background:none;color:var(--gold);font-size:11px;display:grid;place-items:center;padding:0}

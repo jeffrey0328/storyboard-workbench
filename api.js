@@ -5,10 +5,10 @@ const offline = location.protocol === 'file:';
 const connectionError = '无法连接到工作台，请检查连接后重试。';
 const editScripts = ['edit.js', 'cards.js', 'notes.js', 'sheet.js', 'drag.js', 'wheel.js', 'split.js', 'medit.js'];
 
-async function request(path, method = 'GET', data) {
+async function request(path, method = 'GET', data, headers = {}) {
   const options = { method, credentials: 'same-origin', cache: 'no-store' };
   if (data !== undefined) {
-    options.headers = { 'Content-Type': 'application/json' };
+    options.headers = { 'Content-Type': 'application/json', ...headers };
     options.body = JSON.stringify(data);
   }
   let response;
@@ -61,6 +61,8 @@ window.SBW = {
   createEdit: title => request('edits', 'POST', { title }),
   getEdit: id => request(editPath(id)),
   updateEdit: (id, change) => request(editPath(id), 'PATCH', change),
+  saveShot: (id, index, s, e, expected) => request(editPath(id) + '/shots/' + index, 'PUT', { s, e },
+    expected ? { 'X-SBW-Expected-Shot': encodeURIComponent(JSON.stringify([expected.id, expected.s, expected.e])) } : {}),
   reviewEdit: (id, action) => request(editPath(id) + '/review', 'POST', { action }),
   getComments: async id => (await request(editPath(id) + '/comments')).comments,
   saveComment: (id, shot, text, send) => request(editPath(id) + '/comments', 'POST', { shot, text, send }),

@@ -14,8 +14,7 @@ Use the desktop account menu to generate a single-use invite for a guest. To vie
 local edit through the server, upload it with `tools/sbw.py` using an agent token.
 The server pages show the server's edits and never load edits or demo accounts from
 the browser's local files. Opening `index.html` from disk still runs the offline
-demo. The server's storyboard page supports comments and edit review. Shot editing
-is not connected to the pages yet.
+demo. The server's storyboard page supports comments, edit review and shot timing.
 
 ## Data folder
 
@@ -58,12 +57,20 @@ approve the edit or confirm a request for changes. Put revision instructions in
 shot comments. Invited users and phone layouts show the status only. The home
 carousel and the full list show the server's latest status and modification date.
 
+On the desktop storyboard page, the owner can change a shot's start or end
+seconds in its card. Enter or leaving the field saves only that shot; the first
+shot's start is fixed. The timeline reflects confirmed changes and is still for
+viewing and seeking. Rejected values revert with a reason. Use “撤销” or
+Ctrl/Cmd+Z outside a text field to save the previous times one step at a time.
+Reloading leaves saved times in place and clears the page's undo history.
+Guests and phone layouts do not show these controls.
+
 - `POST /api/edits` (owner, agent) with `{"title": "..."}` creates an empty edit: server-generated id `edit-<8 hex>`, status `规划中`, created and updated today, no `edit.json` yet. A blank title gets 400.
 - `PATCH /api/edits/<id>` (owner only) accepts `title`, `pinned`, `archived` (the last two must be JSON booleans); nothing recognizable gets 400. Renaming also updates `edit.json` when it exists. Pinning alone does not touch `updated`; renaming or archiving sets it to today. Archiving deletes no files, media or comments.
 - `POST /api/edits/<id>/restore` (owner, agent) un-archives the edit and bumps `updated`; already-unarchived is a harmless 200.
 - `POST /api/edits/<id>/submit` (owner, agent) sets the status to `待审阅` and bumps `updated` to today from any current status; the request body is ignored and no content file is written. A missing `edit.json` gets 400 `这条剪辑还没有内容` with nothing changed. Response body equals `GET /api/edits/<id>`.
 - `POST /api/edits/<id>/review` (owner only) answers the latest submit with `{"action": "approve"}` → `已通过` or `{"action": "changes"}` → `返工中`, bumping `updated` to today; no content file is written. A missing/other/non-string action gets 400 `参数不合法`; a status that is not `待审阅` gets 400 `这条剪辑不是待审阅状态`. Response body equals `GET /api/edits/<id>`.
-- `PUT /api/edits/<id>/shots/<n>` (owner only) changes shot `n` (0-based array index) start/stop seconds with body `{"s": <num>, "e": <num>}`. Only `s` and `e` of that shot change; everything else (other shots, cards, sfx, cuts, subs, titles) is untouched and `updated` becomes today. Rejected with a Chinese reason and nothing written: `s < 0`, `s >= e`, `e` beyond the video length `D` (equal is allowed), overlap with another shot, bad shot index (`\d+`), missing/out-of-range shot or empty `edit.json` (404), missing `D`, or non-numeric/non-finite `s`/`e`. Response body equals `GET /api/edits/<id>`. No page changes here; undo is page-side (task 396).
+- `PUT /api/edits/<id>/shots/<n>` (owner only) changes shot `n` (0-based array index) start/stop seconds with body `{"s": <num>, "e": <num>}`. Only `s` and `e` of that shot change; everything else (other shots, cards, sfx, cuts, subs, titles) is untouched and `updated` becomes today. Rejected with a Chinese reason and nothing written: `s < 0`, `s >= e`, `e` beyond the video length `D` (equal is allowed), overlap with another shot, bad shot index (`\d+`), missing/out-of-range shot or empty `edit.json` (404), missing `D`, or non-numeric/non-finite `s`/`e`. The page includes the optional `X-SBW-Expected-Shot` header (URL-encoded JSON `[id,s,e]` with the last confirmed values). A mismatch returns 409 before writing, so an old page cannot undo changes on a replacement shot. Response body on success equals `GET /api/edits/<id>`.
 - `GET /api/edits` lists only unarchived edits, pinned first, then most recently updated first; entries carry `pinned`. There is no show-archived query switch. `GET /api/edits/<id>` adds the `pinned` and `archived` booleans and still serves archived edits.
 - Commands: `python tools/sbw.py new --title NAME` creates an edit and prints only the new id; `python tools/sbw.py restore <id>` brings an archived edit back; `python tools/sbw.py submit <id>` resubmits an edit for review (status `待审阅`).
 

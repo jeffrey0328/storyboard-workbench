@@ -39,6 +39,9 @@ E.sfxArr = E.sfxList;
 E.cards = () => SRC.cards || [];
 E.subs = () => SRC.subs || [];
 E.cuts = () => SRC.cuts || [];
+E.formatShotTime = seconds => offline || (Number.isInteger(seconds) && Math.abs(seconds) < 1e21)
+  ? seconds.toFixed(1) : String(seconds);
+E.shotTime = shot => E.formatShotTime(shot.s) + '–' + E.formatShotTime(shot.e) + ' 秒';
 
 /* ---------- 真实音效（沿用现有 play 机制） ---------- */
 const audios = {};
@@ -106,15 +109,105 @@ E.setBoundary = (i, t) => {
   snap(); t = r1(t); E.shots[i - 1].e = t; if (i < E.shots.length) E.shots[i].s = t;
   commit('已改时间'); return true;
 };
-E.undo = () => { if (!E.stack.length) return; E.shots = E.stack.pop(); commit('已撤销上一步'); };
+const shotHint = '改起止秒数在下面的卡片里做；改动自动保存，撤销只在打开期间有效';
+const shotConflict = '镜头已在别处更新，请重新打开分镜页。';
+let shotPending = false;
+let shotNeedsReopen = false;
+E.shotWriteLocked = () => shotPending || shotNeedsReopen;
+E.hasShotWork = () => shotPending || E.stack.length > 0;
+
+function syncShotControls() {
+  $('undo').disabled = E.shotWriteLocked() || !E.stack.length;
+  $('shots').querySelectorAll('.time input').forEach(inp => { inp.readOnly = E.shotWriteLocked(); });
+}
+
+async function writeShot(before, after, undoing) {
+  shotPending = true;
+  syncShotControls();
+  $('saved').textContent = undoing ? '正在撤销…' : '正在保存…';
+  try {
+    const result = await API.saveShot(id, before.index, after.s, after.e, before);
+    const shot = result.edit?.shots?.[before.index];
+    if (shot?.id !== before.id || shot?.s !== after.s || shot?.e !== after.e) {
+      const conflict = new Error(shotConflict);
+      conflict.status = 409;
+      throw conflict;
+    }
+    const current = E.shots[before.index];
+    Object.assign(current, { s: shot.s, e: shot.e });
+    if (undoing) E.stack.pop();
+    else E.stack.push({ before, after: { ...before, s: shot.s, e: shot.e } });
+    window.updateShotCard(current);
+    const block = $('t-shots').children[before.index];
+    if (block?.classList.contains('blk')) positionShotBlock(block, current, before.index);
+    if (window.isNarrow()) window.renderMEdit();
+    window.ShotSheet.updateShotTime(current);
+    // The range may now cover a different shot at the same playback position.
+    // Update the highlight without treating this as playback-driven follow-scroll.
+    lastShot = highlightShot(window.tv())?.id;
+    $('saved').textContent = (undoing ? '已撤销上一步' : '已改时间') + '（已自动保存，还能撤销 ' + E.stack.length + ' 步）';
+  } catch (error) {
+    if (error.status === 409 || error.status === 404) shotNeedsReopen = true;
+    window.updateShotCard(E.shots[before.index]);
+    const reason = error.status === 401 ? '请在另一个标签页登录，再回到这里重试。' : error.message;
+    const message = shotNeedsReopen ? shotConflict :
+      (undoing ? '未撤销：' : '未保存：') + reason;
+    $('saved').textContent = message;
+    window.toast(message);
+  } finally {
+    shotPending = false;
+    syncShotControls();
+  }
+}
+
+E.saveShotTime = (index, input) => {
+  if (!canEdit() || input.disabled || E.shotWriteLocked()) return;
+  const shot = E.shots[index];
+  const { id, s, e } = shot;
+  const field = input.dataset.f;
+  const confirmed = shot[field];
+  const text = input.value.trim().replace(',', '.');
+  const value = Number(text);
+  if (!text || !/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(text) || !Number.isFinite(value)) {
+    input.value = E.formatShotTime(confirmed);
+    const message = text ? '未保存：请输入有效的秒数。' : '未保存：秒数不能为空。';
+    $('saved').textContent = message;
+    window.toast(message);
+    return;
+  }
+  if (value === confirmed) {
+    if (input.value !== E.formatShotTime(confirmed)) input.value = E.formatShotTime(confirmed);
+    return;
+  }
+  const before = { index, id, s, e };
+  return writeShot(before, { s, e, [field]: value }, false);
+};
+
+E.undo = () => {
+  if (!canEdit() || !E.stack.length || E.shotWriteLocked()) return;
+  if (offline) { E.shots = E.stack.pop(); commit('已撤销上一步'); return; }
+  const { before, after } = E.stack[E.stack.length - 1];
+  return writeShot(after, before, true);
+};
 $('undo').onclick = E.undo;
-document.addEventListener('keydown', e => { if (window.S.screen === 'edit' && (e.ctrlKey || e.metaKey) && e.key === 'z' && canEdit()) { e.preventDefault(); E.undo(); } });
+document.addEventListener('keydown', e => {
+  if (!offline && (e.isComposing || e.shiftKey || e.target.isContentEditable || e.target.closest('input,textarea'))) return;
+  if (window.S.screen === 'edit' && (e.ctrlKey || e.metaKey) && e.key === 'z' && canEdit()) {
+    e.preventDefault();
+    E.undo();
+  }
+});
 
 /* ---------- 时间线（真实数据，五条轨道 + 刻度） ---------- */
 function block(parent, cls, s, e, text, fn) {
   const b = document.createElement(fn ? 'button' : 'div'); b.className = 'blk ' + cls;
   b.style.left = pct(s); b.style.width = pct(e - s); b.textContent = text; b.title = text; if (fn) b.onclick = fn;
   parent.appendChild(b); return b;
+}
+function positionShotBlock(block, shot, index) {
+  block.style.left = pct(shot.s);
+  block.style.width = pct(shot.e - shot.s);
+  block.title = '镜头 ' + (index + 1) + ' · ' + shot.s + '–' + shot.e + ' 秒（点一下跳到这里）';
 }
 function renderTracks() {
   ['ruler', 't-shots', 't-cards', 't-sfx', 't-cuts', 't-subs'].forEach(id => { $(id).innerHTML = ''; });
@@ -123,7 +216,7 @@ function renderTracks() {
     // 点块跳时间；「卡片跟随」勾着时列表同步定位（播放推进仍由 tick 决定）
     const b = block($('t-shots'), (s.pip || /画中画/.test(s.form) ? 'pip' : 'speak'), s.s, s.e, (i + 1) + ' ' + s.title,
       () => { E.seekShot(s); if ($('follow').checked) window.revealShot(s.id); });
-    b.title = '镜头 ' + (i + 1) + ' · ' + s.s + '–' + s.e + ' 秒（点一下跳到这里）';
+    positionShotBlock(b, s, i);
   });
   E.cards().forEach(c => block($('t-cards'), 'card', c.s, c.e, c.t, () => E.seek(c.s)));
   E.subs().forEach(c => block($('t-subs'), 'sub', c[0], c[1], c[2], () => E.seek(c[0])));
@@ -260,6 +353,20 @@ $('edit').addEventListener('click', ev => {
 
 /* ---------- 播放时钟：真实 currentTime，播放头、高亮与跟随滚动 ---------- */
 let lastShot = 0;
+function highlightShot(t) {
+  const index = E.shots.findIndex(s => t >= s.s && t < s.e);
+  const cur = E.shots[index];
+  document.querySelectorAll('.shot').forEach(el => el.classList.toggle('on', !!cur && el.id === 'shot' + cur.id));
+  if (!offline) {
+    const track = $('t-shots');
+    const block = track.children[index], previous = track.querySelector('.hl');
+    if (block !== previous) {
+      previous?.classList.remove('hl');
+      block?.classList.add('hl');
+    }
+  }
+  return cur;
+}
 function tick() {
   if (window.S.screen === 'edit') {
     const t = window.tv();
@@ -269,8 +376,7 @@ function tick() {
     if (playing && sc.offsetParent && (hx < sc.scrollLeft + 10 || hx > sc.scrollLeft + sc.clientWidth - 30)) sc.scrollLeft = Math.max(0, hx - sc.clientWidth * 0.3);
     if (window.mTick) window.mTick();
     $('vtime').textContent = t.toFixed(1) + ' / ' + Math.round(D) + ' 秒';
-    const cur = E.shots.find(s => t >= s.s && t < s.e);
-    document.querySelectorAll('.shot').forEach(el => el.classList.toggle('on', !!cur && el.id === 'shot' + cur.id));
+    const cur = highlightShot(t);
     if (cur && cur.id !== lastShot) { lastShot = cur.id; if ($('follow').checked && (playing || !app.classList.contains('narrow'))) window.revealShot(cur.id); }
   }
   requestAnimationFrame(tick);
@@ -300,7 +406,7 @@ function init() {
   if (window.syncSplit) window.syncSplit();
   $('shots').scrollTop = 0; $('m-list').scrollLeft = 0;
   document.querySelector('.em').classList.remove('wide');
-  $('saved').textContent = offline ? '改起止秒数在下面的卡片里做；改动自动保存，撤销只在打开期间有效' : '修改镜头和撤销尚未接入后台。';
+  $('saved').textContent = shotHint;
   $('undo').disabled = true;
   requestAnimationFrame(tick);
 }

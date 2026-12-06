@@ -69,7 +69,7 @@ window.renderMEdit = () => {
   E.shots.forEach((s, i) => {
     const el = document.createElement('article'); el.className = 'mc'; el.dataset.uid = s.id;
     const sf = sfxOf(s);
-    el.innerHTML = window.ShotSheet.frameHtml(s, i, 'mc-frame', window.unreadHtml(s.id)) + '<div class="mc-body"><h3>' + esc(s.title) + '</h3><span class="mc-time">' + s.s.toFixed(1) + '–' + s.e.toFixed(1) + ' 秒</span>' +
+    el.innerHTML = window.ShotSheet.frameHtml(s, i, 'mc-frame', window.unreadHtml(s.id)) + '<div class="mc-body"><h3>' + esc(s.title) + '</h3><span class="mc-time">' + E.shotTime(s) + '</span>' +
       (sf.length ? '<div class="mc-sfx">' + sf.map(x => '<button class="sfx" data-k="' + esc(x.k) + '">▶ ' + esc(String(E.SFX[x.k] || x.k).replace(/（.*/, '')) + '</button>').join('') + '</div>' : '') +
       '<p class="mc-sub">' + esc(s.sub) + '</p></div>';
     el.addEventListener('click', ev => { if (!ev.target.closest('.sfx')) { window.ShotSheet.open(s.id); E.seekShot(s); select(s.id, true); } });

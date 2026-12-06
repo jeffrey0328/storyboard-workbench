@@ -72,6 +72,8 @@ function refresh() {
 
 function handleExpired(error) {
   if (error.status !== 401) return false;
+  // Keep the page's undo history available while the owner signs back in.
+  if (E.hasShotWork()) return false;
   stop();
   location.replace('/index.html');
   return true;
@@ -99,7 +101,7 @@ async function poll() {
     loadError = '';
   } catch (error) {
     if (stopped || handleExpired(error)) return;
-    loadError = '暂时无法读取意见，正在重试。';
+    loadError = error.status === 401 ? '请在另一个标签页登录后回到这里。' : '暂时无法读取意见，正在重试。';
   } finally {
     polling = false;
   }

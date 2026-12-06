@@ -15,6 +15,7 @@ const hueOf = id => (id * 47 + 160) % 360;
 const host = () => $(window.isNarrow() ? 'm-edit' : 'app');
 const cardOf = uid => document.querySelector(window.isNarrow() ? '.mc[data-uid="' + CSS.escape(uid) + '"]' : '#shot' + CSS.escape(uid));
 const sfxOf = s => E.sfxList().filter(x => x.t >= s.s && x.t < s.e + 0.2);
+const soundButtons = effects => effects.map(x => '<button class="sfx" data-k="' + esc(x.k) + '">▶ ' + x.t.toFixed(1) + 's ' + esc(E.SFX[x.k] || x.k) + '</button>').join('');
 const firstFrame = s => s.frames?.length ? E.frame(s.frames[0][0]) : '';
 let sheet, renderedShot, closing;
 
@@ -89,6 +90,14 @@ function refreshNotes() {
   refreshFeedback();
 }
 
+function updateShotTime(shot) {
+  if (renderedShot !== shot) return;
+  const sounds = sheet.querySelector('.mc-sfx'), effects = sfxOf(shot);
+  sheet.querySelector('.mc-time').textContent = E.shotTime(shot);
+  sounds.innerHTML = soundButtons(effects);
+  sounds.hidden = !effects.length;
+}
+
 function render() {
   const sh = el(), s = E.shots.find(x => x.id === E.open);
   if (!s) { sh.hidden = true; E.open = null; renderedShot = null; return; }
@@ -97,8 +106,8 @@ function render() {
   renderedShot = s;
   sh.hidden = false;
   sh.innerHTML = '<header class="ms-top"><button class="m-back" id="ms-close" aria-label="关闭，回到镜头卡片" title="关闭"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button><h2>' + esc(s.title) + '</h2></header>' +
-    '<div class="ms-body">' + frameHtml(s, i, 'ms-frame') + '<div class="ms-meta"><span class="mc-time">' + s.s.toFixed(1) + '–' + s.e.toFixed(1) + ' 秒</span></div>' +
-    (sf.length ? '<div class="mc-sfx">' + sf.map(x => '<button class="sfx" data-k="' + esc(x.k) + '">▶ ' + x.t.toFixed(1) + 's ' + esc(E.SFX[x.k] || x.k) + '</button>').join('') + '</div>' : '') +
+    '<div class="ms-body">' + frameHtml(s, i, 'ms-frame') + '<div class="ms-meta"><span class="mc-time">' + E.shotTime(s) + '</span></div>' +
+    '<div class="mc-sfx"' + (sf.length ? '' : ' hidden') + '>' + soundButtons(sf) + '</div>' +
     '<p class="mc-sub">' + esc(s.sub) + '</p>' +
     '<h4>意见</h4><div class="notes">' + notesHtml(s.id) + '</div>' +
     '<div class="mc-comp"><input aria-label="给镜头 ' + (i + 1) + ' 写意见" placeholder="给这一镜写意见"><button class="btn mc-send">' +
@@ -135,5 +144,5 @@ function render() {
   button.onclick = send;
   inp.addEventListener('keydown', e => { if (e.key === 'Enter') send(); });
 }
-window.ShotSheet = { open, close, render, frameHtml, refreshNotes, refreshFeedback, syncDraft };
+window.ShotSheet = { open, close, render, frameHtml, refreshNotes, refreshFeedback, syncDraft, updateShotTime };
 })();
