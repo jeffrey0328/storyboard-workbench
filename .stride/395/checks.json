@@ -1,0 +1,9 @@
+{
+  "task_id": 395,
+  "cwd": "../..",
+  "criteria_ids": [1401, 1402],
+  "checks": [
+    {"name": "新建规划中的剪辑即时显示，空封面和空分镜可正常打开", "type": "command", "run": "python .stride/toolbox/check_page_management.py create", "criteria": [1401], "timeout_sec": 90},
+    {"name": "改名置顶归档在轮播和查看全部同步，卡片变化有过渡", "type": "command", "run": "python .stride/toolbox/check_page_management.py organize", "criteria": [1402], "timeout_sec": 90}
+  ]
+}
