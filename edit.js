@@ -1,10 +1,15 @@
 /* 分镜页主体（原 edit.js + play.js 合并移植）：真实数据装载、E 状态、边界/撤销、
-   时间线渲染、审阅条、真实视频播放时钟。视频文件缺失时换运行时生成的静音音轨兜底。 */
+   时间线渲染、审阅条、真实视频播放时钟。离线演示可以用静音音轨兜底。 */
 (function () {
 'use strict';
 const F = window.FAKE;
-if (!F.getSession()) return; // 无会话已由 ui.js 跳回首页
-const SRC = EDIT_NEW ? {
+const API = window.SBW;
+const { offline } = API;
+if (offline && !F.getSession()) return; // 无会话已由 ui.js 跳回首页
+const record = offline ? EDIT_PICK : window.serverEdit;
+const id = record?.id;
+const base = offline ? EDIT_BASE : API.mediaBase(id);
+const SRC = !offline ? record.edit : EDIT_NEW ? {
   D: 60, SFX: {}, sfx: [], cards: [], cuts: [], subs: [],
   shots: [{ id: 1, s: 0, e: 6, title: '（等智能体补上）', form: '口播', sub: '', why: '' }]
 } : window.EDIT;
@@ -19,22 +24,26 @@ const copy = o => JSON.parse(JSON.stringify(o));
 const canEdit = () => window.S.role === 'owner' && !app.classList.contains('narrow');
 
 /* ---------- E 状态：真实数据 + sb-meta 覆盖 ---------- */
-const meta = F.metaFor(EDIT_ID);
+const meta = offline ? F.metaFor(id) : {};
+const ratio = String(SRC.ratio || '').split(':').map(Number);
 const E = window.E = {
-  edit: { id: EDIT_ID, title: meta.title || EDIT_PICK.title || SRC.title, ratio: 16 / 9 },
-  shots: copy(SRC.shots), notes: F.notesSeed(), stack: [], status: meta.status || EDIT_PICK.status || (EDIT_NEW ? '规划中' : ''),
-  sel: 0, open: 0, draft: {}, D: D, SFX: SRC.SFX, base: EDIT_BASE
+  edit: { id, title: meta.title || record.title || SRC.title, ratio: ratio[0] > 0 && ratio[1] > 0 ? ratio[0] / ratio[1] : 16 / 9 },
+  shots: copy(SRC.shots), notes: offline ? F.notesSeed() : Object.create(null), stack: [],
+  status: meta.status || record.status || (offline && EDIT_NEW ? '规划中' : ''),
+  sel: 0, open: 0, draft: Object.create(null), D, SFX: SRC.SFX || {}
 };
+E.frame = name => offline ? base + 'frames/' + name + '.jpg' : API.frame(base, name);
 document.title = E.edit.title + ' · 分镜工作台';
-E.sfxList = () => SRC.sfx; // 供 cards.js / medit.js 取音效点位与轨道数据
-E.sfxArr = () => SRC.sfx;
-E.cards = () => SRC.cards;
-E.subs = () => SRC.subs;
-E.cuts = () => SRC.cuts;
+E.sfxList = () => SRC.sfx || []; // 供 cards.js / medit.js 取音效点位与轨道数据
+E.sfxArr = E.sfxList;
+E.cards = () => SRC.cards || [];
+E.subs = () => SRC.subs || [];
+E.cuts = () => SRC.cuts || [];
 
 /* ---------- 真实音效（沿用现有 play 机制） ---------- */
 const audios = {};
 window.playSfx = k => {
+  if (!['card', 'tick', 'whoosh'].includes(k)) return;
   const a = (audios[k] ||= new Audio('sfx/' + k + '.wav'));
   a.currentTime = 0;
   const p = a.play(); if (p && p.catch) p.catch(() => {});
@@ -53,9 +62,16 @@ function useSilentMedia() {
   v.src = F.silentWav(D);
   v.load();
 }
-v.addEventListener('error', useSilentMedia);
-if (SRC.video) v.src = EDIT_BASE + SRC.video;
-else useSilentMedia();
+const videoError = $('video-error');
+function showVideoError() {
+  videoError.hidden = false;
+  $('vplay').hidden = $('m-vplay').hidden = true;
+}
+v.addEventListener('error', offline ? useSilentMedia : showVideoError);
+const videoPath = offline ? SRC.video : (typeof SRC.video === 'string' ? API.mediaPath(SRC.video) : '');
+if (videoPath) v.src = base + videoPath;
+else if (offline) useSilentMedia();
+else showVideoError();
 v.addEventListener('loadedmetadata', () => {
   if (fallback) return;
   if (v.videoWidth && v.videoHeight) {
@@ -68,6 +84,8 @@ v.addEventListener('play', () => { $('vplay').textContent = '❚❚'; const m = 
 v.addEventListener('pause', () => { $('vplay').textContent = '▶'; const m = $('m-vplay'); if (m) m.textContent = '▶'; });
 window.tv = () => (isFinite(v.currentTime) ? v.currentTime : 0);
 E.seek = t => { v.currentTime = clamp(t, 0, D - 0.01); };
+// Land just inside the shot so timestamp rounding cannot highlight the previous one.
+E.seekShot = shot => E.seek(shot.s + Math.min(0.001, (shot.e - shot.s) / 2));
 E.toggle = () => { try { const p = v.paused ? v.play() : v.pause(); if (p && p.catch) p.catch(() => {}); } catch (err) { /* 无音轨也不崩 */ } };
 $('vplay').onclick = E.toggle;
 app.style.setProperty('--vr', E.edit.ratio);
@@ -81,6 +99,7 @@ function commit(msg) {
 }
 E.boundaryRange = i => [E.shots[i - 1].s + MIN, i < E.shots.length ? E.shots[i].e - MIN : D];
 E.setBoundary = (i, t) => {
+  if (!offline) return false;
   const [a, b] = E.boundaryRange(i);
   if (t < a - 1e-6 || t > b + 1e-6 || isNaN(t)) return false;
   if (r1(t) === E.shots[i - 1].e && (i >= E.shots.length || r1(t) === E.shots[i].s)) return true; // 同值重复提交不入撤销栈
@@ -103,16 +122,16 @@ function renderTracks() {
   E.shots.forEach((s, i) => {
     // 点块跳时间；「卡片跟随」勾着时列表同步定位（播放推进仍由 tick 决定）
     const b = block($('t-shots'), (s.pip || /画中画/.test(s.form) ? 'pip' : 'speak'), s.s, s.e, (i + 1) + ' ' + s.title,
-      () => { E.seek(s.s); if ($('follow').checked) window.revealShot(s.id); });
+      () => { E.seekShot(s); if ($('follow').checked) window.revealShot(s.id); });
     b.title = '镜头 ' + (i + 1) + ' · ' + s.s + '–' + s.e + ' 秒（点一下跳到这里）';
   });
-  SRC.cards.forEach(c => block($('t-cards'), 'card', c.s, c.e, c.t, () => E.seek(c.s)));
-  SRC.subs.forEach(c => block($('t-subs'), 'sub', c[0], c[1], c[2], () => E.seek(c[0])));
-  SRC.sfx.forEach(x => {
+  E.cards().forEach(c => block($('t-cards'), 'card', c.s, c.e, c.t, () => E.seek(c.s)));
+  E.subs().forEach(c => block($('t-subs'), 'sub', c[0], c[1], c[2], () => E.seek(c[0])));
+  E.sfxList().forEach(x => {
     const b = document.createElement('button'); b.className = 'mk'; b.style.left = pct(x.t); b.textContent = '▶';
-    b.title = x.t + ' 秒 · ' + (SRC.SFX[x.k] || x.k) + '（点击试听）'; b.onclick = () => window.playSfx(x.k); $('t-sfx').appendChild(b);
+    b.title = x.t + ' 秒 · ' + (E.SFX[x.k] || x.k) + '（点击试听）'; b.onclick = () => window.playSfx(x.k); $('t-sfx').appendChild(b);
   });
-  SRC.cuts.forEach(c => {
+  E.cuts().forEach(c => {
     const b = document.createElement('div'); b.className = 'cut'; b.style.left = pct(c.t); b.style.width = pct(c.d); b.title = c.t + ' 秒 · ' + c.l;
     $('t-cuts').appendChild(b);
   });
@@ -126,7 +145,7 @@ E.render = () => {
 
 /* ---------- 返回首页 ---------- */
 function goBack() {
-  try { sessionStorage.setItem('sb-return-edit', EDIT_ID); } catch (e) { /* 无存储时仍可回首页 */ }
+  try { sessionStorage.setItem('sb-return-edit', id); } catch (e) { /* 无存储时仍可回首页 */ }
   window.goTo('index.html');
 }
 $('back').onclick = $('m-back').onclick = goBack;
@@ -134,7 +153,8 @@ $('back').onclick = $('m-back').onclick = goBack;
 /* ---------- 提交审阅条：状态写 sb-meta（假数据） ---------- */
 let asking = false;
 function setStatus(s, msg) {
-  E.status = s; F.setMeta(EDIT_ID, { status: s }); asking = false;
+  if (!offline) return window.toast(API.pendingWrite);
+  E.status = s; F.setMeta(id, { status: s }); asking = false;
   window.renderStatus(); if (msg) window.toast(msg);
 }
 window.renderStatus = () => {
@@ -149,17 +169,22 @@ window.renderStatus = () => {
   } else if (st === '待审阅') {
     bar.innerHTML = '<span class="msg">智能体提交了这一版，等你审阅。</span><button class="ok" id="rb-ok">通过</button><button class="no" id="rb-no">要求修改</button>';
     $('rb-ok').onclick = () => setStatus('已通过', '已通过，剪辑变成“已通过”');
-    $('rb-no').onclick = () => { asking = true; window.renderStatus(); };
+    $('rb-no').onclick = () => {
+      if (!offline) return window.toast(API.pendingWrite);
+      asking = true; window.renderStatus();
+    };
   } else {
     const t = { '返工中': '已要求修改，智能体正在重剪；重新提交后这里会再出现“通过”和“要求修改”。', '已通过': '这一版已通过。', '规划中': '还在规划中；智能体提交后，这里会出现“通过”和“要求修改”。' };
     bar.innerHTML = '<span class="msg">' + (t[st] || '这个剪辑还没有提交审阅。') + '</span>';
   }
 };
-$('demo-resubmit').onclick = () => setStatus('待审阅', '智能体重新提交了，剪辑变成“待审阅”');
-$('demo-agent').onclick = () => {
-  let n = 0; Object.values(E.notes).forEach(l => l.forEach(x => { if (x.state === '待处理') { x.state = '已处理'; n++; } }));
-  E.render(); window.toast(n ? '智能体处理了 ' + n + ' 条意见，状态变成“已处理”' : '没有“待处理”的意见了');
-};
+if (offline) {
+  $('demo-resubmit').onclick = () => setStatus('待审阅', '智能体重新提交了，剪辑变成“待审阅”');
+  $('demo-agent').onclick = () => {
+    let n = 0; Object.values(E.notes).forEach(l => l.forEach(x => { if (x.state === '待处理') { x.state = '已处理'; n++; } }));
+    E.render(); window.toast(n ? '智能体处理了 ' + n + ' 条意见，状态变成“已处理”' : '没有“待处理”的意见了');
+  };
+}
 
 /* ---------- 时间线点击跳转（tl 空白处） ---------- */
 $('edit').addEventListener('click', ev => {
@@ -185,7 +210,6 @@ function tick() {
   }
   requestAnimationFrame(tick);
 }
-requestAnimationFrame(tick);
 
 /* ---------- 首页过来时的进入动画与初始化（等 cards/medit 等后续脚本就位） ---------- */
 function init() {
@@ -198,15 +222,18 @@ function init() {
   if (window.syncSplit) window.syncSplit();
   $('shots').scrollTop = 0; $('m-list').scrollLeft = 0;
   document.querySelector('.em').classList.remove('wide');
-  $('saved').textContent = '改起止秒数在下面的卡片里做；改动自动保存，撤销只在打开期间有效';
+  $('saved').textContent = offline ? '改起止秒数在下面的卡片里做；改动自动保存，撤销只在打开期间有效' : '修改镜头和撤销尚未接入后台。';
   $('undo').disabled = true;
+  requestAnimationFrame(tick);
 }
-if (document.readyState === 'complete') init(); else window.addEventListener('load', init);
 /* 宽度切换：同一个 video 元素在 .vid 与 #m-pic 之间移动，播放进度不丢（决定 5） */
 window.moveVideo = () => {
   const host = app.classList.contains('narrow') ? $('m-pic') : $('vid');
   if (v.parentElement !== host) host.insertBefore(v, host.firstChild);
+  if (videoError.parentElement !== host) host.appendChild(videoError);
 };
+if (offline) window.addEventListener('load', init);
+else window.initEdit = init;
 document.addEventListener('rolechange', () => { if (E.shots.length) E.render(); });
 document.addEventListener('layoutchange', () => { window.moveVideo(); if (E.shots.length) { E.render(); window.renderStatus(); } });
 })();

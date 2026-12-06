@@ -27,6 +27,23 @@ CONTENT_TYPES = {
     ".png": "image/png",
     ".wav": "audio/wav",
 }
+PAGE_ROOT = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
+PAGE_FILES = {
+    "/": "index.html",
+    **{"/" + name: name for name in (
+        "index.html", "edit.html",
+        "base.css", "auth.css", "home.css", "edit.css", "m-auth.css", "m-home.css", "m-edit.css",
+        "api.js", "ui.js", "home.js", "mhome.js", "mauth.js", "edit.js", "cards.js",
+        "notes.js", "sheet.js", "drag.js", "wheel.js", "split.js", "medit.js",
+        "sfx/card.wav", "sfx/tick.wav", "sfx/whoosh.wav",
+    )},
+}
+PAGE_TYPES = {
+    ".html": "text/html; charset=utf-8",
+    ".css": "text/css; charset=utf-8",
+    ".js": "text/javascript; charset=utf-8",
+    ".wav": "audio/wav",
+}
 CHUNK = 64 * 1024
 SESSION_COOKIE = "sbw_session"
 SESSION_TTL = 30 * 86400
@@ -445,7 +462,26 @@ class Handler(BaseHTTPRequestHandler):
         return self.send_json(200, {"user": {"name": name, "role": "invited"}},
                               [("Set-Cookie", self.session_cookie(session_token))])
 
+    def serve_page_file(self, name):
+        try:
+            with open(os.path.join(PAGE_ROOT, name), "rb") as source:
+                body = source.read()
+        except OSError:
+            return self.send_json(404, {"error": "找不到页面资源"})
+        self.send_response(200)
+        self.send_header("Content-Type", PAGE_TYPES[os.path.splitext(name)[1]])
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-cache")
+        self.end_headers()
+        try:
+            self.wfile.write(body)
+        except (BrokenPipeError, ConnectionResetError):
+            pass
+
     def do_GET(self):
+        page = PAGE_FILES.get(urllib.parse.urlsplit(self.path).path)
+        if page is not None:
+            return self.serve_page_file(page)
         if not self.gate("GET"):
             return
         segs = self.path_segments()

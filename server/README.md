@@ -4,9 +4,17 @@ A resident server using only the Python 3 standard library. All edits, storyboar
 
 ## Start
 
-    python server/app.py --data D:\sbw-data --host 127.0.0.1 --port 8790
+    python server/app.py --data DIR --host 127.0.0.1 --port 8790
 
 Without `--data` the folder comes from the `SBW_DATA_DIR` environment variable.
+
+Create the owner for the same data folder as described below, then open
+`http://127.0.0.1:8790/` in a browser. Sign in with that owner's name and password.
+Use the desktop account menu to generate a single-use invite for a guest. To view a
+local edit through the server, upload it with `tools/sbw.py` using an agent token.
+The server pages show the server's edits and never load edits or demo accounts from
+the browser's local files. Opening `index.html` from disk still runs the offline
+demo. Editing, review and comments are not connected to the server from the pages yet.
 
 ## Data folder
 
@@ -32,7 +40,7 @@ Create an agent upload token (the token is printed once to stdout; only its hash
 
 - Login is `POST /api/auth/login` with name and password; the session is an HttpOnly `sbw_session` cookie valid for 30 days. `POST /api/auth/logout` ends it. Passwords are stored as scrypt hashes.
 - The owner creates one-time invite links with `POST /api/invites` (valid 7 days). A guest redeems `POST /api/invites/<token>/redeem` with a display name and a password (at least 8 characters) and is signed in automatically.
-- Every other route needs a session cookie or an agent token; anonymous requests get 401, wrong roles get 403.
+- The two page entry points and their listed styles, scripts, and sound effects are public. Edit data and media still need a session cookie or an agent token; anonymous requests get 401, wrong roles get 403.
 - Roles: owner — everything (uploads, invites, comments, and the later edit/review routes); invited — read edits and media, write own comments; agent — upload edit data and media, read and mark comments, and the later restore/submit routes.
 
 ## Edit management

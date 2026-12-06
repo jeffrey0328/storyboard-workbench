@@ -117,14 +117,14 @@ def check_data(browser, server, errors):
             and "/api/edits/" not in r.url else None)
     media = []
     page.on("response", lambda r: media.append(r.url) if r.ok and "/media/" in r.url else None)
-    page.add_init_script("""() => {
+    page.add_init_script("""(() => {
         window.lastAudio = '';
         const play = HTMLMediaElement.prototype.play;
         HTMLMediaElement.prototype.play = function () {
             if (this instanceof HTMLAudioElement) window.lastAudio = this.src;
             return play.call(this);
         };
-    }""")
+    })()""")
     page.goto(server.url + "/index.html")
     login(page)
     sample = local_edit()

@@ -9,9 +9,10 @@ const cover = h => 'linear-gradient(160deg,hsl(' + h + ' 45% 34%),hsl(' + ((h + 
 
 function list() {
   const q = M.q.trim().toLowerCase();
-  return window.H.edits
-    .filter(e => !e.archived && (M.chip === '全部' || e.status === M.chip) && (!q || e.title.toLowerCase().includes(q)))
-    .sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) || (b.updated || '').localeCompare(a.updated || ''));
+  const offline = window.SBW.offline;
+  const edits = window.H.edits.filter(e => !e.archived && (M.chip === '全部' || e.status === M.chip) &&
+    (!q || (offline ? e.title.toLowerCase() : e.text).includes(q)));
+  return offline ? edits.sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) || (b.updated || '').localeCompare(a.updated || '')) : edits;
 }
 /* 纵深轮播：当前卡片居中最大，两侧更小、后退并倾斜；手指或鼠标按住拖动时跟着走，松手吸附到最近一张 */
 const STEP = 190;
@@ -39,11 +40,17 @@ window.renderMHome = (reset, selected) => {
   feed.innerHTML = ''; cur = clamp(cur, 0, Math.max(0, l.length - 1)); pos = cur;
   cards = l.map((e, i) => {
     const b = document.createElement('button'); b.type = 'button'; b.className = 'm-card' + (e.pinned ? ' pin' : '');
-    const picStyle = e.frames[0] ? 'background-image:url(\'' + e.frames[0] + '\')' : 'background:' + cover(e.hue);
-    b.innerHTML = '<div class="cover" style="--r:' + e.ratioN + '"><div class="pic' + (e.frames[0] ? ' has' : '') + '" style="' + picStyle + '"></div><div class="tags">' + (e.pinned ? '<span class="tag">置顶</span>' : '') + '<span class="tag gray">' + e.ratioLabel + '</span></div></div>' +
-      '<div class="info"><h3></h3><span class="sub"></span><span class="st s-' + e.status + '">' + e.status + '</span></div>';
+    b.innerHTML = '<div class="cover"><div class="pic"></div><div class="tags">' + (e.pinned ? '<span class="tag">置顶</span>' : '') + '<span class="tag gray"></span></div></div>' +
+      '<div class="info"><h3></h3><span class="sub"></span><span class="st"></span></div>';
+    const pic = b.querySelector('.pic'), status = b.querySelector('.st');
+    b.querySelector('.cover').style.setProperty('--r', e.ratioN);
+    b.querySelector('.tag.gray').textContent = e.ratioLabel;
+    pic.classList.toggle('has', !!e.frames[0]);
+    pic.style.backgroundImage = e.frames[0] ? 'url(\'' + e.frames[0] + '\')' : cover(e.hue);
+    status.className = 'st s-' + e.status;
+    status.textContent = e.status;
     b.querySelector('h3').textContent = e.title;
-    b.querySelector('.sub').textContent = !e.loaded ? '读取中' : (e.shots ? e.shots + ' 镜 · ' + window.H.fmtDur(e.dur) + ' · ' + e.updated : '还没有镜头 · ' + e.updated);
+    b.querySelector('.sub').textContent = window.editSummary(e);
     b.onclick = () => { if (blockClick) return; if (i === cur) window.openEdit(e); else { cur = i; pos = i; place(i); } };
     feed.appendChild(b); return b;
   });
@@ -73,5 +80,4 @@ $('m-q').addEventListener('input', () => { M.q = $('m-q').value; window.renderMH
 $('m-avatar').onclick = () => { $('m-menu').hidden = false; };
 $('m-menu-x').onclick = () => { $('m-menu').hidden = true; };
 $('m-menu').addEventListener('click', e => { if (e.target === $('m-menu')) $('m-menu').hidden = true; });
-$('m-logout').onclick = () => { $('m-menu').hidden = true; window.FAKE.setSession(null); window.toAuth('login'); };
 })();
