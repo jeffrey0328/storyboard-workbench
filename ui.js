@@ -1,13 +1,16 @@
 /* 外壳与共用界面逻辑（移植自原型 app.js）：控制条、宽度与手机框、会话与身份、
-   页面分支 show()、登录进场动画、头像菜单与邀请、toast 与 ask。只还原界面，假数据响应。 */
+   页面分支 show()、登录进场动画、头像菜单与邀请、toast 与 ask。 */
 (function () {
 'use strict';
 const $ = id => document.getElementById(id);
 const app = $('app');
 const F = window.FAKE;
+const API = window.SBW;
+const { offline } = API;
 const PAGE = document.body.dataset.page; // 'index' | 'edit'
 const DEFAULT_NAME = { owner: '主人（你）', invited: '阿青（受邀者）' };
-const S = window.S = { role: 'owner', loginLayout: 1, pwLayout: 1, mode: 'login', screen: 'auth', busy: false };
+const S = window.S = { role: null, loginLayout: 1, pwLayout: 1, mode: 'login', screen: 'loading', busy: false };
+let user = null;
 const reduce = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
 const fire = n => document.dispatchEvent(new Event(n));
 
@@ -56,6 +59,7 @@ $('proto-t').onclick = () => { const o = $('proto').classList.toggle('open'); $(
 /* ---------- 会话与身份 ---------- */
 const names = { ...DEFAULT_NAME };
 function sessName(role) {
+  if (!offline) return user?.name || '';
   const s = F.getSession();
   if (s && s.role === role && s.name) names[role] = s.name;
   return names[role];
@@ -64,7 +68,7 @@ function setRole(r, persist) {
   S.role = r;
   app.classList.toggle('role-owner', r === 'owner'); app.classList.toggle('role-invited', r === 'invited');
   const name = sessName(r);
-  if (persist !== false) F.setSession({ role: r, name: name });
+  if (offline && persist !== false) F.setSession({ role: r, name: name });
   const set = (id, v) => { const el = $(id); if (el) el.textContent = v; };
   set('av-ch', name[0]); set('mn-name', name); set('m-av-ch', name[0]); set('m-mn-name', name);
   const rt = r === 'owner' ? '主人：能新建、改起止秒数、归档' : '受邀者：只能看、试听、写意见';
@@ -72,8 +76,12 @@ function setRole(r, persist) {
   document.querySelectorAll('[data-role]').forEach(x => x.classList.toggle('on', x.dataset.role === r));
   fire('rolechange');
 }
-window.setRole = setRole;
-document.querySelectorAll('[data-role]').forEach(b => b.onclick = () => setRole(b.dataset.role));
+if (offline) {
+  window.setRole = setRole;
+  document.querySelectorAll('[data-role]').forEach(b => b.onclick = () => setRole(b.dataset.role));
+} else {
+  app.classList.remove('role-owner');
+}
 window.me = () => sessName(S.role);
 
 /* ---------- 页面切换（按页面分支） ---------- */
@@ -83,18 +91,28 @@ function show(name) {
   const n = isNarrow();
   if (PAGE === 'index') {
     if (n) {
-      const mn = name === 'auth' ? 'auth' : 'home'; // 手机没有查看全部页
       off('auth', true); off('home', true); off('allv', true);
-      off('m-auth', mn !== 'auth'); off('m-home', mn !== 'home');
+      off('m-auth', name !== 'auth'); off('m-home', name !== 'home' && name !== 'allv');
     } else {
       off('m-auth', true); off('m-home', true);
       off('auth', name !== 'auth'); off('home', name !== 'home'); off('allv', name !== 'allv');
     }
   } else {
-    off('edit', n); off('m-edit', !n);
+    off('edit', name !== 'edit' || n); off('m-edit', name !== 'edit' || !n);
   }
+  $('page-status').hidden = name !== 'loading';
 }
 window.show = show;
+
+function pageStatus(message, { retry = false, back = false, title = '' } = {}) {
+  $('page-message').textContent = message;
+  $('page-retry').hidden = !retry;
+  $('page-back').hidden = !back;
+  const heading = $('page-title');
+  if (heading) { heading.hidden = !title; heading.textContent = title; }
+  show('loading');
+}
+$('page-retry').onclick = () => location.reload();
 
 /* 双页 URL 保留：退出动效结束后才换页。 */
 window.goTo = href => {
@@ -106,7 +124,7 @@ window.goTo = href => {
 };
 window.addEventListener('pageshow', () => { document.body.classList.remove('leave'); });
 
-/* ---------- 登录页 / 设密码页（假会话） ---------- */
+/* ---------- 登录页 / 设密码页 ---------- */
 function setMode(m) {
   S.mode = m;
   const a = $('auth');
@@ -129,52 +147,120 @@ function toAuth(m) {
   a.classList.remove('leaving'); $('authcard').style.visibility = '';
   $('authcard').classList.remove('shrinking');
   ['login-form', 'setpw-form', 'm-login', 'm-setpw'].forEach(id => $(id).reset());
+  if (offline) {
+    for (const p of ['', 'm-']) {
+      $(p + 'lg-user').value = 'owner';
+      $(p + 'lg-pass').value = '123456';
+      $(p + 'pw-name').value = '阿青';
+    }
+  }
   $('pw-meter').className = 'meter'; $('m-pw-meter').className = 'meter';
   ['lg-err', 'pw-err', 'm-lg-err', 'm-pw-err'].forEach(id => { $(id).textContent = ''; });
   $('m-auth').classList.remove('leaving'); $('m-card').style.visibility = ''; $('m-auth').style.zIndex = '';
   setMode(m); show('auth');
 }
 window.toAuth = toAuth;
+const query = new URLSearchParams(location.search);
+let inviteToken = null;
+
+async function openHome(animate) {
+  try {
+    await window.loadServerHome();
+    if (animate) enter(user.role);
+    else {
+      setRole(user.role, false);
+      show('home');
+      document.body.classList.add('enter');
+    }
+  } catch (error) {
+    if (error.status === 401) toAuth('login');
+    else pageStatus('无法读取剪辑列表：' + error.message, { retry: true });
+  }
+}
+
+window.authenticate = async (mode, name, password) => {
+  if (offline) {
+    if (mode === 'setpw') F.setSession({ role: 'invited', name: name + '（受邀者）' });
+    enter(mode === 'login' ? 'owner' : 'invited');
+    return;
+  }
+  if (mode === 'setpw' && !inviteToken) throw new Error('请先打开有效的邀请链接。');
+  const result = mode === 'setpw' ? await API.redeem(inviteToken, name, password) : await API.login(name, password);
+  user = result.user;
+  if (mode === 'setpw') {
+    const url = new URL(location.href);
+    url.searchParams.delete('invite');
+    history.replaceState(null, '', url);
+    inviteToken = null;
+  }
+  await openHome(true);
+};
+
 if (PAGE === 'index') {
-  $('go-login').onclick = () => toAuth('login');
-  $('go-setpw').onclick = () => toAuth('setpw');
-  $('logout').onclick = () => { F.setSession(null); toAuth('login'); };
-
-  $('pw-1').addEventListener('input', () => {
-    const v = $('pw-1').value; let n = 0;
-    if (v.length >= 8) n++; if (/[a-z]/.test(v) && /[A-Z]/.test(v)) n++; if (/\d/.test(v)) n++; if (/[^\w]/.test(v)) n++;
-    $('pw-meter').className = 'meter' + (v ? ' l' + Math.max(1, n) : '');
-  });
-  $('login-form').onsubmit = e => {
-    e.preventDefault();
-    if (!$('lg-user').value.trim() || !$('lg-pass').value) { $('lg-err').textContent = '账号和密码都要填。'; return; }
-    enter('owner');
+  if (offline) {
+    $('go-login').onclick = () => toAuth('login');
+    $('go-setpw').onclick = () => toAuth('setpw');
+    $('inv-open').onclick = () => toAuth('setpw');
+    $('demo-agent').onclick = $('demo-resubmit').onclick = () => toast('先打开一个剪辑');
+  }
+  let loggingOut = false;
+  $('logout').onclick = $('m-logout').onclick = async () => {
+    if (offline) {
+      F.setSession(null); $('m-menu').hidden = true; toAuth('login');
+      return;
+    }
+    if (loggingOut || S.busy) return;
+    loggingOut = true;
+    try {
+      await API.logout();
+      location.replace('/index.html');
+    } catch (error) {
+      toast(error.message);
+      loggingOut = false;
+    }
   };
-  $('setpw-form').onsubmit = e => {
-    e.preventDefault();
-    const name = $('pw-name').value.trim(), p1 = $('pw-1').value, p2 = $('pw-2').value, er = $('pw-err');
-    if (!name) { er.textContent = '请填一个显示名，意见上会标出是谁写的。'; return; }
-    if (p1.length < 8) { er.textContent = '密码至少 8 位。'; return; }
-    if (p1 !== p2) { er.textContent = '两次输入的密码不一样。'; return; }
-    F.setSession({ role: 'invited', name: name + '（受邀者）' });
-    enter('invited');
-  };
 
-  /* ---------- 头像菜单与邀请链接（假链接） ---------- */
+  /* ---------- 头像菜单与邀请链接 ---------- */
   $('avatar').onclick = e => { e.stopPropagation(); $('invite').hidden = true; $('menu').hidden = !$('menu').hidden; };
   document.addEventListener('click', e => { if (!e.target.closest('.avwrap')) { $('menu').hidden = true; $('invite').hidden = true; } });
-  $('mk-invite').onclick = () => {
-    const id = Array.from({ length: 12 }, () => 'abcdefghjkmnpqrstuvwxyz23456789'[Math.floor(Math.random() * 31)]).join('');
-    $('inv-link').textContent = 'https://workbench.example.com/invite/' + id;
-    $('menu').hidden = true; $('invite').hidden = false;
+  const inviteButton = $('mk-invite'), link = $('inv-link');
+  inviteButton.onclick = async () => {
+    if (inviteButton.disabled || S.role !== 'owner') return;
+    inviteButton.disabled = true;
+    try {
+      if (offline) {
+        const id = Array.from({ length: 12 }, () => 'abcdefghjkmnpqrstuvwxyz23456789'[Math.floor(Math.random() * 31)]).join('');
+        link.textContent = 'https://workbench.example.com/invite/' + id;
+      } else {
+        const { token } = await API.createInvite();
+        const url = new URL('/index.html', location.origin);
+        url.searchParams.set('invite', token);
+        link.textContent = url.href;
+      }
+      $('menu').hidden = true; $('invite').hidden = false;
+    } catch (error) {
+      toast(error.message);
+    } finally {
+      inviteButton.disabled = false;
+    }
   };
-  $('inv-copy').onclick = () => { try { navigator.clipboard.writeText($('inv-link').textContent); } catch (e) { /* 假数据阶段不强求剪贴板 */ } toast('已复制邀请链接'); };
+  $('inv-copy').onclick = async () => {
+    try {
+      await navigator.clipboard.writeText(link.textContent);
+      toast('已复制邀请链接');
+    } catch (error) {
+      if (offline) { toast('已复制邀请链接'); return; }
+      link.focus();
+      const range = document.createRange();
+      range.selectNodeContents(link);
+      const selection = getSelection();
+      selection.removeAllRanges();
+      selection.addRange(range);
+      toast('无法自动复制，链接已选中，请手动复制。');
+    }
+  };
   $('inv-close').onclick = () => { $('invite').hidden = true; };
-  $('inv-open').onclick = () => toAuth('setpw');
-  /* 演示按钮只在分镜页有意义，首页点了给提示 */
-  $('demo-agent').onclick = () => toast('先打开一个剪辑');
-  $('demo-resubmit').onclick = () => toast('先打开一个剪辑');
-} else {
+} else if (offline) {
   /* 分镜页：控制条的「跳到」带参数回首页，首页消费后 replaceState 清掉 */
   $('go-login').onclick = () => { location.href = 'index.html?auth=login'; };
   $('go-setpw').onclick = () => { location.href = 'index.html?auth=setpw'; };
@@ -185,7 +271,6 @@ if (PAGE === 'index') {
 /* ---------- 登录后：登录框缩成右上角头像，内容弹起 ---------- */
 function enter(role) {
   if (S.busy) return;
-  if (!F.getSession() || F.getSession().role !== role) F.setSession({ role: role, name: sessName(role) });
   const m = isNarrow(), p = m ? 'm-' : '';
   const home = $(p + 'home'), auth = $(p + 'auth'), card = m ? $('m-card') : $('authcard'), av = $(p + 'avatar');
   setRole(role);
@@ -194,6 +279,9 @@ function enter(role) {
   S.busy = true;
   const r = card.getBoundingClientRect();
   const clone = card.cloneNode(true); clone.removeAttribute('id'); clone.classList.add('shrink', 'shrinking');
+  clone.inert = true;
+  clone.setAttribute('aria-hidden', 'true');
+  if (!offline) clone.querySelectorAll('input[type=password]').forEach(input => { input.value = ''; });
   clone.querySelectorAll('[id]').forEach(n => n.removeAttribute('id'));
   const k = window.scaleK();
   Object.assign(clone.style, { left: r.left + 'px', top: r.top + 'px', width: r.width / k + 'px', height: r.height / k + 'px', borderRadius: '22px', transformOrigin: '0 0', transform: 'scale(' + k + ')' });
@@ -217,7 +305,56 @@ function enter(role) {
 window.enter = enter;
 
 /* ---------- 初始状态 ---------- */
-(function init() {
+async function initServer() {
+  pageStatus('正在检查登录状态…');
+  try {
+    try {
+      ({ user } = await API.me());
+    } catch (error) {
+      if (error.status !== 401) throw error;
+    }
+    if (PAGE === 'index' && query.has('invite')) {
+      pageStatus('正在验证邀请链接…');
+      const token = query.get('invite');
+      if (!token) { pageStatus('邀请链接不存在。', { back: true }); return; }
+      try {
+        await API.invite(token);
+      } catch (error) {
+        pageStatus(error.message, { retry: ![404, 410].includes(error.status), back: true });
+        return;
+      }
+      inviteToken = token;
+      toAuth('setpw');
+    } else if (!user) {
+      if (PAGE === 'edit') location.replace('/index.html');
+      else toAuth('login');
+    } else if (PAGE === 'index') {
+      pageStatus('正在读取剪辑列表…');
+      await openHome(false);
+    } else {
+      pageStatus('正在读取分镜…');
+      const id = query.get('edit');
+      if (!id) { pageStatus('没有指定剪辑，请从首页打开。', { back: true }); return; }
+      const record = await API.getEdit(id);
+      if (record.archived) { pageStatus('这条剪辑已归档。', { back: true, title: record.title }); return; }
+      if (!record.edit?.shots?.length) {
+        pageStatus(record.status === '规划中' ? '这条剪辑还在规划中，暂时没有镜头。' : '这条剪辑还没有镜头。', { back: true, title: record.title });
+        return;
+      }
+      window.serverEdit = record;
+      setRole(user.role, false);
+      await API.loadEditPage();
+      show('edit');
+      window.initEdit();
+    }
+  } catch (error) {
+    if (PAGE === 'edit' && error.status === 401) location.replace('/index.html');
+    else pageStatus(error.message, { retry: error.status !== 404, back: PAGE === 'edit' });
+  }
+}
+
+if (!offline) document.addEventListener('DOMContentLoaded', initServer);
+else (function initOffline() {
   const s = F.getSession();
   if (PAGE === 'index') {
     const qp = new URLSearchParams(location.search);

@@ -7,28 +7,35 @@
 <link rel="stylesheet" href="base.css">
 <link rel="stylesheet" href="edit.css">
 <link rel="stylesheet" href="m-edit.css">
+<script src="api.js"></script>
 </head>
 <body data-page="edit">
 <div id="proto" aria-label="控制条">
-  <b>控制条（假数据）</b>
+  <b>页面预览<span class="demo-only">（假数据）</span></b>
   <span class="grp">宽度
     <button class="pb on" data-width="auto">电脑</button><button class="pb" data-width="phone">手机</button>
   </span>
-  <span class="grp">身份
+  <span class="grp demo-only">身份
     <button class="pb on" data-role="owner">主人</button><button class="pb" data-role="invited">受邀者</button>
   </span>
-  <span class="grp">跳到
+  <span class="grp demo-only">跳到
     <button class="pb" id="go-login">登录页</button><button class="pb" id="go-setpw">邀请链接打开后</button>
   </span>
-  <span class="grp">演示
+  <span class="grp demo-only">演示
     <button class="pb" id="demo-agent">让智能体处理意见</button><button class="pb" id="demo-resubmit">智能体重新提交</button>
   </span>
-  <span class="note">只用假数据，不接后台；改动只存在这个浏览器里</span>
+  <span class="note demo-only">只用假数据，不接后台；改动只存在这个浏览器里</span>
   <button id="proto-t" type="button" aria-label="展开控制条" aria-expanded="false"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
 </div>
 
 <div id="frame"><div id="phone"><div id="statusbar" aria-hidden="true"><b>9:41</b><i class="sb-notch"></i><span class="sb-r"><svg viewBox="0 0 18 12" width="18" height="12" fill="currentColor"><rect x="0" y="8" width="3" height="4" rx="1"/><rect x="5" y="5.5" width="3" height="6.5" rx="1"/><rect x="10" y="3" width="3" height="9" rx="1"/><rect x="15" y="0" width="3" height="12" rx="1"/></svg><svg viewBox="0 0 28 12" width="26" height="12" fill="none" stroke="currentColor"><rect x=".5" y=".5" width="23" height="11" rx="3.5"/><rect x="2.5" y="2.5" width="16" height="7" rx="2" fill="currentColor" stroke="none"/><path d="M26 4v4" stroke-width="2" stroke-linecap="round"/></svg></span></div><div id="app" class="role-owner" data-page="edit">
 
+  <section id="page-status" class="page-status" hidden>
+    <h1 id="page-title" hidden></h1>
+    <p id="page-message" role="status"></p>
+    <button id="page-retry" type="button" hidden>重试</button>
+    <a id="page-back" href="/index.html" hidden>返回首页</a>
+  </section>
   <section id="edit" class="screen off" aria-label="分镜页">
     <header class="eh">
       <button class="back icon" id="back" aria-label="返回首页" title="返回首页"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10v9.5h13V10"/><path d="M10 19.5v-5h4v5"/></svg></button>
@@ -60,7 +67,7 @@
         </div>
       </aside>
       <div class="listcol">
-        <div class="lhead own"><button class="ghost" id="undo" disabled>↶ 撤销</button><span class="sub" id="saved">改起止秒数在下面的卡片里做；改动自动保存，撤销只在打开期间有效</span></div>
+        <div class="lhead own"><button class="ghost" id="undo" disabled>↶ 撤销</button><span class="sub" id="saved"></span></div>
         <div id="shots"></div>
       </div>
     </main>
@@ -77,28 +84,29 @@
     <div class="m-car" id="m-list" aria-label="镜头卡片，左右滑动切换镜头"></div>
   </section>
 
+  <p id="video-error" class="video-error" role="status" hidden>视频暂时无法播放，请确认后台已有成片，再刷新重试。</p>
   <div id="toast" role="status"></div>
 </div></div></div>
 
-<script src="edits/index.js"></script>
-<script src="fake.js"></script>
 <script>
-var EDIT_Q = new URLSearchParams(location.search).get('edit');
-var EDIT_ROWS = window.EDITS || [];
-var EDIT_NEW = window.FAKE.getNews().find(function (e) { return e.id === EDIT_Q; });
-var EDIT_PICK = EDIT_NEW || EDIT_ROWS.find(function (e) { return e.id === EDIT_Q; }) || EDIT_ROWS[0];
-var EDIT_ID = EDIT_PICK && EDIT_PICK.id, EDIT_BASE = 'edits/' + EDIT_ID + '/';
-if (EDIT_PICK && !EDIT_NEW) document.write('<script src="' + EDIT_BASE + 'edit.js"><\/script>');
-else if (!EDIT_PICK) document.body.insertAdjacentHTML('afterbegin', '<p style="padding:28px">还没有剪辑。把剪辑文件夹放进 edits/ 并登记到 edits/index.js，格式见 edits/README.md。</p>');
+if (SBW.offline) document.write('<script src="edits/index.js"><\/script><script src="fake.js"><\/script>');
+</script>
+<script>
+if (SBW.offline) {
+  var EDIT_Q = new URLSearchParams(location.search).get('edit');
+  var EDIT_ROWS = window.EDITS || [];
+  var EDIT_NEW = window.FAKE.getNews().find(function (e) { return e.id === EDIT_Q; });
+  var EDIT_PICK = EDIT_NEW || EDIT_ROWS.find(function (e) { return e.id === EDIT_Q; }) || EDIT_ROWS[0];
+  var EDIT_ID = EDIT_PICK && EDIT_PICK.id, EDIT_BASE = 'edits/' + EDIT_ID + '/';
+  if (EDIT_PICK && !EDIT_NEW) document.write('<script src="' + EDIT_BASE + 'edit.js"><\/script>');
+  else if (!EDIT_PICK) document.body.insertAdjacentHTML('afterbegin', '<p style="padding:28px">还没有剪辑。把剪辑文件夹放进 edits/ 并登记到 edits/index.js，格式见 edits/README.md。</p>');
+}
 </script>
 <script src="ui.js"></script>
-<script src="edit.js"></script>
-<script src="cards.js"></script>
-<script src="notes.js"></script>
-<script src="sheet.js"></script>
-<script src="drag.js"></script>
-<script src="wheel.js"></script>
-<script src="split.js"></script>
-<script src="medit.js"></script>
+<script>
+if (SBW.offline) {
+  SBW.editScripts.forEach(name => document.write('<script src="' + name + '"><\/script>'));
+}
+</script>
 </body>
 </html>

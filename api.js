@@ -1,0 +1,77 @@
+/* HTTP pages use the backend exclusively. Only file:// loads the offline demo. */
+(function () {
+'use strict';
+const offline = location.protocol === 'file:';
+const connectionError = '无法连接到工作台，请检查连接后重试。';
+const editScripts = ['edit.js', 'cards.js', 'notes.js', 'sheet.js', 'drag.js', 'wheel.js', 'split.js', 'medit.js'];
+
+async function request(path, method = 'GET', data) {
+  const options = { method, credentials: 'same-origin', cache: 'no-store' };
+  if (data !== undefined) {
+    options.headers = { 'Content-Type': 'application/json' };
+    options.body = JSON.stringify(data);
+  }
+  let response;
+  try {
+    response = await fetch('/api/' + path, options);
+  } catch (error) {
+    throw new Error(connectionError);
+  }
+  const result = await response.json().catch(() => null);
+  if (!response.ok || !result) {
+    const error = new Error(result?.error || '工作台暂时无法完成请求，请重试。');
+    error.status = response.status;
+    throw error;
+  }
+  return result;
+}
+
+const segment = value => encodeURIComponent(value).replace(/'/g, '%27');
+const editPath = id => 'edits/' + segment(id);
+const mediaBase = id => '/media/' + segment(id) + '/';
+// Treat paths in edit data as filenames under this edit, never as URLs.
+function mediaPath(path) {
+  const parts = path.split('/');
+  if (parts.some(part => !part || part === '.' || part === '..' || part.includes('\\'))) return '';
+  return parts.map(segment).join('/');
+}
+
+function loadScript(name) {
+  return new Promise((resolve, reject) => {
+    const script = document.createElement('script');
+    script.src = name;
+    script.onload = resolve;
+    script.onerror = () => reject(new Error('页面资源未能载入，请重试。'));
+    document.head.appendChild(script);
+  });
+}
+
+window.escapeText = value => String(value ?? '').replace(/[&<>"']/g, c =>
+  ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+window.SBW = {
+  offline,
+  pendingWrite: '此功能尚未接入后台。',
+  me: () => request('auth/me'),
+  login: (name, password) => request('auth/login', 'POST', { name, password }),
+  logout: () => request('auth/logout', 'POST'),
+  createInvite: () => request('invites', 'POST'),
+  invite: token => request('invites/' + segment(token)),
+  redeem: (token, name, password) => request('invites/' + segment(token) + '/redeem', 'POST', { name, password }),
+  listEdits: () => request('edits'),
+  getEdit: id => request(editPath(id)),
+  mediaBase,
+  frame: (base, name) => base + 'frames/' + segment(name) + '.jpg',
+  mediaPath,
+  editScripts,
+  async loadEditPage() {
+    for (const name of editScripts) {
+      await loadScript(name);
+    }
+  }
+};
+if (!offline) {
+  document.documentElement.classList.add('server-page');
+  // A restored history entry may predate logout or a change of account.
+  addEventListener('pageshow', event => { if (event.persisted) location.reload(); });
+}
+})();

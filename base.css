@@ -8,6 +8,11 @@ button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
 button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 [hidden]{display:none!important}
+.server-page .demo-only,.server-page #inv-open{display:none!important}
+.page-status{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:12px;padding:24px;text-align:center}
+.page-status p,.page-status h1{margin:0}
+.page-status a{color:var(--gold)}
+.video-error{position:absolute;inset:0;display:grid;place-items:center;margin:0;padding:18px;text-align:center;background:var(--panel)}
 
 #proto{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;padding:6px 14px;background:#222a3a;border-bottom:1px solid #3a4560;font-size:12px;color:var(--muted);z-index:50}
 #proto b{color:var(--text)}

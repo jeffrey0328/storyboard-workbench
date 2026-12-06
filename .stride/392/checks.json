@@ -1,0 +1,11 @@
+{
+  "task_id": 392,
+  "cwd": "../..",
+  "criteria_ids": [1393, 1394, 1395, 1396],
+  "checks": [
+    {"name": "两页先登录，真实邀请可在独立浏览器注册", "type": "command", "run": "python .stride/toolbox/check_page_auth.py invite", "criteria": [1393], "timeout_sec": 120},
+    {"name": "登录框缩成头像，减少动效时直接进首页", "type": "command", "run": "python .stride/toolbox/check_page_auth.py motion", "criteria": [1394], "timeout_sec": 120},
+    {"name": "真实主人和受邀者看到各自对应的控件", "type": "command", "run": "python .stride/toolbox/check_page_auth.py roles", "criteria": [1395], "timeout_sec": 120},
+    {"name": "后台样片能轮播、搜索、查看全部及播放，时间线和音效可用", "type": "command", "run": "python .stride/toolbox/check_page_auth.py data", "criteria": [1396], "timeout_sec": 120}
+  ]
+}

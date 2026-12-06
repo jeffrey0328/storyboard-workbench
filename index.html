@@ -9,29 +9,35 @@
 <link rel="stylesheet" href="m-auth.css">
 <link rel="stylesheet" href="home.css">
 <link rel="stylesheet" href="m-home.css">
+<script src="api.js"></script>
 </head>
 <body data-page="index">
 <div id="proto" aria-label="控制条">
-  <b>控制条（假数据）</b>
+  <b>页面预览<span class="demo-only">（假数据）</span></b>
   <span class="grp">宽度
     <button class="pb on" data-width="auto">电脑</button><button class="pb" data-width="phone">手机</button>
   </span>
-  <span class="grp">身份
+  <span class="grp demo-only">身份
     <button class="pb on" data-role="owner">主人</button><button class="pb" data-role="invited">受邀者</button>
   </span>
-  <span class="grp">跳到
+  <span class="grp demo-only">跳到
     <button class="pb" id="go-login">登录页</button><button class="pb" id="go-setpw">邀请链接打开后</button>
   </span>
-  <span class="grp">演示
+  <span class="grp demo-only">演示
     <button class="pb" id="demo-agent">让智能体处理意见</button><button class="pb" id="demo-resubmit">智能体重新提交</button>
   </span>
-  <span class="note">只用假数据，不接后台；改动只存在这个浏览器里</span>
+  <span class="note demo-only">只用假数据，不接后台；改动只存在这个浏览器里</span>
   <button id="proto-t" type="button" aria-label="展开控制条" aria-expanded="false"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
 </div>
 
 <div id="frame"><div id="phone"><div id="statusbar" aria-hidden="true"><b>9:41</b><i class="sb-notch"></i><span class="sb-r"><svg viewBox="0 0 18 12" width="18" height="12" fill="currentColor"><rect x="0" y="8" width="3" height="4" rx="1"/><rect x="5" y="5.5" width="3" height="6.5" rx="1"/><rect x="10" y="3" width="3" height="9" rx="1"/><rect x="15" y="0" width="3" height="12" rx="1"/></svg><svg viewBox="0 0 28 12" width="26" height="12" fill="none" stroke="currentColor"><rect x=".5" y=".5" width="23" height="11" rx="3.5"/><rect x="2.5" y="2.5" width="16" height="7" rx="2" fill="currentColor" stroke="none"/><path d="M26 4v4" stroke-width="2" stroke-linecap="round"/></svg></span></div><div id="app" class="role-owner" data-page="index">
 
-  <section id="auth" class="screen" data-mode="login" data-layout="1">
+  <section id="page-status" class="page-status" hidden>
+    <p id="page-message" role="status"></p>
+    <button id="page-retry" type="button" hidden>重试</button>
+    <a id="page-back" href="/index.html" hidden>返回登录页</a>
+  </section>
+  <section id="auth" class="screen off" data-mode="login" data-layout="1">
     <div class="deco">
       <div class="brand"><h1>分镜工作台</h1><p>看分镜、听音效、写意见，一处办完。</p></div>
       <div class="wall" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
@@ -39,16 +45,16 @@
     <div id="authcard" class="acard">
       <form id="login-form" autocomplete="off">
         <h2>登录</h2>
-        <label>账号<input id="lg-user" value="owner" aria-label="账号"></label>
-        <label>密码<input id="lg-pass" type="password" value="123456" aria-label="密码"></label>
+        <label>账号<input id="lg-user" autocomplete="username" aria-label="账号"></label>
+        <label>密码<input id="lg-pass" type="password" autocomplete="current-password" aria-label="密码"></label>
         <p class="err" id="lg-err" role="alert"></p>
         <button class="btn" type="submit">登录</button>
-        <p class="hint">演示阶段账号密码随便填，点登录就能进。</p>
+        <p class="hint demo-only">演示阶段账号密码随便填，点登录就能进。</p>
       </form>
       <form id="setpw-form" autocomplete="off" hidden>
         <h2>设置你的密码</h2>
-        <p class="sub">主人邀请你一起看分镜。链接只能用一次，还剩 6 天有效。</p>
-        <label>你的显示名<input id="pw-name" value="阿青" aria-label="显示名"></label>
+        <p class="sub">主人邀请你一起看分镜。链接只能用一次<span class="demo-only">，还剩 6 天有效</span>。</p>
+        <label>你的显示名<input id="pw-name" autocomplete="username" aria-label="显示名"></label>
         <label>设置密码<input id="pw-1" type="password" aria-label="设置密码" placeholder="至少 8 位"></label>
         <div class="meter" id="pw-meter"><i></i><i></i><i></i><i></i></div>
         <label>再输一遍<input id="pw-2" type="password" aria-label="再输一遍密码"></label>
@@ -72,7 +78,7 @@
         </div>
         <div class="invite" id="invite" hidden>
           <b>邀请链接已生成</b>
-          <div class="link" id="inv-link"></div>
+           <div class="link" id="inv-link" tabindex="0" aria-label="邀请链接"></div>
           <p class="sub">只能用一次，7 天后过期。受邀的人自己设密码，只能看、试听和写意见。</p>
           <div class="row2"><button class="btn" id="inv-copy">复制链接</button><button class="ghost" id="inv-open">模拟打开这个链接</button><button class="ghost icon" id="inv-close" aria-label="关闭" title="关闭"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
         </div>
@@ -105,15 +111,15 @@
     <div id="m-card" class="m-sheet">
       <form id="m-login" autocomplete="off">
         <h2>登录</h2>
-        <label>账号<input id="m-lg-user" value="owner" aria-label="账号"></label>
-        <label>密码<input id="m-lg-pass" type="password" value="123456" aria-label="密码"></label>
+        <label>账号<input id="m-lg-user" autocomplete="username" aria-label="账号"></label>
+        <label>密码<input id="m-lg-pass" type="password" autocomplete="current-password" aria-label="密码"></label>
         <p class="err" id="m-lg-err" role="alert"></p>
         <button class="btn m-big" type="submit">登录</button>
       </form>
       <form id="m-setpw" autocomplete="off" hidden>
         <h2>设置你的密码</h2>
-        <p class="sub">主人邀请你一起看分镜。链接只能用一次，还剩 6 天有效。</p>
-        <label>你的显示名<input id="m-pw-name" value="阿青" aria-label="显示名"></label>
+        <p class="sub">主人邀请你一起看分镜。链接只能用一次<span class="demo-only">，还剩 6 天有效</span>。</p>
+        <label>你的显示名<input id="m-pw-name" autocomplete="username" aria-label="显示名"></label>
         <label>设置密码<input id="m-pw-1" type="password" placeholder="至少 8 位" aria-label="设置密码"></label>
         <div class="meter" id="m-pw-meter"><i></i><i></i><i></i><i></i></div>
         <label>再输一遍<input id="m-pw-2" type="password" aria-label="再输一遍密码"></label>
@@ -143,8 +149,9 @@
   <div id="toast" role="status"></div>
 </div></div></div>
 
-<script src="edits/index.js"></script>
-<script src="fake.js"></script>
+<script>
+if (SBW.offline) document.write('<script src="edits/index.js"><\/script><script src="fake.js"><\/script>');
+</script>
 <script src="ui.js"></script>
 <script src="drag.js"></script>
 <script src="home.js"></script>

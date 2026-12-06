@@ -5,6 +5,7 @@
 const E = window.E;
 if (!E) return;
 const $ = id => document.getElementById(id);
+const esc = window.escapeText;
 const D = E.D;
 const pct = t => (t / D * 100) + '%';
 let lastCur = 0;
@@ -27,7 +28,7 @@ function timeline() {
   const rl = track('rl'), sh = track('sh'), cd = track('cd'), sf = track('sf'), ct = track('ct'), sb = track('sb');
   for (let t = 0; t <= D; t += 5) { const d = document.createElement('div'); d.className = 'mtick'; d.style.left = pct(t); d.textContent = t + 's'; rl.appendChild(d); }
   E.shots.forEach((s, i) => {
-    const b = blk(sh, (s.pip || /画中画/.test(s.form) ? 'pip' : 'speak'), s.s, s.e, (i + 1) + ' ' + s.title, () => { E.seek(s.s); select(s.id, true); });
+    const b = blk(sh, (s.pip || /画中画/.test(s.form) ? 'pip' : 'speak'), s.s, s.e, (i + 1) + ' ' + s.title, () => { E.seekShot(s); select(s.id, true); });
     b.dataset.uid = s.id; b.setAttribute('aria-label', '跳到镜头 ' + (i + 1));
   });
   E.cards().forEach(c => blk(cd, 'card', c.s, c.e, c.t, () => E.seek(c.s)));
@@ -68,10 +69,10 @@ window.renderMEdit = () => {
   E.shots.forEach((s, i) => {
     const el = document.createElement('article'); el.className = 'mc'; el.dataset.uid = s.id;
     const sf = sfxOf(s);
-    el.innerHTML = window.ShotSheet.frameHtml(s, i, 'mc-frame', window.unreadHtml(s.id)) + '<div class="mc-body"><h3>' + s.title + '</h3><span class="mc-time">' + s.s.toFixed(1) + '–' + s.e.toFixed(1) + ' 秒</span>' +
-      (sf.length ? '<div class="mc-sfx">' + sf.map(x => '<button class="sfx" data-k="' + x.k + '">▶ ' + (E.SFX[x.k] || x.k).replace(/（.*/, '') + '</button>').join('') + '</div>' : '') +
-      '<p class="mc-sub">' + s.sub + '</p></div>';
-    el.addEventListener('click', ev => { if (!ev.target.closest('.sfx')) { window.ShotSheet.open(s.id); E.seek(s.s); select(s.id, true); } });
+    el.innerHTML = window.ShotSheet.frameHtml(s, i, 'mc-frame', window.unreadHtml(s.id)) + '<div class="mc-body"><h3>' + esc(s.title) + '</h3><span class="mc-time">' + s.s.toFixed(1) + '–' + s.e.toFixed(1) + ' 秒</span>' +
+      (sf.length ? '<div class="mc-sfx">' + sf.map(x => '<button class="sfx" data-k="' + esc(x.k) + '">▶ ' + esc(String(E.SFX[x.k] || x.k).replace(/（.*/, '')) + '</button>').join('') + '</div>' : '') +
+      '<p class="mc-sub">' + esc(s.sub) + '</p></div>';
+    el.addEventListener('click', ev => { if (!ev.target.closest('.sfx')) { window.ShotSheet.open(s.id); E.seekShot(s); select(s.id, true); } });
     box.appendChild(el);
   });
   select(E.sel, false); box.scrollLeft = keep;

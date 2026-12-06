@@ -4,17 +4,19 @@
 'use strict';
 const $ = id => document.getElementById(id);
 const F = window.FAKE;
+const API = window.SBW;
+const { offline } = API;
 const reduce = matchMedia('(prefers-reduced-motion:reduce)').matches;
 const STATUS = ['规划中', '待审阅', '返工中', '已通过'];
 const DATES = [['all', '全部日期'], ['today', '今天'], ['week', '本周'], ['month', '本月'], ['custom', '自选范围']];
 const state = { q: '', status: '', date: 'all', from: '', to: '', layout: 'wall', view: 'home' };
-const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const esc = window.escapeText;
 const fmtDur = s => Math.floor(s / 60) + ' 分 ' + Math.round(s % 60) + ' 秒';
 const cover = h => 'linear-gradient(160deg,hsl(' + h + ' 45% 34%),hsl(' + ((h + 40) % 360) + ' 35% 14%))';
 const hueOf = id => { let h = 0; for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) % 360; return h; };
 
 /* ---------- 数据：EDITS 行 + sb-new 新建 + sb-meta 覆盖层 ---------- */
-const items = (window.EDITS || []).map(e => {
+const items = offline ? (window.EDITS || []).map(e => {
   const m = F.metaFor(e.id);
   return {
     id: e.id, title: m.title || e.title, status: m.status || e.status || '', created: e.created || '', updated: e.updated || e.created || '',
@@ -22,8 +24,8 @@ const items = (window.EDITS || []).map(e => {
     shots: 0, dur: 0, frames: [], lines: [], text: (m.title || e.title || '').toLowerCase(),
     isNew: false, loaded: false, hue: hueOf(e.id), ratioLabel: '16:9', ratioN: 16 / 9
   };
-});
-F.getNews().forEach(n => {
+}) : [];
+if (offline) F.getNews().forEach(n => {
   const m = F.metaFor(n.id);
   items.unshift({
     id: n.id, title: m.title || n.title, status: m.status || '规划中', created: n.created, updated: n.updated,
@@ -33,6 +35,41 @@ F.getNews().forEach(n => {
   });
 });
 window.H = { edits: items, cur: 0, q: '', fmtDur: fmtDur };
+
+window.loadServerHome = async () => {
+  const { edits } = await API.listEdits();
+  const rows = await Promise.all(edits.map(async row => {
+    const it = {
+      ...row, shots: row.shot_count, dur: row.duration, frames: [], lines: [], loaded: true,
+      text: row.title.toLowerCase(), hue: hueOf(row.id), ratioLabel: '16:9', ratioN: 16 / 9
+    };
+    try {
+      const detail = await API.getEdit(row.id);
+      if (detail.archived) return null;
+      const ed = detail.edit;
+      if (ed) {
+        const base = API.mediaBase(row.id);
+        it.frames = (ed.shots || []).flatMap(shot => (shot.frames || []).map(frame => API.frame(base, frame[0])));
+        it.lines = (ed.subs || []).map(sub => sub[2]).concat((ed.shots || []).map(shot => shot.sub)).filter(line => typeof line === 'string');
+        it.text = (it.title + ' ' + it.lines.join(' ')).toLowerCase();
+        const [w, h] = String(ed.ratio || '').split(':').map(Number);
+        if (w > 0 && h > 0 && Number.isFinite(w / h)) {
+          it.ratioN = w / h;
+          it.ratioLabel = w + ':' + h;
+        } else {
+          probeRatio(it);
+        }
+      }
+    } catch (error) {
+      if (error.status === 401) throw error;
+      if (error.status === 404) return null;
+      it.detailError = true;
+    }
+    return it;
+  }));
+  items.splice(0, items.length, ...rows.filter(Boolean));
+  $('empty').textContent = $('m-none').textContent = items.length ? '没有符合的剪辑' : '后台还没有剪辑。';
+};
 
 function loadOne(it) {
   return new Promise(res => {
@@ -61,7 +98,10 @@ function probeRatio(it) {
   im.onload = () => {
     if (!im.naturalWidth || !im.naturalHeight) return;
     it.ratioN = im.naturalWidth / im.naturalHeight;
-    it.ratioLabel = F.ratioLabel(im.naturalWidth, im.naturalHeight);
+    let w = im.naturalWidth, h = im.naturalHeight;
+    while (h) [w, h] = [h, w % h];
+    const n = im.naturalWidth / w, d = im.naturalHeight / w;
+    it.ratioLabel = d > 20 ? it.ratioN.toFixed(1) + ':1' : n + ':' + d;
     layout();
     if (window.isNarrow() && window.renderMHome) window.renderMHome(false);
     if (state.view === 'all') renderAll();
@@ -85,8 +125,8 @@ function dateOk(it) {
 }
 function filtered() {
   const q = state.q.trim().toLowerCase();
-  return items.filter(it => !it.archived && (!q || it.text.includes(q)) && (!state.status || it.status === state.status) && dateOk(it))
-    .sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) || (b.updated || '').localeCompare(a.updated || ''));
+  const list = items.filter(it => !it.archived && (!q || it.text.includes(q)) && (!state.status || it.status === state.status) && dateOk(it));
+  return offline ? list.sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) || (b.updated || '').localeCompare(a.updated || '')) : list;
 }
 window.HFiltered = filtered;
 
@@ -100,6 +140,7 @@ try {
   sessionStorage.removeItem('sb-return-edit');
 } catch (e) { /* 无存储时从第一张开始 */ }
 function subText(it) {
+  if (it.detailError) return '剪辑详情暂时无法读取';
   if (!it.loaded) return '读取中';
   if (!it.shots) return '还没有镜头 · ' + it.updated;
   return it.shots + ' 镜 · ' + fmtDur(it.dur) + ' · ' + it.updated;
@@ -160,12 +201,14 @@ function renderHome(reset) {
   layout();
 }
 window.renderHome = renderHome;
+window.editSummary = subText;
 
 /* ---------- 卡片设置菜单：改名、置顶、归档（假数据，写 sb-meta） ---------- */
 let menuEdit = null;
 const menu = $('cmenu');
 function closeMenu() { menuEdit = null; menu.hidden = true; }
 function openMenu(it, x, y) {
+  if (window.S.role !== 'owner') return;
   menuEdit = it; menu.querySelector('[data-act=pin]').textContent = it.pinned ? '取消置顶' : '置顶';
   menu.hidden = false;
   const a = $('app').getBoundingClientRect();
@@ -175,6 +218,7 @@ function openMenu(it, x, y) {
 }
 menu.addEventListener('click', async ev => {
   const act = ev.target.dataset.act, c = menuEdit; if (!act || !c) return; closeMenu();
+  if (!offline) return toast2(API.pendingWrite);
   if (act === 'rename') { const v = await window.ask('改个名字', c.title); if (v) { c.title = v; c.text = (v + ' ' + c.lines.join(' ')).toLowerCase(); F.setMeta(c.id, { title: v }); renderHome(); if (state.view === 'all') renderAll(); toast2('已改名'); } }
   else if (act === 'pin') { c.pinned = !c.pinned; F.setMeta(c.id, { pinned: c.pinned }); cur = filtered().indexOf(c); renderHome(); toast2(c.pinned ? '已置顶，排到最前面' : '已取消置顶'); }
   else { c.archived = true; F.setMeta(c.id, { archived: true }); renderHome(); if (state.view === 'all') renderAll(); toast2('已归档，不再出现在轮播里'); }
@@ -190,6 +234,7 @@ window.openEdit = openEdit;
 
 /* ---------- 新建（假数据写 sb-new） ---------- */
 $('new-edit').onclick = async () => {
+  if (!offline) return toast2(API.pendingWrite);
   const v = await window.ask('新剪辑叫什么？（只需要一个名字）', '');
   if (!v) return;
   const n = F.addNew(v);
@@ -295,10 +340,13 @@ $('back-home').onclick = () => showView('home');
 function tile(it, i) {
   const t = document.createElement('button'); t.type = 'button'; t.className = 'tile';
   t.style.animationDelay = Math.min(i, 12) * 35 + 'ms';
-  t.innerHTML = '<div class="cover" style="' + (it.frames[0] ? 'background-image:url(\'' + it.frames[0] + '\')' : '') + '"></div>' +
-    '<div class="meta"><h3>' + mark(it.title) + '</h3><div class="sub">' + (it.shots ? fmtDur(it.dur) + ' · ' + it.shots + ' 镜' : (it.isNew ? '' : '读取中')) +
-    (it.updated ? ' · ' + it.updated : '') + '</div>' + statusTag(it) + snippet(it) + '</div>';
+  t.innerHTML = '<div class="cover"></div>' +
+    '<div class="meta"><h3>' + mark(it.title) + '</h3><div class="sub"></div>' + statusTag(it) + snippet(it) + '</div>';
   const coverEl = t.firstChild; let timer = null, k = 0;
+  if (it.frames[0]) coverEl.style.backgroundImage = 'url(\'' + it.frames[0] + '\')';
+  t.querySelector('.sub').textContent = offline
+    ? (it.shots ? fmtDur(it.dur) + ' · ' + it.shots + ' 镜' : (it.isNew ? '' : '读取中')) + (it.updated ? ' · ' + it.updated : '')
+    : subText(it);
   t.onmouseenter = () => {
     if (it.frames.length < 2 || reduce) return;
     timer = setInterval(() => { k = (k + 1) % it.frames.length; coverEl.style.backgroundImage = 'url(\'' + it.frames[k] + '\')'; }, 700);
@@ -343,10 +391,13 @@ function refresh() {
 }
 
 /* ---------- 启动 ---------- */
-if (!items.length) $('empty').textContent = '还没有剪辑。把剪辑文件夹放进 edits/ 并登记到 edits/index.js，格式见 edits/README.md。';
-if (window.S.screen === 'home') renderHome(true); else renderChips();
-items.filter(it => !it.isNew).reduce((p, it) => p.then(() => loadOne(it)), Promise.resolve()).then(() => {
-  renderHome(false);
-  if (state.view === 'all') renderAll();
-});
+if (offline) {
+  if (!items.length) $('empty').textContent = '还没有剪辑。把剪辑文件夹放进 edits/ 并登记到 edits/index.js，格式见 edits/README.md。';
+  if (window.S.screen === 'home') renderHome(true);
+  items.filter(it => !it.isNew).reduce((p, it) => p.then(() => loadOne(it)), Promise.resolve()).then(() => {
+    renderHome(false);
+    if (state.view === 'all') renderAll();
+  });
+}
+renderChips();
 })();
