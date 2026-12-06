@@ -1,0 +1,9 @@
+{
+  "task_id": 393,
+  "cwd": "../..",
+  "criteria_ids": [1397, 1398],
+  "checks": [
+    {"name": "网页草稿刷新保留、批量发送；侧边栏保存即让等待命令返回", "type": "command", "run": "python .stride/toolbox/check_page_comments.py delivery", "criteria": [1397], "timeout_sec": 120},
+    {"name": "另一账号看见作者，处理状态与问题在十秒内自动出现", "type": "command", "run": "python .stride/toolbox/check_page_comments.py status", "criteria": [1398], "timeout_sec": 120}
+  ]
+}
