@@ -11,6 +11,7 @@
 .rbar .msg{margin-right:auto}
 .rbar .ok{background:var(--teal);color:#10131a;border:0;border-radius:999px;padding:4px 16px;font-weight:700}
 .rbar .no{background:var(--red);color:#10131a;border:0;border-radius:999px;padding:4px 16px;font-weight:700}
+.rbar button:disabled{opacity:.4;cursor:default}
 .rbar input{background:#12151c;border:1px solid var(--line);border-radius:8px;padding:4px 10px;min-width:200px}
 .rbar.quiet{border-color:var(--line);background:var(--panel);color:var(--muted)}
 
