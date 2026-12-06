@@ -14,7 +14,8 @@ Use the desktop account menu to generate a single-use invite for a guest. To vie
 local edit through the server, upload it with `tools/sbw.py` using an agent token.
 The server pages show the server's edits and never load edits or demo accounts from
 the browser's local files. Opening `index.html` from disk still runs the offline
-demo. Editing, review and comments are not connected to the server from the pages yet.
+demo. The server's storyboard page supports comments; shot editing and edit review
+are not connected to the pages yet.
 
 ## Data folder
 
@@ -57,6 +58,13 @@ Create an agent upload token (the token is printed once to stdout; only its hash
 ## Comments
 
 Signed-in people (owner, invited) leave per-shot notes on an edit; the agent reads and marks them.
+
+Open a shot card on `edit.html?edit=<id>` to write a private autosaved draft.
+Clear the text to remove the draft, or choose “发送意见” to send all your drafts for
+that edit to the agent. Open `edit.html?edit=<id>&panel=1` for the sidebar flow:
+“保存并发送” or Enter sends just the current shot's text. Sent comments show the
+author, handling status and any agent question. The page checks for updates every
+three seconds. To answer a question, write and send a new comment.
 
 - `POST /api/edits/<id>/comments` with `{"shot", "text", "send"}` upserts the caller's single draft per shot (`send: true` saves and sends at once — the sidebar flow). Saving blank text deletes the draft. Agents cannot write.
 - `POST /api/edits/<id>/comments/send` sends all of the caller's drafts on that edit at once (the web flow's "send comments" button).
