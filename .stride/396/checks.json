@@ -1,0 +1,10 @@
+{
+  "task_id": 396,
+  "cwd": "../..",
+  "criteria_ids": [1404, 1406, 1444],
+  "checks": [
+    {"name": "Agent 通过 MCP 查询后修改一镜，其他分镜内容不变", "type": "command", "run": "python .stride/toolbox/check_shot_mcp.py save", "criteria": [1404], "timeout_sec": 90},
+    {"name": "MCP 拒绝无效口令、越界、重叠与过时修改", "type": "command", "run": "python .stride/toolbox/check_shot_mcp.py reject", "criteria": [1406], "timeout_sec": 90},
+    {"name": "网页没有手改入口，Agent 改完后刷新能看到新时间和时间线", "type": "command", "run": "python .stride/toolbox/check_shot_mcp.py page", "criteria": [1444], "timeout_sec": 90}
+  ]
+}
