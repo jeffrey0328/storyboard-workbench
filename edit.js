@@ -30,7 +30,7 @@ const E = window.E = {
   edit: { id, title: meta.title || record.title || SRC.title, ratio: ratio[0] > 0 && ratio[1] > 0 ? ratio[0] / ratio[1] : 16 / 9 },
   shots: copy(SRC.shots), notes: offline ? F.notesSeed() : Object.create(null), stack: [],
   status: meta.status || record.status || (offline && EDIT_NEW ? '规划中' : ''),
-  sel: 0, open: 0, draft: Object.create(null), D, SFX: SRC.SFX || {}
+  sel: 0, open: null, draft: Object.create(null), D, SFX: SRC.SFX || {}
 };
 E.frame = name => offline ? base + 'frames/' + name + '.jpg' : API.frame(base, name);
 document.title = E.edit.title + ' · 分镜工作台';
@@ -219,6 +219,7 @@ function init() {
   $('ed-title').textContent = E.edit.title;
   window.moveVideo();
   E.render(); window.renderStatus();
+  if (!offline) window.ShotNotes.start();
   if (window.syncSplit) window.syncSplit();
   $('shots').scrollTop = 0; $('m-list').scrollLeft = 0;
   document.querySelector('.em').classList.remove('wide');
