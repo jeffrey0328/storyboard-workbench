@@ -1,0 +1,10 @@
+{
+  "task_id": 396,
+  "cwd": "../..",
+  "criteria_ids": [1404, 1405, 1406],
+  "checks": [
+    {"name": "卡片改起止、后台保存、时间线同步；不合理时间退回", "type": "command", "run": "python .stride/toolbox/check_page_shots.py save", "criteria": [1404], "timeout_sec": 90},
+    {"name": "连续三步可逐次撤销并在刷新后保持初始值", "type": "command", "run": "python .stride/toolbox/check_page_shots.py undo", "criteria": [1405], "timeout_sec": 90},
+    {"name": "受邀者与手机页面不会显示修改和撤销入口", "type": "command", "run": "python .stride/toolbox/check_page_shots.py scope", "criteria": [1406], "timeout_sec": 90}
+  ]
+}
