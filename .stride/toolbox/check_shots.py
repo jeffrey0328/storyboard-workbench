@@ -9,7 +9,7 @@ import sys
 
 sys.stdout.reconfigure(encoding="utf-8")
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from check_server import auth, fail, with_server
+from check_server import fail, with_server
 from check_auth import err, expect, jbody, req, use
 from check_comments import accounts
 from check_edits import TODAY, days_ago, list_body
@@ -167,8 +167,8 @@ def check_reject(srv, data):
 
     st, h, b = put_shot(srv, use(invited_cookie), 1, {"s": 5, "e": 6})
     expect(st == 403 and "没有权限" in err(b), "invited user could change a shot")
-    st, h, b = put_shot(srv, auth(srv), 1, {"s": 5, "e": 6})
-    expect(st == 403, "agent could change a shot")
+    st, h, b = put_shot(srv, {"Authorization": "Bearer invalid-test-token"}, 1, {"s": 5, "e": 6})
+    expect(st == 401, "invalid agent token could change a shot")
     st, h, b = put_shot(srv, None, 1, {"s": 5, "e": 6})
     expect(st == 401, "anonymous shot change was not 401")
     unchanged("role rejection")

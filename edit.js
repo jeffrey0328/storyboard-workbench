@@ -21,14 +21,14 @@ const r1 = x => Math.round(x * 10) / 10;
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const pct = t => (t / D * 100) + '%';
 const copy = o => JSON.parse(JSON.stringify(o));
-const canEdit = () => window.S.role === 'owner' && !app.classList.contains('narrow');
+const desktopOwner = () => window.S.role === 'owner' && !app.classList.contains('narrow');
 
 /* ---------- E 状态：真实数据 + sb-meta 覆盖 ---------- */
 const meta = offline ? F.metaFor(id) : {};
 const ratio = String(SRC.ratio || '').split(':').map(Number);
 const E = window.E = {
   edit: { id, title: meta.title || record.title || SRC.title, ratio: ratio[0] > 0 && ratio[1] > 0 ? ratio[0] / ratio[1] : 16 / 9 },
-  shots: copy(SRC.shots), notes: offline ? F.notesSeed() : Object.create(null), stack: [],
+  shots: copy(SRC.shots), notes: offline ? F.notesSeed() : Object.create(null),
   status: meta.status || record.status || (offline && EDIT_NEW ? '规划中' : ''),
   sel: 0, open: null, draft: Object.create(null), D, SFX: SRC.SFX || {}
 };
@@ -39,6 +39,10 @@ E.sfxArr = E.sfxList;
 E.cards = () => SRC.cards || [];
 E.subs = () => SRC.subs || [];
 E.cuts = () => SRC.cuts || [];
+function shotSecond(t) {
+  return offline || Number.isInteger(t) ? t.toFixed(1) : String(t);
+}
+E.timeRange = shot => shotSecond(shot.s) + '–' + shotSecond(shot.e) + ' 秒';
 
 /* ---------- 真实音效（沿用现有 play 机制） ---------- */
 const audios = {};
@@ -90,25 +94,32 @@ E.toggle = () => { try { const p = v.paused ? v.play() : v.pause(); if (p && p.c
 $('vplay').onclick = E.toggle;
 app.style.setProperty('--vr', E.edit.ratio);
 
-/* ---------- 改动：每次改之前存一份，供撤销 ---------- */
-function snap() { E.stack.push(copy(E.shots)); }
-function commit(msg) {
-  $('undo').disabled = !E.stack.length;
-  $('saved').textContent = msg ? msg + '（已自动保存，还能撤销 ' + E.stack.length + ' 步）' : '改动自动保存，撤销只在打开期间有效';
-  E.render();
+/* ---------- 离线原型：修改与撤销 ---------- */
+if (offline) {
+  const undoStack = [];
+  $('shots').insertAdjacentHTML('beforebegin', '<div class="lhead own"><button class="ghost" id="undo" disabled>↶ 撤销</button><span class="sub" id="saved">改起止秒数在下面的卡片里做；改动自动保存，撤销只在打开期间有效</span></div>');
+  function commit(msg) {
+    $('undo').disabled = !undoStack.length;
+    $('saved').textContent = msg + '（已自动保存，还能撤销 ' + undoStack.length + ' 步）';
+    E.render();
+  }
+  E.boundaryRange = i => [E.shots[i - 1].s + MIN, i < E.shots.length ? E.shots[i].e - MIN : D];
+  E.setBoundary = (i, t) => {
+    const [a, b] = E.boundaryRange(i);
+    if (t < a - 1e-6 || t > b + 1e-6 || isNaN(t)) return false;
+    if (r1(t) === E.shots[i - 1].e && (i >= E.shots.length || r1(t) === E.shots[i].s)) return true;
+    undoStack.push(copy(E.shots));
+    t = r1(t); E.shots[i - 1].e = t; if (i < E.shots.length) E.shots[i].s = t;
+    commit('已改时间'); return true;
+  };
+  E.undo = () => { if (!undoStack.length) return; E.shots = undoStack.pop(); commit('已撤销上一步'); };
+  $('undo').onclick = E.undo;
+  document.addEventListener('keydown', e => {
+    if (window.S.screen === 'edit' && (e.ctrlKey || e.metaKey) && e.key === 'z' && desktopOwner()) {
+      e.preventDefault(); E.undo();
+    }
+  });
 }
-E.boundaryRange = i => [E.shots[i - 1].s + MIN, i < E.shots.length ? E.shots[i].e - MIN : D];
-E.setBoundary = (i, t) => {
-  if (!offline) return false;
-  const [a, b] = E.boundaryRange(i);
-  if (t < a - 1e-6 || t > b + 1e-6 || isNaN(t)) return false;
-  if (r1(t) === E.shots[i - 1].e && (i >= E.shots.length || r1(t) === E.shots[i].s)) return true; // 同值重复提交不入撤销栈
-  snap(); t = r1(t); E.shots[i - 1].e = t; if (i < E.shots.length) E.shots[i].s = t;
-  commit('已改时间'); return true;
-};
-E.undo = () => { if (!E.stack.length) return; E.shots = E.stack.pop(); commit('已撤销上一步'); };
-$('undo').onclick = E.undo;
-document.addEventListener('keydown', e => { if (window.S.screen === 'edit' && (e.ctrlKey || e.metaKey) && e.key === 'z' && canEdit()) { e.preventDefault(); E.undo(); } });
 
 /* ---------- 时间线（真实数据，五条轨道 + 刻度） ---------- */
 function block(parent, cls, s, e, text, fn) {
@@ -191,7 +202,7 @@ function refreshReviewStatus() {
   }).finally(() => { statusRead = null; });
 }
 async function submitReview(action) {
-  if (!canEdit() || E.status !== '待审阅' || reviewPending || reviewNeedsRefresh) return;
+  if (!desktopOwner() || E.status !== '待审阅' || reviewPending || reviewNeedsRefresh) return;
   const approved = action === 'approve';
   const decidedStatus = approved ? '已通过' : '返工中';
   const message = approved ? '已通过，剪辑变成“已通过”' : '已要求修改，剪辑变成“返工中”，退回重剪';
@@ -222,7 +233,7 @@ function renderStatus() {
   chip.textContent = st; chip.className = 'st s-' + st;
   if (window.mStatus) window.mStatus();
   reviewBar.classList.toggle('quiet', st !== '待审阅');
-  if (!offline && !canEdit()) {
+  if (!offline && !desktopOwner()) {
     reviewBar.replaceChildren();
     return;
   }
@@ -300,8 +311,6 @@ function init() {
   if (window.syncSplit) window.syncSplit();
   $('shots').scrollTop = 0; $('m-list').scrollLeft = 0;
   document.querySelector('.em').classList.remove('wide');
-  $('saved').textContent = offline ? '改起止秒数在下面的卡片里做；改动自动保存，撤销只在打开期间有效' : '修改镜头和撤销尚未接入后台。';
-  $('undo').disabled = true;
   requestAnimationFrame(tick);
 }
 /* 宽度切换：同一个 video 元素在 .vid 与 #m-pic 之间移动，播放进度不丢（决定 5） */

@@ -61,7 +61,7 @@ PERMISSIONS = [
     ("POST", ["api", "edits"], ("owner", "agent")),
     ("PATCH", ["api", "edits", "*"], ("owner",)),
     ("POST", ["api", "edits", "*", "restore"], ("owner", "agent")),
-    ("PUT", ["api", "edits", "*", "shots", "*"], ("owner",)),
+    ("PUT", ["api", "edits", "*", "shots", "*"], ("owner", "agent")),
     ("POST", ["api", "edits", "*", "review"], ("owner",)),
     ("POST", ["api", "edits", "*", "submit"], ("owner", "agent")),
     ("GET", ["api", "edits", "*", "comments"], ("owner", "invited", "agent")),
@@ -121,8 +121,8 @@ def today():
     return time.strftime("%Y-%m-%d")
 
 
-def plain_num(v):
-    return isinstance(v, (int, float)) and not isinstance(v, bool)
+def finite_num(v):
+    return type(v) is int or (type(v) is float and math.isfinite(v))
 
 
 class Store:
@@ -729,40 +729,63 @@ class Handler(BaseHTTPRequestHandler):
     def put_shot(self, edit_id, shot_seg):
         if not self.check_edit_id(edit_id):
             return
-        if not re.fullmatch(r"\d+", shot_seg):
+        if not re.fullmatch(r"[0-9]+", shot_seg):
             return self.send_json(400, {"error": "镜头编号不合法"})
-        n = int(shot_seg)
-        data = self.store.read_edit_json(edit_id)
-        shots = data.get("shots") if isinstance(data, dict) else None
-        if not isinstance(shots, list) or n >= len(shots) or not isinstance(shots[n], dict):
-            return self.send_json(404, {"error": "找不到这个镜头"})
-        D = data.get("D")
-        if not plain_num(D):
-            return self.send_json(400, {"error": "这条剪辑还没有视频长度"})
+        try:
+            n = int(shot_seg)
+        except ValueError:
+            return self.send_json(400, {"error": "镜头编号不合法"})
         payload = self.read_json_body()
         s, e = payload.get("s"), payload.get("e")
-        if not plain_num(s) or not plain_num(e) or not math.isfinite(s) or not math.isfinite(e):
-            return self.send_json(400, {"error": "参数不合法"})
-        if s < 0:
-            return self.send_json(400, {"error": "起点不能小于 0"})
-        if s >= e:
-            return self.send_json(400, {"error": "起点必须早于终点"})
-        if e > D:
-            return self.send_json(400, {"error": "终点超出视频长度"})
-        for j, other in enumerate(shots):
-            if j == n or not isinstance(other, dict):
-                continue
-            other_s, other_e = other.get("s"), other.get("e")
-            if not plain_num(other_s) or not plain_num(other_e):
-                continue
-            if s < other_e and other_s < e:
-                return self.send_json(400, {"error": "与镜头 %d 重叠" % j})
-        shots[n]["s"] = s
-        shots[n]["e"] = e
-        self.store.write_edit_json(edit_id, data)
+        expected = None
+        header = self.headers.get("X-SBW-Expected-Shot")
+        if header is not None:
+            try:
+                expected = json.loads(urllib.parse.unquote(header))
+            except (ValueError, RecursionError):
+                return self.send_json(400, {"error": "镜头版本参数不合法"})
+            if (not isinstance(expected, list) or len(expected) != 3
+                    or type(expected[0]) is not int or expected[0] < 1
+                    or not all(finite_num(v) for v in expected[1:])):
+                return self.send_json(400, {"error": "镜头版本参数不合法"})
+        elif self.identity["role"] == "agent":
+            return self.send_json(400, {"error": "请先读取剪辑并提供原镜头编号和起止秒数"})
+
         con = self.store.connect()
         try:
+            # Full storyboard uploads and title changes also hold SQLite's write lock.
+            con.execute("BEGIN IMMEDIATE")
+            data = self.store.read_edit_json(edit_id)
+            shots = data.get("shots") if isinstance(data, dict) else None
+            shot = shots[n] if isinstance(shots, list) and n < len(shots) else None
+            if expected is not None and (
+                not isinstance(shot, dict) or type(shot.get("id")) is not int
+                or not all(finite_num(shot.get(key)) for key in ("s", "e"))
+                or expected != [shot["id"], shot["s"], shot["e"]]
+            ):
+                return self.send_json(409, {"error": "镜头已变化，请重新读取剪辑后再修改"})
+            if not isinstance(shot, dict):
+                return self.send_json(404, {"error": "找不到这个镜头"})
+            D = data.get("D")
+            if not finite_num(D):
+                return self.send_json(400, {"error": "这条剪辑还没有视频长度"})
+            if not finite_num(s) or not finite_num(e):
+                return self.send_json(400, {"error": "参数不合法"})
+            if s < 0:
+                return self.send_json(400, {"error": "起点不能小于 0"})
+            if s >= e:
+                return self.send_json(400, {"error": "起点必须早于终点"})
+            if e > D:
+                return self.send_json(400, {"error": "终点超出视频长度"})
+            for j, other in enumerate(shots):
+                if j == n or not isinstance(other, dict):
+                    continue
+                other_s, other_e = other.get("s"), other.get("e")
+                if finite_num(other_s) and finite_num(other_e) and s < other_e and other_s < e:
+                    return self.send_json(400, {"error": "与镜头 %d 重叠" % j})
             con.execute("UPDATE edits SET updated = ? WHERE id = ?", (today(), edit_id))
+            shot.update(s=s, e=e)
+            self.store.write_edit_json(edit_id, data)
             con.commit()
         finally:
             con.close()
@@ -977,6 +1000,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json(400, {"error": "缺少标题"})
         con = self.store.connect()
         try:
+            con.execute("BEGIN IMMEDIATE")
             row = con.execute(
                 "SELECT status, created, updated FROM edits WHERE id = ?", (edit_id,)
             ).fetchone()
@@ -994,11 +1018,11 @@ class Handler(BaseHTTPRequestHandler):
                 " status = excluded.status, created = excluded.created, updated = excluded.updated",
                 (edit_id, title, status, created, updated),
             )
+            if edit is not None:
+                self.store.write_edit_json(edit_id, edit)
             con.commit()
         finally:
             con.close()
-        if edit is not None:
-            self.store.write_edit_json(edit_id, edit)
         return self.get_edit(edit_id)
 
     def drain_body(self):

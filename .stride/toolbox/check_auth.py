@@ -279,7 +279,8 @@ def check_roles(srv, data):
     future = [
         ("POST", "/api/edits", {"title": "新剪辑"}, (200, 404), (200, 404)),
         ("PATCH", "/api/edits/" + SAMPLE_ID, {"title": "改名"}, (200, 404), (403,)),
-        ("PUT", "/api/edits/" + SAMPLE_ID + "/shots/0", {"s": 0, "e": 1}, (200, 400, 404), (403,)),
+        # Agents pass the role gate, but need a current shot version to save.
+        ("PUT", "/api/edits/" + SAMPLE_ID + "/shots/0", {"s": 0, "e": 1}, (200, 400, 404), (400,)),
         ("POST", "/api/edits/" + SAMPLE_ID + "/review", {"action": "approve"}, (200, 400, 404), (403,)),
         ("POST", "/api/edits/" + SAMPLE_ID + "/restore", {}, (200, 404), (200, 404)),
         ("POST", "/api/edits/" + SAMPLE_ID + "/submit", {}, (200, 404), (200, 404)),

@@ -22,11 +22,13 @@ function cardHtml(s, i) {
   const sfxHere = E.sfxList().filter(x => x.t >= s.s && x.t < s.e + 0.2);
   const sfxBtns = sfxHere.length ? sfxHere.map(x => '<button class="sfx" data-k="' + esc(x.k) + '">▶ ' + x.t.toFixed(1) + 's ' + esc(E.SFX[x.k] || x.k) + '</button>').join('') : '无';
   const frames = (s.frames || []).map(f => '<figure><img src="' + esc(E.frame(f[0])) + '" alt="镜头' + esc(s.id) + ' ' + esc(f[2]) + '" data-t="' + esc(f[1]) + '"><figcaption>' + esc(f[2]) + '</figcaption></figure>').join('');
-  const disabled = window.SBW.offline ? '' : ' disabled';
+  const times = window.SBW.offline
+    ? '<span class="ro">' + E.timeRange(s) + '</span>' +
+      '<span class="own">起 <input data-f="s" aria-label="镜头' + (i + 1) + '起始秒" value="' + s.s.toFixed(1) + '"' + (i === 0 ? ' disabled' : '') + '> 止 <input data-f="e" aria-label="镜头' + (i + 1) + '结束秒" value="' + s.e.toFixed(1) + '"> 秒</span>'
+    : E.timeRange(s);
   return (frames ? '<div class="frames">' + frames + '</div>' : '<div class="frame" style="background:' + cover(Number(s.hue ?? (s.id * 47 + 158) % 360)) + '">' + (i + 1) + '</div>') +
     '<div class="info"><h2>镜头 ' + (i + 1) + ' · ' + esc(s.title) + '<span class="badge ' + (s.pip ? 'pip' : '') + '">' + esc(s.form) + '</span>' + NOTE_BTN(s.id, i) + '</h2>' +
-    '<div class="time"><span class="ro">' + s.s.toFixed(1) + '–' + s.e.toFixed(1) + ' 秒</span>' +
-    '<span class="own">起 <input data-f="s" aria-label="镜头' + (i + 1) + '起始秒" value="' + s.s.toFixed(1) + '"' + (i === 0 ? ' disabled' : disabled) + '> 止 <input data-f="e" aria-label="镜头' + (i + 1) + '结束秒" value="' + s.e.toFixed(1) + '"' + disabled + '> 秒</span></div>' +
+    '<div class="time">' + times + '</div>' +
     '<div class="cells"><div class="cell"><b>字幕</b>' + esc(s.sub) + '</div><div class="cell"><b>音效</b>' + sfxBtns + '</div><div class="cell"><b>用意</b>' + esc(s.why) + '</div>' +
     (s.on ? '<div class="cell"><b>画面</b>' + esc(s.on) + (s.items ? '<br>' + esc(s.items) : '') + '</div>' : '') + '</div>' +
     '</div>';
