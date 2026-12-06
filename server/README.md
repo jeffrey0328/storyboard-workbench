@@ -46,6 +46,12 @@ Create an agent upload token (the token is printed once to stdout; only its hash
 
 ## Edit management
 
+On the desktop home page, the owner can create an empty planning edit and open
+its storyboard immediately. The card settings and context menu support renaming,
+pinning, unpinning and archiving. The carousel and the full list follow server
+order and omit archived edits. These controls are hidden for guests and on phone
+layouts.
+
 After the agent submits or resubmits an edit, any open storyboard page picks up
 the review status within its three-second refresh cycle. The desktop owner can
 approve the edit or confirm a request for changes. Put revision instructions in

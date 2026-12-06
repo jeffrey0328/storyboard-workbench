@@ -59,6 +59,7 @@ def organize(page, server, _guest):
     }""")
     page.locator(".cv.cur").click(button="right")
     page.locator("#cmenu [data-act=archive]").click()
+    expect(page.locator(".cv:not(.gone)")).to_have_count(1)
     expect(page.locator(".cv:not(.gone) h3")).to_have_text("较新的剪辑")
     page.wait_for_function("window.cardFade")
     page.locator("#open-all").click()

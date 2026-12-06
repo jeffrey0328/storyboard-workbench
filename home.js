@@ -1,4 +1,4 @@
-/* 首页逻辑：轮播、搜索（名字+口播稿全文）、查看全部、新建/改名/置顶/归档（假数据）。
+/* 首页逻辑：轮播、搜索（名字+口播稿全文）、查看全部、新建/改名/置顶/归档。
    轮播卡片、设置菜单、加号、滚轮换用已验收原型的实现；搜索/loadOne/chips/查看全部保留原有行为。 */
 (function () {
 'use strict';
@@ -36,40 +36,59 @@ if (offline) F.getNews().forEach(n => {
 });
 window.H = { edits: items, cur: 0, q: '', fmtDur: fmtDur };
 
-window.loadServerHome = async () => {
-  const { edits } = await API.listEdits();
-  const rows = await Promise.all(edits.map(async row => {
-    const it = {
-      ...row, shots: row.shot_count, dur: row.duration, frames: [], lines: [], loaded: true,
-      text: row.title.toLowerCase(), hue: hueOf(row.id), ratioLabel: '16:9', ratioN: 16 / 9
-    };
-    try {
-      const detail = await API.getEdit(row.id);
-      if (detail.archived) return null;
-      const ed = detail.edit;
-      if (ed) {
-        const base = API.mediaBase(row.id);
-        it.frames = (ed.shots || []).flatMap(shot => (shot.frames || []).map(frame => API.frame(base, frame[0])));
-        it.lines = (ed.subs || []).map(sub => sub[2]).concat((ed.shots || []).map(shot => shot.sub)).filter(line => typeof line === 'string');
-        it.text = (it.title + ' ' + it.lines.join(' ')).toLowerCase();
-        const [w, h] = String(ed.ratio || '').split(':').map(Number);
-        if (w > 0 && h > 0 && Number.isFinite(w / h)) {
-          it.ratioN = w / h;
-          it.ratioLabel = w + ':' + h;
-        } else {
-          probeRatio(it);
-        }
-      }
-    } catch (error) {
-      if (error.status === 401) throw error;
-      if (error.status === 404) return null;
-      it.detailError = true;
+async function readMedia(id, known) {
+  const media = { frames: [], lines: [], ratioLabel: '16:9', ratioN: 16 / 9 };
+  try {
+    const detail = known || await API.getEdit(id);
+    if (detail.archived) return null;
+    const ed = detail.edit;
+    if (!ed) return media;
+    const base = API.mediaBase(id);
+    media.frames = (ed.shots || []).flatMap(shot => (shot.frames || []).map(frame => API.frame(base, frame[0])));
+    media.lines = (ed.subs || []).map(sub => sub[2]).concat((ed.shots || []).map(shot => shot.sub)).filter(line => typeof line === 'string');
+    const [w, h] = String(ed.ratio || '').split(':').map(Number);
+    if (w > 0 && h > 0 && Number.isFinite(w / h)) {
+      media.ratioN = w / h;
+      media.ratioLabel = w + ':' + h;
+    } else {
+      media.probe = true;
     }
-    return it;
+  } catch (error) {
+    if (error.status === 401) throw error;
+    if (error.status === 404) return null;
+    media.detailError = true;
+  }
+  return media;
+}
+
+async function loadServerHome(known, reuse = false) {
+  const { edits } = await API.listEdits();
+  const byId = reuse ? new Map(items.map(it => [it.id, it])) : new Map();
+  const rows = await Promise.all(edits.map(async row => {
+    const it = byId.get(row.id);
+    const cached = it && !it.detailError && it.shots === row.shot_count && it.dur === row.duration;
+    const detail = known?.id === row.id && (known.edit?.shots?.length || 0) === row.shot_count &&
+      (known.edit?.D ?? null) === row.duration ? known : null;
+    return { row, it, media: cached ? undefined : await readMedia(row.id, detail) };
   }));
-  items.splice(0, items.length, ...rows.filter(Boolean));
+  // Wait for all reads before changing any object shared by the two views.
+  const selectedId = reuse ? filtered()[cur]?.id : null;
+  const next = rows.filter(({ media }) => media !== null).map(({ row, it, media }) => {
+    const item = it || { hue: hueOf(row.id), loaded: true };
+    if (media) {
+      const { probe, detailError = false, ...details } = media;
+      Object.assign(item, details, { detailError });
+      if (probe) probeRatio(item);
+    }
+    Object.assign(item, row, { shots: row.shot_count, dur: row.duration });
+    item.text = (item.title + ' ' + item.lines.join(' ')).toLowerCase();
+    return item;
+  });
+  items.splice(0, items.length, ...next);
   $('empty').textContent = $('m-none').textContent = items.length ? '没有符合的剪辑' : '后台还没有剪辑。';
-};
+  return selectedId;
+}
+window.loadServerHome = loadServerHome;
 
 function loadOne(it) {
   return new Promise(res => {
@@ -95,8 +114,9 @@ function loadOne(it) {
 function probeRatio(it) {
   if (!it.frames[0]) return;
   const im = new Image();
+  const frame = it.frames[0];
   im.onload = () => {
-    if (!im.naturalWidth || !im.naturalHeight) return;
+    if (it.frames[0] !== frame || !im.naturalWidth || !im.naturalHeight) return;
     it.ratioN = im.naturalWidth / im.naturalHeight;
     let w = im.naturalWidth, h = im.naturalHeight;
     while (h) [w, h] = [h, w % h];
@@ -106,7 +126,7 @@ function probeRatio(it) {
     if (window.isNarrow() && window.renderMHome) window.renderMHome(false);
     if (state.view === 'all') renderAll();
   };
-  im.src = it.frames[0];
+  im.src = frame;
 }
 
 /* ---------- 筛选与排序（决定 9：置顶优先、其余按 updated 降序） ---------- */
@@ -169,12 +189,20 @@ function fillCard(b, it) {
 }
 function layout() {
   const fl = filtered();
+  const visible = new Set(fl);
+  const active = new Set(items);
   cur = Math.max(0, Math.min(cur, fl.length - 1));
   nodes.forEach((n, it) => {
-    if (!fl.includes(it)) {
+    if (!visible.has(it)) {
       n.classList.add('gone');
       n.classList.remove('cur');
       n.tabIndex = -1;
+      n.inert = true;
+    }
+    if (!active.has(it)) {
+      nodes.delete(it);
+      // Keep the old card in place until its fade has finished.
+      Promise.allSettled(n.getAnimations().map(animation => animation.finished)).then(() => n.remove());
     }
   });
   fl.forEach((it, i) => {
@@ -182,6 +210,7 @@ function layout() {
     fillCard(n, it);
     n.classList.toggle('cur', o === 0);
     n.classList.toggle('gone', Math.abs(o) > 2);
+    n.inert = Math.abs(o) > 2;
     n.style.zIndex = 10 - Math.abs(o);
     n.style.filter = 'brightness(' + (1 - 0.2 * Math.min(2, Math.abs(o))) + ')';
     n.style.transform = 'translate(-50%,-50%) translateX(' + (o * 128) + '%) translateZ(' + (-Math.abs(o) * 150) + 'px) rotateY(' + (-o * 24) + 'deg) scale(' + (o === 0 ? 1.08 : 0.92) + ')';
@@ -203,12 +232,12 @@ function renderHome(reset) {
 window.renderHome = renderHome;
 window.editSummary = subText;
 
-/* ---------- 卡片设置菜单：改名、置顶、归档（假数据，写 sb-meta） ---------- */
+/* ---------- 卡片设置菜单：改名、置顶、归档 ---------- */
 let menuEdit = null;
 const menu = $('cmenu');
 function closeMenu() { menuEdit = null; menu.hidden = true; }
 function openMenu(it, x, y) {
-  if (window.S.role !== 'owner') return;
+  if (!canManage() || managementBusy || unreadList) return;
   menuEdit = it; menu.querySelector('[data-act=pin]').textContent = it.pinned ? '取消置顶' : '置顶';
   menu.hidden = false;
   const a = $('app').getBoundingClientRect();
@@ -218,7 +247,19 @@ function openMenu(it, x, y) {
 }
 menu.addEventListener('click', async ev => {
   const act = ev.target.dataset.act, c = menuEdit; if (!act || !c) return; closeMenu();
-  if (!offline) return toast2(API.pendingWrite);
+  if (!offline) {
+    await manage(async () => {
+      if (act === 'rename') {
+        const title = await window.ask('改个名字', c.title);
+        if (title && canManage()) await saveEdit({ title }, c.id, '已改名');
+      } else if (act === 'pin') {
+        await saveEdit({ pinned: !c.pinned }, c.id, c.pinned ? '已取消置顶' : '已置顶');
+      } else if (act === 'archive') {
+        await saveEdit({ archived: true }, c.id, '已归档，不再出现在首页');
+      }
+    });
+    return;
+  }
   if (act === 'rename') { const v = await window.ask('改个名字', c.title); if (v) { c.title = v; c.text = (v + ' ' + c.lines.join(' ')).toLowerCase(); F.setMeta(c.id, { title: v }); renderHome(); if (state.view === 'all') renderAll(); toast2('已改名'); } }
   else if (act === 'pin') { c.pinned = !c.pinned; F.setMeta(c.id, { pinned: c.pinned }); cur = filtered().indexOf(c); renderHome(); toast2(c.pinned ? '已置顶，排到最前面' : '已取消置顶'); }
   else { c.archived = true; F.setMeta(c.id, { archived: true }); renderHome(); if (state.view === 'all') renderAll(); toast2('已归档，不再出现在轮播里'); }
@@ -228,13 +269,104 @@ document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && !menu.hi
 stage.addEventListener('wheel', closeMenu, { passive: true });
 const toast2 = msg => window.toast(msg);
 
+const newButton = $('new-edit');
+const listNotice = $('list-notice');
+const listRetry = $('list-retry');
+let managementBusy = false;
+let unreadList = null;
+
+function canManage() {
+  return window.S.role === 'owner' && !window.isNarrow() && ['home', 'allv'].includes(window.S.screen);
+}
+
+function setListNotice(message) {
+  $('list-message').textContent = message;
+  listNotice.hidden = !message;
+}
+
+async function manage(action, retry = false) {
+  if (managementBusy || (retry ? !unreadList : !canManage() || unreadList)) return;
+  managementBusy = true;
+  newButton.disabled = listRetry.disabled = true;
+  try {
+    await action();
+  } finally {
+    managementBusy = false;
+    newButton.disabled = !!unreadList;
+    listRetry.disabled = false;
+  }
+}
+
+function loginAgain() {
+  unreadList = null;
+  setListNotice('');
+  showView('home');
+  window.toAuth('login');
+  toast2('登录已失效，请重新登录。');
+}
+
+function updateHome(createdId, selectedId) {
+  const created = items.find(it => it.id === createdId);
+  if (created) {
+    if (state.q && !created.text.includes(state.q.trim().toLowerCase())) $('q').value = state.q = '';
+    if (state.status && state.status !== created.status) state.status = '';
+    if (!dateOk(created)) state.date = 'all';
+    renderChips();
+    selectedId = createdId;
+  }
+  const position = filtered().findIndex(it => it.id === selectedId);
+  if (position >= 0) cur = position;
+  layout();
+  if (state.view === 'all') renderAll();
+  if (window.isNarrow()) window.renderMHome(true, selectedId);
+}
+
+async function rereadList(known) {
+  const { createdId, message } = unreadList;
+  let selectedId;
+  try {
+    selectedId = await loadServerHome(known, true);
+  } catch (error) {
+    if (error.status === 401) return loginAgain();
+    setListNotice((message ? message + '，但列表读取失败。' : '无法确认操作是否已保存。') + '请重新读取列表。');
+    return;
+  }
+  unreadList = null;
+  setListNotice('');
+  updateHome(createdId, selectedId);
+  toast2(message || '列表已重新读取，请查看操作结果。');
+}
+
+async function saveEdit(change, id, message) {
+  let saved;
+  try {
+    saved = id ? await API.updateEdit(id, change) : await API.createEdit(change.title);
+  } catch (error) {
+    if (error.status === 401) return loginAgain();
+    if (error.status >= 400 && error.status < 500) return toast2('保存失败：' + error.message);
+    unreadList = {};
+    setListNotice('无法确认操作是否已保存。请先重新读取列表。');
+    return;
+  }
+  unreadList = { createdId: id ? null : saved.id, message };
+  await rereadList(saved);
+}
+
+listRetry.onclick = () => manage(() => rereadList(), true);
+
 /* ---------- 打开剪辑 ---------- */
 function openEdit(it) { window.goTo('edit.html?edit=' + encodeURIComponent(it.id)); }
 window.openEdit = openEdit;
 
-/* ---------- 新建（假数据写 sb-new） ---------- */
-$('new-edit').onclick = async () => {
-  if (!offline) return toast2(API.pendingWrite);
+/* ---------- 新建 ---------- */
+newButton.onclick = async () => {
+  if (!offline) {
+    await manage(async () => {
+      const title = await window.ask('新剪辑叫什么？（只需要一个名字）', '');
+      if (title && canManage()) await saveEdit({ title }, null, '已新建，状态是“规划中”');
+    });
+    return;
+  }
   const v = await window.ask('新剪辑叫什么？（只需要一个名字）', '');
   if (!v) return;
   const n = F.addNew(v);
@@ -349,7 +481,11 @@ function tile(it, i) {
     : subText(it);
   t.onmouseenter = () => {
     if (it.frames.length < 2 || reduce) return;
-    timer = setInterval(() => { k = (k + 1) % it.frames.length; coverEl.style.backgroundImage = 'url(\'' + it.frames[k] + '\')'; }, 700);
+    timer = setInterval(() => {
+      if (!t.isConnected) return clearInterval(timer);
+      k = (k + 1) % it.frames.length;
+      coverEl.style.backgroundImage = 'url(\'' + it.frames[k] + '\')';
+    }, 700);
   };
   t.onmouseleave = () => { clearInterval(timer); k = 0; if (it.frames[0]) coverEl.style.backgroundImage = 'url(\'' + it.frames[0] + '\')'; };
   t.onclick = () => openEdit(it);
