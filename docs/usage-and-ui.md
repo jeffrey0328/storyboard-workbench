@@ -115,6 +115,24 @@ Settled by the agent (technical):
 - T19 Self-service name/password (T11) and per-account cache isolation (T13) are unchanged by the model correction.
 - T20 Existing check scripts that encode the old global-visibility model are updated by the advanced model inside each rework handoff; executors never edit them.
 
+## Decided for members, levels and Agent callbacks (2026-12-08 evening)
+
+Extends D15–D16. The user reviewed the prototype again and settled the member model.
+
+The user's answers:
+
+- D17 Settings manages members only: no invite-link management (links are single-use and expire on use). The invitee list shows name, ID and a "权限管理" button per row; the detail opens the per-edit access and levels.
+- D18 Every edit gets a settings entry: member management from the edit side — list its members (people and Agents), kick any member, and set each human member's level for this edit.
+- D19 Two levels per edit: 可查看 is pure read-only (no comments); 可审阅 adds writing comments and approve/ask-for-changes. Review rights are no longer owner-only.
+- D20 Members can be Agents: an Agent member is added directly with a name, a callback URL and an edit selection; credentials are generated automatically. The callback fires only on new sent comments (including replies) on the Agent's edits. Each Agent's callback is isolated (its own URL and key, payload scoped to its own grants); delivery retries until it lands, so a running computer wakes the Agent.
+
+Settled by the agent (technical):
+
+- T21 `edit_grants` gains `level` ('view' | 'review'). Comment write/send requires review level (owner and Agent members excepted); the review endpoint accepts the owner or a review-level human member of that edit. New invitations default to view; levels are adjusted in member management. Existing invited accounts and existing selection grants migrate to review on their current edits (keeps their comment ability; the owner can demote).
+- T22 Edit-side member endpoints: list members of my edit, kick (delete the grant), set a human member's level. The invitee-side list/detail carries the same grants.
+- T23 Agent members live in their own table with a token, callback URL and secret; they authenticate with a Bearer token scoped to their grants, may write comments and mark handling states, never approve or ask for changes. The deployment owner's existing agent token is unchanged.
+- T24 Callback delivery: on a sent comment, queue one delivery per Agent member granted on that edit; payload mirrors the wait items (edit, shot, writer, text, comment id), signed with the member's key; per-member cursor and retry with backoff until a 2xx; one member's failing endpoint never blocks another.
+
 ## Still open
 
 - Long edits (D7).

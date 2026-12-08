@@ -1,0 +1,10 @@
+{
+  "task_id": 405,
+  "cwd": "../..",
+  "criteria_ids": [1458, 1459],
+  "checks": [
+    {"name": "我的受邀者列表与可见范围", "type": "command", "run": "python .stride/toolbox/check_invitees.py list", "timeout_sec": 180, "criteria": [1459]},
+    {"name": "移除受邀者：掉线、意见保留、越界拒绝", "type": "command", "run": "python .stride/toolbox/check_invitees.py remove", "timeout_sec": 180, "criteria": [1459]},
+    {"name": "邀请作废与已使用保护", "type": "command", "run": "python .stride/toolbox/check_invitees.py revoke", "timeout_sec": 180, "criteria": [1458]}
+  ]
+}

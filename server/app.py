@@ -62,6 +62,10 @@ PERMISSIONS = [
     ("PUT", ["api", "edits", "*", "data"], ("owner", "agent")),
     ("PUT", ["api", "edits", "*", "media", "..."], ("owner", "agent")),
     ("POST", ["api", "invites"], ("owner",)),
+    ("GET", ["api", "invitees"], ("owner",)),
+    ("PATCH", ["api", "invitees", "*"], ("owner",)),
+    ("DELETE", ["api", "invitees", "*"], ("owner",)),
+    ("POST", ["api", "invites", "*", "revoke"], ("owner",)),
     ("POST", ["api", "edits"], ("owner", "agent")),
     ("PATCH", ["api", "edits", "*"], ("owner",)),
     ("POST", ["api", "edits", "*", "restore"], ("owner", "agent")),
@@ -179,10 +183,35 @@ class Store:
             con.execute("ALTER TABLE users ADD COLUMN access TEXT NOT NULL DEFAULT 'all'")
         if "origin" not in user_cols:
             con.execute("ALTER TABLE users ADD COLUMN origin TEXT NOT NULL DEFAULT 'invite'")
+        if "inviter_id" not in user_cols:
+            con.execute("ALTER TABLE users ADD COLUMN inviter_id INTEGER")
+        edit_cols = {row[1] for row in con.execute("PRAGMA table_info(edits)")}
+        if "owner_id" not in edit_cols:
+            con.execute("ALTER TABLE edits ADD COLUMN owner_id INTEGER")
+        token_cols = {row[1] for row in con.execute("PRAGMA table_info(agent_tokens)")}
+        if "owner_id" not in token_cols:
+            con.execute("ALTER TABLE agent_tokens ADD COLUMN owner_id INTEGER")
+        invite_cols = {row[1] for row in con.execute("PRAGMA table_info(invites)")}
+        if "revoked" not in invite_cols:
+            con.execute("ALTER TABLE invites ADD COLUMN revoked INTEGER")
         con.execute(
             "CREATE TABLE IF NOT EXISTS edit_grants ("
             "user_id INTEGER NOT NULL, edit_id TEXT NOT NULL, PRIMARY KEY (user_id, edit_id))"
         )
+        con.execute(
+            "CREATE TABLE IF NOT EXISTS invite_edits ("
+            "invite_id INTEGER NOT NULL, edit_id TEXT NOT NULL, PRIMARY KEY (invite_id, edit_id))"
+        )
+        # 旧数据归原主人：部署时用命令建的第一个主人。库里还没有主人时留空，下一次启动再补。
+        original = con.execute(
+            "SELECT id FROM users WHERE role = 'owner' ORDER BY id LIMIT 1").fetchone()
+        if original is not None:
+            con.execute("UPDATE edits SET owner_id = ? WHERE owner_id IS NULL", (original[0],))
+            con.execute(
+                "UPDATE users SET inviter_id = ? WHERE role = 'invited' AND inviter_id IS NULL",
+                (original[0],))
+            con.execute("UPDATE agent_tokens SET owner_id = ? WHERE owner_id IS NULL",
+                        (original[0],))
         con.commit()
         con.close()
 
@@ -301,7 +330,7 @@ class Handler(BaseHTTPRequestHandler):
             con = self.store.connect()
             try:
                 row = con.execute(
-                    "SELECT name FROM agent_tokens WHERE token_hash = ?",
+                    "SELECT name, owner_id FROM agent_tokens WHERE token_hash = ?",
                     (token_hash(auth[7:].strip()),),
                 ).fetchone()
             finally:
@@ -309,13 +338,13 @@ class Handler(BaseHTTPRequestHandler):
             if row is None:
                 self.reject(401, "Agent 口令不对")
                 return None
-            return {"role": "agent", "name": row[0]}
+            return {"role": "agent", "name": row[0], "owner_id": row[1]}
         token = self.get_cookie(SESSION_COOKIE)
         if token:
             con = self.store.connect()
             try:
                 row = con.execute(
-                    "SELECT users.id, users.name, users.role, sessions.expires"
+                    "SELECT users.id, users.name, users.role, sessions.expires, users.access"
                     " FROM sessions JOIN users ON users.id = sessions.user_id"
                     " WHERE sessions.token_hash = ?",
                     (token_hash(token),),
@@ -323,7 +352,7 @@ class Handler(BaseHTTPRequestHandler):
             finally:
                 con.close()
             if row and row[3] and row[3] > int(time.time()):
-                return {"role": row[2], "name": row[1], "user_id": row[0]}
+                return {"role": row[2], "name": row[1], "user_id": row[0], "access": row[4]}
         self.reject(401, "请先登录")
         return None
 
@@ -369,7 +398,7 @@ class Handler(BaseHTTPRequestHandler):
         con = self.store.connect()
         try:
             row = con.execute(
-                "SELECT id, name, role, pw_hash, access FROM users WHERE name = ?", (name,)
+                "SELECT id, name, role, pw_hash FROM users WHERE name = ?", (name,)
             ).fetchone()
             if row is None or not verify_password(row[3], password):
                 return self.send_json(401, {"error": "名字或密码不对"})
@@ -378,7 +407,7 @@ class Handler(BaseHTTPRequestHandler):
             con.commit()
         finally:
             con.close()
-        return self.send_json(200, {"user": {"name": row[1], "role": row[2], "access": row[4]}},
+        return self.send_json(200, {"user": {"name": row[1], "role": row[2]}},
                               [("Set-Cookie", self.session_cookie(token))])
 
     def auth_logout(self):
@@ -408,8 +437,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json(400, {"error": "这个名字已经有人用了"})
             now = int(time.time())
             cur = con.execute(
-                "INSERT INTO users (name, role, pw_hash, created, access, origin)"
-                " VALUES (?, 'invited', ?, ?, 'listed', 'register')",
+                "INSERT INTO users (name, role, pw_hash, created, origin)"
+                " VALUES (?, 'owner', ?, ?, 'register')",
                 (name, hash_password(password), now),
             )
             session_token = self.create_session(con, cur.lastrowid, now)
@@ -419,23 +448,13 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json(400, {"error": "这个名字已经有人用了"})
         finally:
             con.close()
-        return self.send_json(200, {"user": {"name": name, "role": "invited", "access": "listed"}},
+        return self.send_json(200, {"user": {"name": name, "role": "owner"}},
                               [("Set-Cookie", self.session_cookie(session_token))])
 
     def auth_me(self):
         identity = self.identity
-        if identity["role"] in ("owner", "agent"):
-            access = "all"
-        else:
-            con = self.store.connect()
-            try:
-                row = con.execute("SELECT access FROM users WHERE id = ?",
-                                  (identity.get("user_id"),)).fetchone()
-            finally:
-                con.close()
-            access = row[0] if row else "listed"
         return self.send_json(200, {"user": {
-            "name": identity["name"], "role": identity["role"], "access": access}})
+            "name": identity["name"], "role": identity["role"]}})
 
     def auth_rename(self):
         identity = self.identity
@@ -458,18 +477,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json(400, {"error": "这个名字已经有人用了"})
         finally:
             con.close()
-        if identity["role"] in ("owner", "agent"):
-            access = "all"
-        else:
-            con = self.store.connect()
-            try:
-                row = con.execute("SELECT access FROM users WHERE id = ?",
-                                  (identity["user_id"],)).fetchone()
-            finally:
-                con.close()
-            access = row[0] if row else "listed"
         return self.send_json(200, {"user": {
-            "name": name, "role": identity["role"], "access": access}})
+            "name": name, "role": identity["role"]}})
 
     def auth_password(self):
         identity = self.identity
@@ -495,23 +504,59 @@ class Handler(BaseHTTPRequestHandler):
             con.close()
         return self.send_json(200, {"ok": True})
 
+    def check_grant_edits(self, edits):
+        """逐项检查勾选的剪辑：编号合法、剪辑存在、属于本人。不合格时已回错误并返回 False。"""
+        uid = (self.identity or {}).get("user_id")
+        con = self.store.connect()
+        try:
+            for edit_id in edits:
+                if not isinstance(edit_id, str) or not EDIT_ID_RE.match(edit_id):
+                    self.send_json(400, {"error": "剪辑编号不合法"})
+                    return False
+                row = con.execute("SELECT owner_id FROM edits WHERE id = ?",
+                                  (edit_id,)).fetchone()
+                if row is None:
+                    self.send_json(400, {"error": "找不到这条剪辑"})
+                    return False
+                if row[0] != uid:
+                    self.send_json(400, {"error": "只能勾选自己的剪辑"})
+                    return False
+        finally:
+            con.close()
+        return True
+
     def invite_create(self):
         now = int(time.time())
+        payload = self.read_json_body()
+        picks = payload.get("edits")
+        selected = None
+        if picks is not None:
+            # 带勾选的邀请：必须是非空列表，每一条都得是本人的剪辑。
+            if not isinstance(picks, list) or not picks:
+                return self.send_json(400, {"error": "请勾选对方能看的剪辑"})
+            if not self.check_grant_edits(picks):
+                return
+            selected = list(dict.fromkeys(picks))
         token = secrets.token_urlsafe(32)
         con = self.store.connect()
         try:
-            con.execute(
+            cur = con.execute(
                 "INSERT INTO invites (token_hash, created_by, created, expires) VALUES (?, ?, ?, ?)",
                 (token_hash(token), (self.identity or {}).get("user_id"), now, now + INVITE_TTL),
             )
+            for edit_id in selected or ():
+                con.execute("INSERT INTO invite_edits (invite_id, edit_id) VALUES (?, ?)",
+                            (cur.lastrowid, edit_id))
             con.commit()
         finally:
             con.close()
-        return self.send_json(200, {"token": token, "expires_at": now + INVITE_TTL})
+        return self.send_json(200, {"token": token, "expires_at": now + INVITE_TTL,
+                                    "edits": selected})
 
     def invite_lookup(self, con, token):
         return con.execute(
-            "SELECT used, expires FROM invites WHERE token_hash = ?", (token_hash(token),)
+            "SELECT used, expires, created_by, revoked FROM invites WHERE token_hash = ?",
+            (token_hash(token),)
         ).fetchone()
 
     def invite_status(self, token):
@@ -524,6 +569,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json(404, {"error": "邀请链接不存在"})
         if row[0] is not None:
             return self.send_json(410, {"error": "邀请链接已被使用"})
+        if row[3] is not None:
+            return self.send_json(410, {"error": "邀请链接已失效"})
         if row[1] <= int(time.time()):
             return self.send_json(410, {"error": "邀请链接已过期"})
         return self.send_json(200, {"valid": True})
@@ -547,12 +594,15 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json(404, {"error": "邀请链接不存在"})
             if row[0] is not None:
                 return self.send_json(410, {"error": "邀请链接已被使用"})
+            if row[3] is not None:
+                return self.send_json(410, {"error": "邀请链接已失效"})
             now = int(time.time())
             if row[1] <= now:
                 return self.send_json(410, {"error": "邀请链接已过期"})
             cur = con.execute(
-                "INSERT INTO users (name, role, pw_hash, created) VALUES (?, 'invited', ?, ?)",
-                (name, hash_password(password), now),
+                "INSERT INTO users (name, role, pw_hash, created, inviter_id)"
+                " VALUES (?, 'invited', ?, ?, ?)",
+                (name, hash_password(password), now, row[2]),
             )
             marked = con.execute(
                 "UPDATE invites SET used = ?, used_by = ?"
@@ -565,6 +615,16 @@ class Handler(BaseHTTPRequestHandler):
                 if state and state[0] is not None:
                     return self.send_json(410, {"error": "邀请链接已被使用"})
                 return self.send_json(410, {"error": "邀请链接已过期"})
+            invite_id = con.execute("SELECT id FROM invites WHERE token_hash = ?",
+                                    (th,)).fetchone()[0]
+            picked = [r[0] for r in con.execute(
+                "SELECT edit_id FROM invite_edits WHERE invite_id = ?", (invite_id,)).fetchall()]
+            if picked:
+                # 勾选式邀请：这次邀请勾的剪辑落成授予，账号从此只看勾选的。
+                for edit_id in picked:
+                    con.execute("INSERT INTO edit_grants (user_id, edit_id) VALUES (?, ?)",
+                                (cur.lastrowid, edit_id))
+                con.execute("UPDATE users SET access = 'listed' WHERE id = ?", (cur.lastrowid,))
             session_token = self.create_session(con, cur.lastrowid, now)
             con.commit()
         except sqlite3.IntegrityError:
@@ -572,8 +632,114 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json(400, {"error": "这个名字已经有人用了"})
         finally:
             con.close()
-        return self.send_json(200, {"user": {"name": name, "role": "invited", "access": "all"}},
+        return self.send_json(200, {"user": {"name": name, "role": "invited"}},
                               [("Set-Cookie", self.session_cookie(session_token))])
+
+    def manage_invitee(self, uid_raw):
+        """主人给受邀者追加或收回可见剪辑：整体替换授予集合，空列表＝全部收回。"""
+        try:
+            target = int(str(uid_raw))
+        except ValueError:
+            return self.send_json(404, {"error": "找不到这个受邀者"})
+        payload = self.read_json_body()
+        edits = payload.get("edits")
+        if not isinstance(edits, list):
+            return self.send_json(400, {"error": "请勾选对方能看的剪辑"})
+        con = self.store.connect()
+        try:
+            row = con.execute("SELECT inviter_id FROM users WHERE id = ?",
+                              (target,)).fetchone()
+        finally:
+            con.close()
+        if row is None or row[0] != (self.identity or {}).get("user_id"):
+            return self.send_json(404, {"error": "找不到这个受邀者"})
+        if not self.check_grant_edits(edits):
+            return
+        selected = list(dict.fromkeys(edits))
+        con = self.store.connect()
+        try:
+            con.execute("DELETE FROM edit_grants WHERE user_id = ?", (target,))
+            for edit_id in selected:
+                con.execute("INSERT INTO edit_grants (user_id, edit_id) VALUES (?, ?)",
+                            (target, edit_id))
+            # 旧式受邀者被管理一次后就转为只看勾选的。
+            con.execute("UPDATE users SET access = 'listed' WHERE id = ?", (target,))
+            con.commit()
+        finally:
+            con.close()
+        return self.send_json(200, {"ok": True, "edits": selected})
+
+    def invitees_list(self):
+        """主人看自己的受邀者：名字、创建时间、可见范围与各自可见的剪辑。"""
+        uid = (self.identity or {}).get("user_id")
+        con = self.store.connect()
+        try:
+            rows = con.execute(
+                "SELECT id, name, created, access FROM users WHERE inviter_id = ?"
+                " ORDER BY created",
+                (uid,),
+            ).fetchall()
+            invitees = []
+            for user_id, name, created, access in rows:
+                if access == "listed":
+                    edits = con.execute(
+                        "SELECT edits.id, edits.title FROM edit_grants"
+                        " JOIN edits ON edits.id = edit_grants.edit_id"
+                        " WHERE edit_grants.user_id = ? AND edits.archived = 0"
+                        " ORDER BY edits.id",
+                        (user_id,),
+                    ).fetchall()
+                else:
+                    edits = con.execute(
+                        "SELECT id, title FROM edits WHERE owner_id = ? AND archived = 0"
+                        " ORDER BY id",
+                        (uid,),
+                    ).fetchall()
+                invitees.append({
+                    "id": user_id, "name": name, "created": created, "access": access,
+                    "edits": [{"id": e[0], "title": e[1]} for e in edits],
+                })
+        finally:
+            con.close()
+        return self.send_json(200, {"invitees": invitees})
+
+    def invitee_remove(self, uid_raw):
+        """移除本人的一位受邀者：删账号与会话，历史意见保留（作者名已冗余存储）。"""
+        try:
+            target = int(str(uid_raw))
+        except ValueError:
+            return self.send_json(404, {"error": "找不到这个受邀者"})
+        con = self.store.connect()
+        try:
+            row = con.execute("SELECT inviter_id FROM users WHERE id = ?",
+                              (target,)).fetchone()
+            if row is None or row[0] != (self.identity or {}).get("user_id"):
+                return self.send_json(404, {"error": "找不到这个受邀者"})
+            con.execute("DELETE FROM sessions WHERE user_id = ?", (target,))
+            con.execute("DELETE FROM edit_grants WHERE user_id = ?", (target,))
+            con.execute("DELETE FROM users WHERE id = ?", (target,))
+            con.commit()
+        finally:
+            con.close()
+        return self.send_json(200, {"ok": True})
+
+    def invite_revoke(self, token):
+        """作废本人尚未使用的邀请链接：已作废的重复作废照常成功，已使用的不许作废。"""
+        uid = (self.identity or {}).get("user_id")
+        con = self.store.connect()
+        try:
+            row = self.invite_lookup(con, token)
+            if row is None or row[2] != uid:
+                return self.send_json(404, {"error": "找不到这条邀请"})
+            if row[0] is not None:
+                return self.send_json(400, {"error": "邀请链接已被使用"})
+            if row[3] is None:
+                con.execute("UPDATE invites SET revoked = ? WHERE token_hash = ?",
+                            (int(time.time()), token_hash(token)))
+                con.commit()
+        finally:
+            con.close()
+        return self.send_json(200, {"ok": True})
 
     def serve_page_file(self, name):
         try:
@@ -604,6 +770,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.comments_wait()
         if segs is not None and segs[:2] == ["api", "invites"] and len(segs) == 3:
             return self.invite_status(segs[2])
+        if segs is not None and segs == ["api", "invitees"]:
+            return self.invitees_list()
         if segs is not None and segs[:2] == ["api", "edits"]:
             if len(segs) == 2:
                 return self.list_edits()
@@ -638,6 +806,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.invite_create()
             if segs[:2] == ["api", "invites"] and len(segs) == 4 and segs[3] == "redeem":
                 return self.invite_redeem(segs[2])
+            if segs[:2] == ["api", "invites"] and len(segs) == 4 and segs[3] == "revoke":
+                return self.invite_revoke(segs[2])
             if segs == ["api", "edits"]:
                 return self.create_edit()
             if segs[:2] == ["api", "edits"] and len(segs) == 4 and segs[3] == "restore":
@@ -659,10 +829,20 @@ class Handler(BaseHTTPRequestHandler):
         segs = self.path_segments()
         if segs is not None and segs == ["api", "auth", "me"]:
             return self.auth_rename()
+        if segs is not None and segs[:2] == ["api", "invitees"] and len(segs) == 3:
+            return self.manage_invitee(segs[2])
         if segs is not None and segs[:2] == ["api", "edits"] and len(segs) == 3:
             return self.patch_edit_handler(segs[2])
         if segs is not None and segs[:2] == ["api", "edits"] and len(segs) == 5 and segs[3] == "comments":
             return self.comment_patch(segs[2], segs[4])
+        return self.send_json(404, {"error": "找不到"})
+
+    def do_DELETE(self):
+        if not self.gate("DELETE"):
+            return
+        segs = self.path_segments()
+        if segs is not None and segs[:2] == ["api", "invitees"] and len(segs) == 3:
+            return self.invitee_remove(segs[2])
         return self.send_json(404, {"error": "找不到"})
 
     def do_PUT(self):
@@ -684,15 +864,26 @@ class Handler(BaseHTTPRequestHandler):
     def list_edits(self):
         con = self.store.connect()
         try:
-            sql = "SELECT id, title, status, created, updated, pinned FROM edits WHERE archived = 0"
+            sql = ("SELECT id, title, status, created, updated, pinned FROM edits"
+                   " WHERE archived = 0")
             params = []
             identity = self.identity or {}
-            if identity.get("role") not in ("owner", "agent"):
-                user_id = identity.get("user_id")
-                row = con.execute("SELECT access FROM users WHERE id = ?", (user_id,)).fetchone()
-                if row and row[0] == "listed":
-                    sql += " AND id IN (SELECT edit_id FROM edit_grants WHERE user_id = ?)"
-                    params.append(user_id)
+            role = identity.get("role")
+            if role == "invited" and identity.get("access") == "listed":
+                # 勾选式邀请：只看授予过本人的剪辑，邀请人的新剪辑不自动扩散。
+                sql += " AND id IN (SELECT edit_id FROM edit_grants WHERE user_id = ?)"
+                params.append(identity["user_id"])
+            else:
+                owner_uid = self.attribution_uid()
+                if owner_uid is None:
+                    # 旧数据文件夹里连主人账号都还没有：沿用原来的全量范围。
+                    if role != "agent":
+                        return self.send_json(200, {"edits": []})
+                else:
+                    grant_uid = identity.get("user_id") if role == "invited" else owner_uid
+                    sql += (" AND (owner_id = ? OR id IN"
+                            " (SELECT edit_id FROM edit_grants WHERE user_id = ?))")
+                    params += [owner_uid, grant_uid]
             rows = con.execute(sql + " ORDER BY pinned DESC, updated DESC, id ASC", params).fetchall()
         finally:
             con.close()
@@ -713,20 +904,63 @@ class Handler(BaseHTTPRequestHandler):
             })
         return self.send_json(200, {"edits": edits})
 
-    def can_see_edit(self, edit_id):
-        """主人和 Agent 总能看见；其余按 users.access：all 全见，listed 只见按剪辑授权的。"""
+    def attribution_uid(self):
+        """归属主人 uid：主人是本人，Agent 是口令的主人，受邀账号是邀请他的主人。
+
+        Agent 口令可能建在主人都还没有的库里（旧数据文件夹）：这时先找当前原主人，
+        整个库仍没有主人就返回 None，表示没有可隔离的主人。
+        """
         identity = self.identity or {}
-        if identity.get("role") in ("owner", "agent"):
-            return True
-        user_id = identity.get("user_id")
+        role = identity.get("role")
+        if role == "agent":
+            uid = identity.get("owner_id")
+            if uid is not None:
+                return uid
+            con = self.store.connect()
+            try:
+                row = con.execute(
+                    "SELECT id FROM users WHERE role = 'owner' ORDER BY id LIMIT 1").fetchone()
+            finally:
+                con.close()
+            return row[0] if row else None
+        if role == "invited":
+            con = self.store.connect()
+            try:
+                row = con.execute("SELECT inviter_id FROM users WHERE id = ?",
+                                  (identity.get("user_id"),)).fetchone()
+            finally:
+                con.close()
+            return row[0] if row else None
+        return identity.get("user_id")
+
+    def can_see_edit(self, edit_id):
+        """读可见性：主人看自己的剪辑，受邀账号看邀请人的剪辑，Agent 看口令主人的剪辑；
+        勾选式受邀账号（access='listed'）只看按剪辑授予的 edit_grants。"""
+        identity = self.identity or {}
+        role = identity.get("role")
+        if role == "invited" and identity.get("access") == "listed":
+            con = self.store.connect()
+            try:
+                return con.execute(
+                    "SELECT 1 FROM edit_grants WHERE user_id = ? AND edit_id = ?",
+                    (identity.get("user_id"), edit_id),
+                ).fetchone() is not None
+            finally:
+                con.close()
+        uid = self.attribution_uid()
+        if uid is None:
+            return role == "agent"
+        grant_uid = identity.get("user_id") if role == "invited" else uid
         con = self.store.connect()
         try:
-            row = con.execute("SELECT access FROM users WHERE id = ?", (user_id,)).fetchone()
-            if row and row[0] == "all":
+            if con.execute("SELECT 1 FROM edits WHERE id = ? AND owner_id = ?",
+                           (edit_id, uid)).fetchone():
                 return True
+            if grant_uid is None:
+                return False
             return con.execute(
                 "SELECT 1 FROM edit_grants WHERE user_id = ? AND edit_id = ?",
-                (user_id, edit_id),
+                (grant_uid, edit_id),
             ).fetchone() is not None
         finally:
             con.close()
@@ -736,6 +970,21 @@ class Handler(BaseHTTPRequestHandler):
             self.reject(403, "没有权限查看这条剪辑")
             return False
         return True
+
+    def guard_own_edit(self, edit_id):
+        """写归属守卫：只允许主人改自己名下的剪辑（角色门已保证调用者是主人或 Agent）。"""
+        uid = self.attribution_uid()
+        if uid is None:
+            return True
+        con = self.store.connect()
+        try:
+            row = con.execute("SELECT owner_id FROM edits WHERE id = ?", (edit_id,)).fetchone()
+        finally:
+            con.close()
+        if row is None or row[0] == uid:
+            return True
+        self.reject(403, "没有权限操作这条剪辑")
+        return False
 
     def get_edit(self, edit_id):
         if not self.guard_edit(edit_id):
@@ -771,9 +1020,9 @@ class Handler(BaseHTTPRequestHandler):
                     break
             day = today()
             con.execute(
-                "INSERT INTO edits (id, title, status, created, updated, pinned, archived)"
-                " VALUES (?, ?, '规划中', ?, ?, 0, 0)",
-                (edit_id, title, day, day),
+                "INSERT INTO edits (id, title, status, created, updated, pinned, archived, owner_id)"
+                " VALUES (?, ?, '规划中', ?, ?, 0, 0, ?)",
+                (edit_id, title, day, day, self.attribution_uid()),
             )
             con.commit()
         finally:
@@ -791,6 +1040,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def patch_edit_handler(self, edit_id):
         if not self.check_edit_id(edit_id):
+            return
+        if not self.guard_own_edit(edit_id):
             return
         payload = self.read_json_body()
         has_title = "title" in payload
@@ -831,6 +1082,8 @@ class Handler(BaseHTTPRequestHandler):
     def restore_edit_handler(self, edit_id):
         if not self.check_edit_id(edit_id):
             return
+        if not self.guard_own_edit(edit_id):
+            return
         con = self.store.connect()
         try:
             row = con.execute("SELECT archived FROM edits WHERE id = ?", (edit_id,)).fetchone()
@@ -844,6 +1097,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def submit_edit_handler(self, edit_id):
         if not self.check_edit_id(edit_id):
+            return
+        if not self.guard_own_edit(edit_id):
             return
         con = self.store.connect()
         try:
@@ -876,6 +1131,8 @@ class Handler(BaseHTTPRequestHandler):
     def review_edit_handler(self, edit_id):
         if not self.check_edit_id(edit_id):
             return
+        if not self.guard_own_edit(edit_id):
+            return
         payload = self.read_json_body()
         action = payload.get("action")
         if action not in ("approve", "changes"):
@@ -895,6 +1152,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def put_shot(self, edit_id, shot_seg):
         if not self.check_edit_id(edit_id):
+            return
+        if not self.guard_own_edit(edit_id):
             return
         if not re.fullmatch(r"[0-9]+", shot_seg):
             return self.send_json(400, {"error": "镜头编号不合法"})
@@ -1111,6 +1370,13 @@ class Handler(BaseHTTPRequestHandler):
     def comments_wait(self):
         auth = self.headers.get("Authorization") or ""
         th = token_hash(auth[7:].strip())
+        uid = self.attribution_uid()
+        scope = ""
+        scope_params = []
+        if uid is not None:
+            scope = (" AND c.edit_id IN (SELECT id FROM edits WHERE owner_id = ? OR id IN"
+                     " (SELECT edit_id FROM edit_grants WHERE user_id = ?))")
+            scope_params = [uid, uid]
         query = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
         try:
             timeout = int(query.get("timeout", [""])[0])
@@ -1129,8 +1395,8 @@ class Handler(BaseHTTPRequestHandler):
                     "SELECT c.id, c.edit_id, COALESCE(e.title, c.edit_id), c.shot,"
                     " c.author, c.text, c.sent_at"
                     " FROM comments c LEFT JOIN edits e ON e.id = c.edit_id"
-                    " WHERE c.state = 'sent' AND c.id > ? ORDER BY c.id",
-                    (cursor,),
+                    " WHERE c.state = 'sent' AND c.id > ?" + scope + " ORDER BY c.id",
+                    [cursor] + scope_params,
                 ).fetchall()
                 if rows:
                     new_cursor = rows[-1][0]
@@ -1155,6 +1421,8 @@ class Handler(BaseHTTPRequestHandler):
             con.close()
 
     def put_data(self, edit_id):
+        if not self.guard_own_edit(edit_id):
+            return
         raw = self.read_body()
         try:
             payload = json.loads(raw.decode("utf-8"))
@@ -1196,10 +1464,11 @@ class Handler(BaseHTTPRequestHandler):
                 created = payload.get("created") or row[1]
                 updated = payload.get("updated") or row[2]
             con.execute(
-                "INSERT INTO edits (id, title, status, created, updated) VALUES (?, ?, ?, ?, ?)"
+                "INSERT INTO edits (id, title, status, created, updated, owner_id)"
+                " VALUES (?, ?, ?, ?, ?, ?)"
                 " ON CONFLICT(id) DO UPDATE SET title = excluded.title,"
                 " status = excluded.status, created = excluded.created, updated = excluded.updated",
-                (edit_id, title, status, created, updated),
+                (edit_id, title, status, created, updated, self.attribution_uid()),
             )
             if edit is not None:
                 self.store.write_edit_json(edit_id, edit)
@@ -1245,6 +1514,8 @@ class Handler(BaseHTTPRequestHandler):
         if not self.edit_exists(edit_id):
             self.drain_body()
             return self.send_json(404, {"error": "找不到这条剪辑"})
+        if not self.guard_own_edit(edit_id):
+            return
         length = int(self.headers.get("Content-Length") or 0)
         folder = os.path.dirname(target)
         os.makedirs(folder, exist_ok=True)
