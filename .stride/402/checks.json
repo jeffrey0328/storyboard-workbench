@@ -1,0 +1,9 @@
+{
+  "task_id": 402,
+  "cwd": "../..",
+  "criteria_ids": [1453, 1454],
+  "checks": [
+    {"name": "开放注册与校验、会话、access 字段", "type": "command", "run": "python .stride/toolbox/check_register.py register", "timeout_sec": 180, "criteria": [1453]},
+    {"name": "新账号默认不可见且他人可见范围不变", "type": "command", "run": "python .stride/toolbox/check_register.py deny", "timeout_sec": 180, "criteria": [1454]}
+  ]
+}
