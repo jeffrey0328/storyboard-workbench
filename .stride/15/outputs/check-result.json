@@ -1,0 +1,79 @@
+{
+  "task_id": 396,
+  "cwd": "D:\\ProductDev\\storyboard-workbench",
+  "summary": {
+    "all_checks_passed": true,
+    "passed_criteria": [
+      1404,
+      1406,
+      1444,
+      1445,
+      1446
+    ],
+    "failed_criteria": [],
+    "uncovered_criteria": [],
+    "unknown_criteria": []
+  },
+  "checks": [
+    {
+      "status": "pass",
+      "reason": "",
+      "exit": 0,
+      "duration_sec": 1.0,
+      "output_tail": "PASS save",
+      "name": "Agent 通过 MCP 查询后修改一镜，其他分镜内容不变",
+      "type": "command",
+      "criteria": [
+        1404
+      ]
+    },
+    {
+      "status": "pass",
+      "reason": "",
+      "exit": 0,
+      "duration_sec": 1.1,
+      "output_tail": "PASS reject",
+      "name": "MCP 拒绝无效口令、越界、重叠与过时修改",
+      "type": "command",
+      "criteria": [
+        1406
+      ]
+    },
+    {
+      "status": "pass",
+      "reason": "",
+      "exit": 0,
+      "duration_sec": 2.3,
+      "output_tail": "PASS page",
+      "name": "网页没有手改入口，Agent 改完后刷新能看到新时间和时间线",
+      "type": "command",
+      "criteria": [
+        1444
+      ]
+    },
+    {
+      "status": "pass",
+      "reason": "",
+      "exit": 0,
+      "duration_sec": 9.4,
+      "output_tail": "PASS: checked draft, media retry, same-origin login return, and real Edge video playback",
+      "name": "用 MCP 新建、填资料、上传、提交后链接能真实播放",
+      "type": "command",
+      "criteria": [
+        1445
+      ]
+    },
+    {
+      "status": "pass",
+      "reason": "",
+      "exit": 0,
+      "duration_sec": 2.9,
+      "output_tail": "PASS: OpenCode connected the extracted MCP and discovered its skill and seven tools\n{\"connected\": true, \"skill\": true, \"tools\": [\"storyboard_create_storyboard\", \"storyboard_get_storyboard\", \"storyboard_list_storyboards\", \"storyboard_save_storyboard\", \"storyboard_submit_storyboard\", \"storyboard_update_shot_timing\", \"storyboard_upload_storyboard_media\"]}",
+      "name": "从安装包启用插件后可发现完整工作台工具",
+      "type": "command",
+      "criteria": [
+        1446
+      ]
+    }
+  ]
+}

@@ -13,7 +13,7 @@ A static web page for reviewing and planning a talking-head video edit: timeline
 - `.stride/` is tracked in Git (task notes, evidence, task records); footage and images of people stay out of it.
 
 <!-- stride:auto-process -->
-Development of this project is managed with Stride. Prefer the Stride MCP (plugin) for project/task progress, registering/replacing outputs, conclusions, and criterion media; CLI is optional/legacy for local `.stride` helpers. Each task has a folder `.stride/<task id>/`. Put that task's notes, evidence, and other task files in its own folder.
+Development of this project is managed with Stride. Prefer the Stride MCP (plugin) for project/task progress, registering/replacing outputs, conclusions, and criterion media; CLI is optional/legacy for local `.stride` helpers. Each task has a folder `.stride/<board number>/` — the number shown on the project card; when numbers shift, sync renames the folders and rewrites stored path references. Put that task's notes, evidence, and other task files in its own folder. In conversation refer to a task by its board number and title (#N 任务名); the internal id is only for tool calls.
 
 Record each deliverable via MCP `add_output_file` / `add_output_directory` (or legacy `task output add`). Keep only the current latest outputs: `clear_outputs` then add replacements — do not leave superseded outputs. Acceptance evidence (结论 / criterion media) may accumulate. Load `stride-workbench` from the Stride plugin and follow it: webpage/text/image/video use 查看 on the task page — do not paste filesystem paths as the primary deliverable in chat; installers/zips/packages may use path / 打开路径.
 
@@ -31,7 +31,7 @@ Desktop and phone share the same authenticated public HTTPS origin. Do not put t
 
 A message about a task, including submission, `awaiting_human`, and an acceptance reminder, includes only the task link. Do not also append the project link:
 
-[打开任务](https://stride.jeffrey-hub-private.com/projects/<project id>?task=<task id>)
+[打开任务](https://stride.jeffrey-hub-private.com/projects/<project id>?task=<board number>)
 
 To work through this project's ready tasks one at a time, send `@stride-workbench 推进当前项目` in this conversation.
 <!-- /stride:auto-process -->

@@ -1,0 +1,13 @@
+{
+  "connected": true,
+  "skill": true,
+  "tools": [
+    "storyboard_create_storyboard",
+    "storyboard_get_storyboard",
+    "storyboard_list_storyboards",
+    "storyboard_save_storyboard",
+    "storyboard_submit_storyboard",
+    "storyboard_update_shot_timing",
+    "storyboard_upload_storyboard_media"
+  ]
+}
