@@ -1,0 +1,7 @@
+[
+  {"action": "click", "selector": "#to-register"},
+  {"action": "wait", "ms": 350},
+  {"action": "fill", "selector": "#rg-name", "value": "新同事"},
+  {"action": "fill", "selector": "#rg-1", "value": "Abcdef12"},
+  {"action": "wait", "ms": 350}
+]

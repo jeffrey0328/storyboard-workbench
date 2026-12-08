@@ -1,0 +1,14 @@
+[
+  {"action": "click", "selector": "#m-login button[type=submit]"},
+  {"action": "wait", "ms": 1100},
+  {"action": "click", "selector": "#proto-t"},
+  {"action": "wait", "ms": 450},
+  {"action": "click", "selector": "[data-install=ios]"},
+  {"action": "wait", "ms": 300},
+  {"action": "click", "selector": "#proto-t"},
+  {"action": "wait", "ms": 450},
+  {"action": "click", "selector": "#m-avatar"},
+  {"action": "wait", "ms": 450},
+  {"action": "click", "selector": "#m-install"},
+  {"action": "wait", "ms": 550}
+]

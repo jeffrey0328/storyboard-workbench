@@ -1,0 +1,93 @@
+/* 分镜工作台 · 两页共用基础样式（移植自已验收原型 .stride/383/prototype/base.css） */
+/* 暖光晕只在这里定义，登录页版面 1 与首页共用 */
+:root{--bg:#0f1218;--halo:radial-gradient(60% 50% at 50% 45%,#1d2433 0,var(--bg) 70%);--panel:#181c25;--line:#2a3040;--text:#e8ebf0;--muted:#9aa3b2;--gold:#f4c95d;--teal:#5ec2b7;--red:#e07a6b;--slate:#3a4358;--ease:cubic-bezier(.22,.8,.3,1);--spring:cubic-bezier(.34,1.4,.64,1)}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;display:flex;flex-direction:column;overflow:hidden;background:#07090c;color:var(--text);font:15px/1.6 "Microsoft YaHei","PingFang SC",sans-serif}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+[hidden]{display:none!important}
+.server-page .demo-only,.server-page #inv-open{display:none!important}
+.page-status{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:12px;padding:24px;text-align:center}
+.page-status p,.page-status h1{margin:0}
+.page-status a{color:var(--gold)}
+.video-error{position:absolute;inset:0;display:grid;place-items:center;margin:0;padding:18px;text-align:center;background:var(--panel)}
+
+#proto{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;padding:6px 14px;background:#222a3a;border-bottom:1px solid #3a4560;font-size:12px;color:var(--muted);z-index:50}
+#proto b{color:var(--text)}
+#proto .grp{display:inline-flex;align-items:center;gap:4px}
+#proto .note{margin-left:auto}
+.note{background:#12151c;border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:13px}
+@media(max-width:700px){#proto{padding:4px 8px;gap:2px 8px}#proto .note{display:none}}
+.pb{background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:1px 10px;font-size:12px;line-height:20px}
+.pb:hover{border-color:var(--gold)}
+.pb.on{background:var(--gold);border-color:var(--gold);color:#10131a;font-weight:700}
+
+#frame{flex:1;min-height:0;position:relative;overflow:clip;background:#07090c}
+#phone{position:absolute;inset:0}
+#app{position:absolute;inset:0;overflow:clip;background:var(--bg)}
+#statusbar,#proto-t{display:none}
+/* 手机预览：固定 390×844 的手机屏幕，窗口放不下就整体等比缩小（--k 由 ui.js 按窗口算出） */
+@media(min-width:500px){
+  body.phone #phone{inset:auto;left:50%;top:50%;width:390px;height:844px;margin:-422px 0 0 -195px;border-radius:46px;overflow:hidden;background:var(--bg);transform:scale(var(--k,1));box-shadow:0 0 0 9px #1a2030,0 0 0 10px #3a4560,0 24px 70px #000c}
+  body.phone #statusbar{display:flex;align-items:center;justify-content:space-between;position:absolute;left:0;right:0;top:0;height:28px;padding:0 26px 0 30px;font-size:13px;color:var(--text);background:#0b0e14;z-index:70}
+  body.phone #statusbar b{font-weight:700;letter-spacing:.2px}
+  body.phone #statusbar .sb-notch{position:absolute;left:50%;top:6px;width:84px;height:16px;margin-left:-42px;border-radius:999px;background:#000}
+  body.phone #statusbar .sb-r{display:inline-flex;align-items:center;gap:6px}
+  body.phone #app{top:28px}
+}
+/* 真实的窄窗口（手机浏览器）：没有外框，直接铺满；控制条收起，需要时从顶部拉下 */
+@media(max-width:499px){
+  #proto{position:fixed;left:0;right:0;top:0;z-index:300;transform:translateY(-100%);transition:transform .3s var(--ease);border-radius:0 0 12px 12px}
+  #proto.open{transform:none}
+  #proto-t{display:grid;place-items:center;position:absolute;top:100%;left:50%;margin-left:-20px;width:40px;height:14px;padding:0;background:#222a3acc;color:var(--muted);border:0;border-radius:0 0 10px 10px}
+  #proto-t svg{transition:transform .3s}
+  #proto-t[aria-expanded=true] svg{transform:rotate(180deg)}
+}
+.screen{position:absolute;inset:0;display:flex;flex-direction:column;min-height:0}
+.screen.off{display:none}
+.m-top{flex:none;display:flex;align-items:center;gap:10px;padding:14px 18px 6px}
+.m-top h1{margin:0;font-size:22px;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+.btn{background:var(--gold);color:#10131a;border:0;border-radius:999px;padding:6px 18px;font-weight:700;transition:transform .2s var(--spring)}
+.btn:hover{transform:scale(1.05)}
+.ghost{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:999px;padding:4px 14px;transition:border-color .25s,color .25s,background .25s}
+.ghost:hover:not(:disabled){border-color:var(--gold);color:var(--gold)}
+.ghost.on{background:var(--gold);border-color:var(--gold);color:#10131a;font-weight:700}
+.ghost:disabled{opacity:.4;cursor:default}
+.sub{color:var(--muted);font-size:12px}
+.err{color:var(--red);font-size:13px;margin:0;min-height:20px}
+.row2{display:flex;flex-wrap:wrap;gap:8px}
+
+.st{display:inline-block;font-size:12px;border-radius:999px;padding:0 10px;color:#10131a;font-weight:700;white-space:nowrap}
+.s-规划中{background:#8f9ab0}.s-待审阅{background:var(--gold)}.s-返工中{background:var(--red)}.s-已通过{background:var(--teal)}
+
+/* 谁能看到什么：主人才有的控件；手机宽度一律隐藏改动类控件 */
+.role-invited .own,.narrow .own{display:none!important}
+
+.mask{position:absolute;inset:0;background:#0009;display:grid;place-items:center;z-index:30;animation:fade .2s both}
+.dlg{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px 20px;width:min(340px,90%);display:flex;flex-direction:column;gap:12px;animation:pop .3s var(--spring) both}
+.dlg h3{margin:0;font-size:16px}
+.dlg input{background:#12151c;border:1px solid var(--line);border-radius:10px;padding:8px 12px}
+#toast{position:absolute;left:50%;bottom:20px;transform:translate(-50%,30px);background:var(--panel);border:1px solid var(--gold);color:var(--text);border-radius:999px;padding:6px 18px;font-size:13px;opacity:0;pointer-events:none;transition:opacity .3s,transform .3s var(--spring);z-index:40;white-space:nowrap}
+#toast.show{opacity:1;transform:translate(-50%,0)}
+
+@keyframes fade{from{opacity:0}to{opacity:1}}
+@keyframes pop{from{opacity:0;transform:scale(.6)}to{opacity:1;transform:none}}
+@keyframes rise{from{opacity:0;transform:translateY(40px)}to{opacity:1;transform:none}}
+@keyframes slidein{from{opacity:0;transform:translateX(56px)}to{opacity:1;transform:none}}
+@keyframes slideinl{from{opacity:0;transform:translateX(-56px)}to{opacity:1;transform:none}}
+/* 只移动当前页面；控制条、预览手机框和状态栏留在原位。 */
+body.enter[data-page="index"] #home:not(.off),
+body.enter[data-page="index"] #m-home:not(.off){animation:slideinl .5s var(--ease) backwards}
+body.leave{--exit-x:-56px}
+body.leave[data-page="edit"]{--exit-x:56px}
+body.leave #home:not(.off),body.leave #allv:not(.off),body.leave #m-home:not(.off),
+body.leave #edit:not(.off),body.leave #m-edit:not(.off){animation:flyout .3s ease both;pointer-events:none}
+@keyframes flyout{to{opacity:0;transform:translateX(var(--exit-x))}}
+@media(prefers-reduced-motion:reduce){*{transition-duration:.01s!important;animation-duration:.01s!important;animation-delay:0s!important}}
+.icon{display:inline-grid;place-items:center;padding:0;border:0;border-radius:0;background:none}
+.back.icon{width:44px;height:36px}
+.ghost.icon{width:40px;height:34px}
+.m-big.icon{min-height:54px}

@@ -1,0 +1,10 @@
+[
+  {"action": "click", "selector": "#m-login button[type=submit]"},
+  {"action": "wait", "ms": 1100},
+  {"action": "click", "selector": "#m-avatar"},
+  {"action": "wait", "ms": 450},
+  {"action": "click", "selector": "#m-go-settings"},
+  {"action": "wait", "ms": 900},
+  {"action": "scroll_into_view", "selector": "#m-settings [data-slot=users]"},
+  {"action": "wait", "ms": 450}
+]
