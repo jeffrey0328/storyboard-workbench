@@ -1,0 +1,40 @@
+{
+  "task_id": 404,
+  "cwd": "D:\\ProductDev\\storyboard-workbench",
+  "summary": {
+    "all_checks_passed": true,
+    "passed_criteria": [
+      1456,
+      1457
+    ],
+    "failed_criteria": [],
+    "uncovered_criteria": [],
+    "unknown_criteria": []
+  },
+  "checks": [
+    {
+      "status": "pass",
+      "reason": "",
+      "exit": 0,
+      "duration_sec": 1.3,
+      "output_tail": "OK: select",
+      "name": "邀请勾选与不扩散、旧式邀请兼容",
+      "type": "command",
+      "criteria": [
+        1457
+      ]
+    },
+    {
+      "status": "pass",
+      "reason": "",
+      "exit": 0,
+      "duration_sec": 1.4,
+      "output_tail": "OK: manage",
+      "name": "追加收回与越界拒绝",
+      "type": "command",
+      "criteria": [
+        1456
+      ]
+    }
+  ]
+}

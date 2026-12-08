@@ -62,6 +62,7 @@ PERMISSIONS = [
     ("PUT", ["api", "edits", "*", "data"], ("owner", "agent")),
     ("PUT", ["api", "edits", "*", "media", "..."], ("owner", "agent")),
     ("POST", ["api", "invites"], ("owner",)),
+    ("PATCH", ["api", "invitees", "*"], ("owner",)),
     ("POST", ["api", "edits"], ("owner", "agent")),
     ("PATCH", ["api", "edits", "*"], ("owner",)),
     ("POST", ["api", "edits", "*", "restore"], ("owner", "agent")),
@@ -190,6 +191,10 @@ class Store:
         con.execute(
             "CREATE TABLE IF NOT EXISTS edit_grants ("
             "user_id INTEGER NOT NULL, edit_id TEXT NOT NULL, PRIMARY KEY (user_id, edit_id))"
+        )
+        con.execute(
+            "CREATE TABLE IF NOT EXISTS invite_edits ("
+            "invite_id INTEGER NOT NULL, edit_id TEXT NOT NULL, PRIMARY KEY (invite_id, edit_id))"
         )
         # 旧数据归原主人：部署时用命令建的第一个主人。库里还没有主人时留空，下一次启动再补。
         original = con.execute(
@@ -333,7 +338,7 @@ class Handler(BaseHTTPRequestHandler):
             con = self.store.connect()
             try:
                 row = con.execute(
-                    "SELECT users.id, users.name, users.role, sessions.expires"
+                    "SELECT users.id, users.name, users.role, sessions.expires, users.access"
                     " FROM sessions JOIN users ON users.id = sessions.user_id"
                     " WHERE sessions.token_hash = ?",
                     (token_hash(token),),
@@ -341,7 +346,7 @@ class Handler(BaseHTTPRequestHandler):
             finally:
                 con.close()
             if row and row[3] and row[3] > int(time.time()):
-                return {"role": row[2], "name": row[1], "user_id": row[0]}
+                return {"role": row[2], "name": row[1], "user_id": row[0], "access": row[4]}
         self.reject(401, "请先登录")
         return None
 
@@ -493,19 +498,54 @@ class Handler(BaseHTTPRequestHandler):
             con.close()
         return self.send_json(200, {"ok": True})
 
+    def check_grant_edits(self, edits):
+        """逐项检查勾选的剪辑：编号合法、剪辑存在、属于本人。不合格时已回错误并返回 False。"""
+        uid = (self.identity or {}).get("user_id")
+        con = self.store.connect()
+        try:
+            for edit_id in edits:
+                if not isinstance(edit_id, str) or not EDIT_ID_RE.match(edit_id):
+                    self.send_json(400, {"error": "剪辑编号不合法"})
+                    return False
+                row = con.execute("SELECT owner_id FROM edits WHERE id = ?",
+                                  (edit_id,)).fetchone()
+                if row is None:
+                    self.send_json(400, {"error": "找不到这条剪辑"})
+                    return False
+                if row[0] != uid:
+                    self.send_json(400, {"error": "只能勾选自己的剪辑"})
+                    return False
+        finally:
+            con.close()
+        return True
+
     def invite_create(self):
         now = int(time.time())
+        payload = self.read_json_body()
+        picks = payload.get("edits")
+        selected = None
+        if picks is not None:
+            # 带勾选的邀请：必须是非空列表，每一条都得是本人的剪辑。
+            if not isinstance(picks, list) or not picks:
+                return self.send_json(400, {"error": "请勾选对方能看的剪辑"})
+            if not self.check_grant_edits(picks):
+                return
+            selected = list(dict.fromkeys(picks))
         token = secrets.token_urlsafe(32)
         con = self.store.connect()
         try:
-            con.execute(
+            cur = con.execute(
                 "INSERT INTO invites (token_hash, created_by, created, expires) VALUES (?, ?, ?, ?)",
                 (token_hash(token), (self.identity or {}).get("user_id"), now, now + INVITE_TTL),
             )
+            for edit_id in selected or ():
+                con.execute("INSERT INTO invite_edits (invite_id, edit_id) VALUES (?, ?)",
+                            (cur.lastrowid, edit_id))
             con.commit()
         finally:
             con.close()
-        return self.send_json(200, {"token": token, "expires_at": now + INVITE_TTL})
+        return self.send_json(200, {"token": token, "expires_at": now + INVITE_TTL,
+                                    "edits": selected})
 
     def invite_lookup(self, con, token):
         return con.execute(
@@ -565,6 +605,16 @@ class Handler(BaseHTTPRequestHandler):
                 if state and state[0] is not None:
                     return self.send_json(410, {"error": "邀请链接已被使用"})
                 return self.send_json(410, {"error": "邀请链接已过期"})
+            invite_id = con.execute("SELECT id FROM invites WHERE token_hash = ?",
+                                    (th,)).fetchone()[0]
+            picked = [r[0] for r in con.execute(
+                "SELECT edit_id FROM invite_edits WHERE invite_id = ?", (invite_id,)).fetchall()]
+            if picked:
+                # 勾选式邀请：这次邀请勾的剪辑落成授予，账号从此只看勾选的。
+                for edit_id in picked:
+                    con.execute("INSERT INTO edit_grants (user_id, edit_id) VALUES (?, ?)",
+                                (cur.lastrowid, edit_id))
+                con.execute("UPDATE users SET access = 'listed' WHERE id = ?", (cur.lastrowid,))
             session_token = self.create_session(con, cur.lastrowid, now)
             con.commit()
         except sqlite3.IntegrityError:
@@ -574,6 +624,40 @@ class Handler(BaseHTTPRequestHandler):
             con.close()
         return self.send_json(200, {"user": {"name": name, "role": "invited"}},
                               [("Set-Cookie", self.session_cookie(session_token))])
+
+    def manage_invitee(self, uid_raw):
+        """主人给受邀者追加或收回可见剪辑：整体替换授予集合，空列表＝全部收回。"""
+        try:
+            target = int(str(uid_raw))
+        except ValueError:
+            return self.send_json(404, {"error": "找不到这个受邀者"})
+        payload = self.read_json_body()
+        edits = payload.get("edits")
+        if not isinstance(edits, list):
+            return self.send_json(400, {"error": "请勾选对方能看的剪辑"})
+        con = self.store.connect()
+        try:
+            row = con.execute("SELECT inviter_id FROM users WHERE id = ?",
+                              (target,)).fetchone()
+        finally:
+            con.close()
+        if row is None or row[0] != (self.identity or {}).get("user_id"):
+            return self.send_json(404, {"error": "找不到这个受邀者"})
+        if not self.check_grant_edits(edits):
+            return
+        selected = list(dict.fromkeys(edits))
+        con = self.store.connect()
+        try:
+            con.execute("DELETE FROM edit_grants WHERE user_id = ?", (target,))
+            for edit_id in selected:
+                con.execute("INSERT INTO edit_grants (user_id, edit_id) VALUES (?, ?)",
+                            (target, edit_id))
+            # 旧式受邀者被管理一次后就转为只看勾选的。
+            con.execute("UPDATE users SET access = 'listed' WHERE id = ?", (target,))
+            con.commit()
+        finally:
+            con.close()
+        return self.send_json(200, {"ok": True, "edits": selected})
 
     def serve_page_file(self, name):
         try:
@@ -659,6 +743,8 @@ class Handler(BaseHTTPRequestHandler):
         segs = self.path_segments()
         if segs is not None and segs == ["api", "auth", "me"]:
             return self.auth_rename()
+        if segs is not None and segs[:2] == ["api", "invitees"] and len(segs) == 3:
+            return self.manage_invitee(segs[2])
         if segs is not None and segs[:2] == ["api", "edits"] and len(segs) == 3:
             return self.patch_edit_handler(segs[2])
         if segs is not None and segs[:2] == ["api", "edits"] and len(segs) == 5 and segs[3] == "comments":
@@ -687,17 +773,23 @@ class Handler(BaseHTTPRequestHandler):
             sql = ("SELECT id, title, status, created, updated, pinned FROM edits"
                    " WHERE archived = 0")
             params = []
-            role = (self.identity or {}).get("role")
-            owner_uid = self.attribution_uid()
-            if owner_uid is None:
-                # 旧数据文件夹里连主人账号都还没有：沿用原来的全量范围。
-                if role != "agent":
-                    return self.send_json(200, {"edits": []})
+            identity = self.identity or {}
+            role = identity.get("role")
+            if role == "invited" and identity.get("access") == "listed":
+                # 勾选式邀请：只看授予过本人的剪辑，邀请人的新剪辑不自动扩散。
+                sql += " AND id IN (SELECT edit_id FROM edit_grants WHERE user_id = ?)"
+                params.append(identity["user_id"])
             else:
-                grant_uid = (self.identity or {}).get("user_id") if role == "invited" else owner_uid
-                sql += (" AND (owner_id = ? OR id IN"
-                        " (SELECT edit_id FROM edit_grants WHERE user_id = ?))")
-                params += [owner_uid, grant_uid]
+                owner_uid = self.attribution_uid()
+                if owner_uid is None:
+                    # 旧数据文件夹里连主人账号都还没有：沿用原来的全量范围。
+                    if role != "agent":
+                        return self.send_json(200, {"edits": []})
+                else:
+                    grant_uid = identity.get("user_id") if role == "invited" else owner_uid
+                    sql += (" AND (owner_id = ? OR id IN"
+                            " (SELECT edit_id FROM edit_grants WHERE user_id = ?))")
+                    params += [owner_uid, grant_uid]
             rows = con.execute(sql + " ORDER BY pinned DESC, updated DESC, id ASC", params).fetchall()
         finally:
             con.close()
@@ -749,9 +841,18 @@ class Handler(BaseHTTPRequestHandler):
 
     def can_see_edit(self, edit_id):
         """读可见性：主人看自己的剪辑，受邀账号看邀请人的剪辑，Agent 看口令主人的剪辑；
-        另外看按剪辑授予的 edit_grants（受邀账号按本人账号记）。"""
+        勾选式受邀账号（access='listed'）只看按剪辑授予的 edit_grants。"""
         identity = self.identity or {}
         role = identity.get("role")
+        if role == "invited" and identity.get("access") == "listed":
+            con = self.store.connect()
+            try:
+                return con.execute(
+                    "SELECT 1 FROM edit_grants WHERE user_id = ? AND edit_id = ?",
+                    (identity.get("user_id"), edit_id),
+                ).fetchone() is not None
+            finally:
+                con.close()
         uid = self.attribution_uid()
         if uid is None:
             return role == "agent"
