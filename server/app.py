@@ -54,6 +54,8 @@ INVITE_TTL = 7 * 86400
 # method + path pattern -> allowed roles; "*" is one segment, trailing "..." is one or more; first hit wins
 PERMISSIONS = [
     ("GET", ["api", "auth", "me"], ("owner", "invited", "agent")),
+    ("PATCH", ["api", "auth", "me"], ("owner", "invited")),
+    ("POST", ["api", "auth", "password"], ("owner", "invited")),
     ("GET", ["api", "edits"], ("owner", "invited", "agent")),
     ("GET", ["api", "edits", "*"], ("owner", "invited", "agent")),
     ("GET", ["media", "*", "..."], ("owner", "invited", "agent")),
@@ -435,6 +437,64 @@ class Handler(BaseHTTPRequestHandler):
         return self.send_json(200, {"user": {
             "name": identity["name"], "role": identity["role"], "access": access}})
 
+    def auth_rename(self):
+        identity = self.identity
+        payload = self.read_json_body()
+        name = str(payload.get("name") or "").strip()
+        if not name:
+            return self.send_json(400, {"error": "请填显示名"})
+        con = self.store.connect()
+        try:
+            if con.execute("SELECT 1 FROM users WHERE name = ? AND id != ?",
+                           (name, identity["user_id"])).fetchone():
+                return self.send_json(400, {"error": "这个名字已经有人用了"})
+            con.execute("UPDATE users SET name = ? WHERE id = ?",
+                        (name, identity["user_id"]))
+            con.execute("UPDATE comments SET author = ? WHERE user_id = ?",
+                        (name, identity["user_id"]))
+            con.commit()
+        except sqlite3.IntegrityError:
+            con.rollback()
+            return self.send_json(400, {"error": "这个名字已经有人用了"})
+        finally:
+            con.close()
+        if identity["role"] in ("owner", "agent"):
+            access = "all"
+        else:
+            con = self.store.connect()
+            try:
+                row = con.execute("SELECT access FROM users WHERE id = ?",
+                                  (identity["user_id"],)).fetchone()
+            finally:
+                con.close()
+            access = row[0] if row else "listed"
+        return self.send_json(200, {"user": {
+            "name": name, "role": identity["role"], "access": access}})
+
+    def auth_password(self):
+        identity = self.identity
+        payload = self.read_json_body()
+        old_password = payload.get("old_password")
+        new_password = payload.get("new_password")
+        if not isinstance(old_password, str) or not isinstance(new_password, str):
+            return self.send_json(400, {"error": "请输入旧密码和新密码"})
+        if len(new_password) < 8:
+            return self.send_json(400, {"error": "密码至少 8 位"})
+        con = self.store.connect()
+        try:
+            row = con.execute("SELECT pw_hash FROM users WHERE id = ?",
+                              (identity["user_id"],)).fetchone()
+            if row is None or not verify_password(row[0], old_password):
+                return self.send_json(400, {"error": "旧密码不对"})
+            con.execute("UPDATE users SET pw_hash = ? WHERE id = ?",
+                        (hash_password(new_password), identity["user_id"]))
+            con.execute("DELETE FROM sessions WHERE user_id = ? AND token_hash != ?",
+                        (identity["user_id"], token_hash(self.get_cookie(SESSION_COOKIE))))
+            con.commit()
+        finally:
+            con.close()
+        return self.send_json(200, {"ok": True})
+
     def invite_create(self):
         now = int(time.time())
         token = secrets.token_urlsafe(32)
@@ -572,6 +632,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.auth_logout()
             if segs == ["api", "auth", "register"]:
                 return self.auth_register()
+            if segs == ["api", "auth", "password"]:
+                return self.auth_password()
             if segs == ["api", "invites"]:
                 return self.invite_create()
             if segs[:2] == ["api", "invites"] and len(segs) == 4 and segs[3] == "redeem":
@@ -595,6 +657,8 @@ class Handler(BaseHTTPRequestHandler):
         if not self.gate("PATCH"):
             return
         segs = self.path_segments()
+        if segs is not None and segs == ["api", "auth", "me"]:
+            return self.auth_rename()
         if segs is not None and segs[:2] == ["api", "edits"] and len(segs) == 3:
             return self.patch_edit_handler(segs[2])
         if segs is not None and segs[:2] == ["api", "edits"] and len(segs) == 5 and segs[3] == "comments":
