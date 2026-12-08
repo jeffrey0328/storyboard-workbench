@@ -1,0 +1,69 @@
+{
+  "title": "Synthetic storyboard",
+  "D": 3,
+  "ratio": "16:9",
+  "video": "demo.webm",
+  "shots": [
+    {
+      "id": 1,
+      "s": 0,
+      "e": 1.4,
+      "title": "Blue title card",
+      "form": "Title card",
+      "sub": "First scene",
+      "why": "Introduce the demo.",
+      "frames": [
+        [
+          "opening",
+          0.5,
+          "Opening frame"
+        ]
+      ]
+    },
+    {
+      "id": 2,
+      "s": 1.5,
+      "e": 3,
+      "title": "Gold title card",
+      "form": "Title card",
+      "sub": "Second scene",
+      "why": "Show the transition.",
+      "frames": []
+    }
+  ],
+  "cards": [
+    {
+      "s": 0.3,
+      "e": 1.2,
+      "t": "Synthetic demonstration"
+    }
+  ],
+  "subs": [
+    [
+      0.2,
+      1.3,
+      "First scene"
+    ],
+    [
+      1.6,
+      2.8,
+      "Second scene"
+    ]
+  ],
+  "cuts": [
+    {
+      "t": 1.4,
+      "d": 0.1,
+      "l": "Transition"
+    }
+  ],
+  "SFX": {
+    "tick": "Light tap"
+  },
+  "sfx": [
+    {
+      "t": 1.7,
+      "k": "tick"
+    }
+  ]
+}
