@@ -1,8 +1,0 @@
-[
-  {"action": "click", "selector": "#login-form button[type=submit]"},
-  {"action": "wait", "ms": 1100},
-  {"action": "click", "selector": "#avatar"},
-  {"action": "wait", "ms": 350},
-  {"action": "click", "selector": "#mn-install"},
-  {"action": "wait", "ms": 500}
-]
