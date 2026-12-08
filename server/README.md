@@ -57,6 +57,8 @@ Create an agent token (the token is printed once to stdout; only its hash is sto
 
 - Login is `POST /api/auth/login` with name and password; the session is an HttpOnly `sbw_session` cookie valid for 30 days. `POST /api/auth/logout` ends it. Passwords are stored as scrypt hashes.
 - The owner creates one-time invite links with `POST /api/invites` (valid 7 days). A guest redeems `POST /api/invites/<token>/redeem` with a display name and a password (at least 8 characters) and is signed in automatically.
+- Anyone can also register without an invite: `POST /api/auth/register` with a display name and a password (at least 8 characters) creates an account and signs it in at once; a duplicate name, a short password or a blank name is refused with a Chinese reason.
+- Accounts carry an `access` field reported by login, redeem and `me`: owner, invited and agent accounts are `all` and see every edit; a registered account starts as `listed` and sees only the edits the owner grants it (an ungranted read gets 403 没有权限查看这条剪辑). Per-edit grants come with a later task.
 - The two page entry points and their listed styles, scripts, and sound effects are public. Edit data and media still need a session cookie or an agent token; anonymous requests get 401, wrong roles get 403.
 - Roles: owner — manage edits, invites, comments and review; invited — read edits and media, write own comments; agent — upload edit data and media, update shot times, read and mark comments, restore and submit edits.
 
