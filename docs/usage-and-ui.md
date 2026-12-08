@@ -49,7 +49,7 @@ Result of the alignment interview on 2026-12-02, updated with the 2026-12-06 dec
 
 - Purpose: several people use one workbench hosted online.
 - Roles: the owner can create, archive and review edits. Invited people can view, audition sounds and write notes. The agent changes shot times through MCP.
-- Joining: the owner sends an invitation link and the invitee sets their own password. From 2026-12-06 also open registration with owner authorization per edit (D9–D10 below).
+- Joining: the owner sends an invitation link and the invitee sets their own password. From 2026-12-08 anyone can register and become an owner with their own edit space; invitations carry a per-edit selection (D15–D16 below).
 - Hosting and footage: decided, see D1 below.
 
 ## Decided before the split (2026-12-02)
@@ -79,8 +79,8 @@ Settled by the agent (technical):
 
 The user's answers:
 
-- D9 Registration: open to anyone with a name and password; a new account sees no edits until the owner grants access. Existing invited accounts keep full visibility.
-- D10 Authorization granularity: per-edit checkboxes, plus a grant-all shortcut. Someone granted only some edits does not see edits added later; someone granted all does.
+- D9 Registration: open to anyone with a name and password; a new account sees no edits until the owner grants access. Existing invited accounts keep full visibility. (Superseded by D15, 2026-12-08.)
+- D10 Authorization granularity: per-edit checkboxes, plus a grant-all shortcut. Someone granted only some edits does not see edits added later; someone granted all does. (Superseded by D16, 2026-12-08.)
 - D11 Settings page: self-service name and password change for everyone; owner-only user management (list users, remove users, revoke unused invites, authorize). Cache management comes with the offline feature. No appearance or motion settings.
 - D12 The online site becomes an installable app on desktop and phone (manifest, service worker, icons). The offline prototype opened from disk stays as it is; it cannot be installed.
 - D13 Offline scope: edits the signed-in user has watched (video, frames, shot data, notes) are cached on the device and can be reopened offline, read-only. Writing offline is out of scope; the page shows a needs-network hint.
@@ -97,6 +97,23 @@ Settled by the agent (technical):
 - T14 Cache management lives in settings: cached edits with sizes and cache time, pin, clear one, clear all, usage against the cap.
 - T15 Entries: register link on the login page; settings and (when the browser offers install) install-app items in the avatar menu; iOS shows the share-then-add-to-home-screen hint.
 - T16 Deployment reuses the existing server setup (same host, subdomain, auto-start); the move-by-copy instructions stay valid.
+
+## Decided for the owner model (2026-12-08)
+
+Supersedes D9–D10 and T8–T10. The user reviewed the prototype and corrected the model: a registrant is an owner, not a guest waiting for authorization.
+
+The user's answers:
+
+- D15 Registration makes an owner: anyone who registers gets their own edit space and the full owner abilities over their own edits (create, organize, review). They can also be invited into other people's edits. Owners never see each other's content unless invited.
+- D16 Invitations are selected per edit: when generating an invite link the owner checks which of their own edits the invitee may see; the selection can be extended or revoked later. There is no grant-all shortcut and no global user list.
+- D11 stands, with the owner zone renamed to "my invitees": an owner manages only the people they invited (visible edits, remove, revoke unused invites), plus their own account and cache.
+
+Settled by the agent (technical):
+
+- T17 Ownership: `edits.owner_id` binds each edit to its creating owner; existing edits belong to the original owner. Visibility = own edits + invitation grants (`edit_grants`). Registration creates role `owner`; invite-created accounts stay `invited`, scoped to the inviter. Agent tokens act for the deployment owner; existing tokens bind to the original owner.
+- T18 Invites carry the selected edit ids; redeeming grants exactly those. The owner can change an invitee's grants later. Removing an invitee deletes the account and sessions; comments stay with the author name. Revoking an unused invite marks it unusable (410).
+- T19 Self-service name/password (T11) and per-account cache isolation (T13) are unchanged by the model correction.
+- T20 Existing check scripts that encode the old global-visibility model are updated by the advanced model inside each rework handoff; executors never edit them.
 
 ## Still open
 
