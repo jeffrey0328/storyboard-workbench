@@ -26,7 +26,7 @@ window.ask = (title, value) => new Promise(res => {
   $('dlg-x').onclick = () => done(null);
 });
 
-/* ---------- 宽度：窗口窄或点了“手机”都算手机宽度 ---------- */
+/* ---------- 宽度由窗口决定；仅离线演示可强制使用手机框 ---------- */
 const isNarrow = () => app.classList.contains('narrow');
 window.isNarrow = isNarrow;
 new ResizeObserver(() => {
@@ -35,26 +35,30 @@ new ResizeObserver(() => {
   app.classList.toggle('narrow', n);
   show(S.screen); fire('layoutchange');
 }).observe(app);
-const phoneBox = $('phone'), frame = $('frame');
-const widthKey = 'sb-preview-width';
-function setWidth(width) {
-  document.body.classList.toggle('phone', width === 'phone');
-  document.querySelectorAll('[data-width]').forEach(x => x.classList.toggle('on', x.dataset.width === width));
-}
-const fit = () => {
-  const framed = document.body.classList.contains('phone') && innerWidth >= 500;
-  const k = framed ? Math.min(1, (frame.clientWidth - 56) / 390, (frame.clientHeight - 56) / 844) : 1;
-  phoneBox.style.setProperty('--k', k.toFixed(4));
-};
 window.scaleK = () => app.offsetWidth ? app.getBoundingClientRect().width / app.offsetWidth : 1;
-new ResizeObserver(fit).observe(frame);
-document.querySelectorAll('[data-width]').forEach(b => b.onclick = () => {
-  setWidth(b.dataset.width); fit();
-  try { sessionStorage.setItem(widthKey, b.dataset.width); } catch (e) { /* 存储不可用时只切换当前页 */ }
-});
-try { if (sessionStorage.getItem(widthKey) === 'phone') setWidth('phone'); } catch (e) { /* 默认跟随窗口宽度 */ }
+if (offline) {
+  const phoneBox = $('phone'), frame = $('frame'), preview = $('proto'), toggle = $('proto-t');
+  const widthKey = 'sb-preview-width';
+  const widthButtons = preview.querySelectorAll('[data-width]');
+  const setWidth = width => {
+    document.body.classList.toggle('phone', width === 'phone');
+    widthButtons.forEach(button => button.classList.toggle('on', button.dataset.width === width));
+  };
+  const fit = () => {
+    const framed = document.body.classList.contains('phone') && innerWidth >= 500;
+    const scale = framed ? Math.min(1, (frame.clientWidth - 56) / 390, (frame.clientHeight - 56) / 844) : 1;
+    phoneBox.style.setProperty('--k', scale.toFixed(4));
+  };
+  try { if (sessionStorage.getItem(widthKey) === 'phone') setWidth('phone'); } catch (e) { /* 默认跟随窗口宽度 */ }
+  new ResizeObserver(fit).observe(frame);
+  widthButtons.forEach(button => button.onclick = () => {
+    setWidth(button.dataset.width); fit();
+    try { sessionStorage.setItem(widthKey, button.dataset.width); } catch (e) { /* 只切换当前页 */ }
+  });
+  toggle.onclick = () => toggle.setAttribute('aria-expanded', preview.classList.toggle('open'));
+  preview.hidden = false;
+}
 app.classList.toggle('narrow', app.clientWidth < 700);
-$('proto-t').onclick = () => { const o = $('proto').classList.toggle('open'); $('proto-t').setAttribute('aria-expanded', o); };
 
 /* ---------- 会话与身份 ---------- */
 const names = { ...DEFAULT_NAME };
