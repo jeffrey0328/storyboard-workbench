@@ -1,0 +1,39 @@
+{
+  "task_id": 403,
+  "cwd": "D:\\ProductDev\\storyboard-workbench",
+  "summary": {
+    "all_checks_passed": true,
+    "passed_criteria": [
+      1455
+    ],
+    "failed_criteria": [],
+    "uncovered_criteria": [],
+    "unknown_criteria": []
+  },
+  "checks": [
+    {
+      "status": "pass",
+      "reason": "",
+      "exit": 0,
+      "duration_sec": 1.1,
+      "output_tail": "OK: name",
+      "name": "自助改名：查重、意见作者同步、授权不变",
+      "type": "command",
+      "criteria": [
+        1455
+      ]
+    },
+    {
+      "status": "pass",
+      "reason": "",
+      "exit": 0,
+      "duration_sec": 1.5,
+      "output_tail": "OK: password",
+      "name": "自助改密：验旧、其他设备掉线、当前保持",
+      "type": "command",
+      "criteria": [
+        1455
+      ]
+    }
+  ]
+}

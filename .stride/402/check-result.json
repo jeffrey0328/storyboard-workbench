@@ -1,0 +1,40 @@
+{
+  "task_id": 402,
+  "cwd": "D:\\ProductDev\\storyboard-workbench",
+  "summary": {
+    "all_checks_passed": true,
+    "passed_criteria": [
+      1453,
+      1454
+    ],
+    "failed_criteria": [],
+    "uncovered_criteria": [],
+    "unknown_criteria": []
+  },
+  "checks": [
+    {
+      "status": "pass",
+      "reason": "",
+      "exit": 0,
+      "duration_sec": 1.2,
+      "output_tail": "OK: register",
+      "name": "开放注册与校验、会话、access 字段",
+      "type": "command",
+      "criteria": [
+        1453
+      ]
+    },
+    {
+      "status": "pass",
+      "reason": "",
+      "exit": 0,
+      "duration_sec": 1.2,
+      "output_tail": "OK: deny",
+      "name": "新账号默认不可见且他人可见范围不变",
+      "type": "command",
+      "criteria": [
+        1454
+      ]
+    }
+  ]
+}

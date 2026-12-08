@@ -54,6 +54,8 @@ INVITE_TTL = 7 * 86400
 # method + path pattern -> allowed roles; "*" is one segment, trailing "..." is one or more; first hit wins
 PERMISSIONS = [
     ("GET", ["api", "auth", "me"], ("owner", "invited", "agent")),
+    ("PATCH", ["api", "auth", "me"], ("owner", "invited")),
+    ("POST", ["api", "auth", "password"], ("owner", "invited")),
     ("GET", ["api", "edits"], ("owner", "invited", "agent")),
     ("GET", ["api", "edits", "*"], ("owner", "invited", "agent")),
     ("GET", ["media", "*", "..."], ("owner", "invited", "agent")),
@@ -171,6 +173,16 @@ class Store:
             "CREATE TABLE IF NOT EXISTS comment_cursors ("
             "token_hash TEXT PRIMARY KEY, last_id INTEGER NOT NULL DEFAULT 0, updated INTEGER)"
         )
+        # 旧数据文件夹升级：SQLite 的 ALTER 没有 IF NOT EXISTS，先查列再补。
+        user_cols = {row[1] for row in con.execute("PRAGMA table_info(users)")}
+        if "access" not in user_cols:
+            con.execute("ALTER TABLE users ADD COLUMN access TEXT NOT NULL DEFAULT 'all'")
+        if "origin" not in user_cols:
+            con.execute("ALTER TABLE users ADD COLUMN origin TEXT NOT NULL DEFAULT 'invite'")
+        con.execute(
+            "CREATE TABLE IF NOT EXISTS edit_grants ("
+            "user_id INTEGER NOT NULL, edit_id TEXT NOT NULL, PRIMARY KEY (user_id, edit_id))"
+        )
         con.commit()
         con.close()
 
@@ -273,7 +285,8 @@ class Handler(BaseHTTPRequestHandler):
         self.send_json(code, {"error": msg})
 
     def is_public(self, method, segs):
-        if method == "POST" and segs in (["api", "auth", "login"], ["api", "auth", "logout"]):
+        if method == "POST" and segs in (["api", "auth", "login"], ["api", "auth", "logout"],
+                                         ["api", "auth", "register"]):
             return True
         if segs[:2] == ["api", "invites"]:
             if method == "GET" and len(segs) == 3:
@@ -356,7 +369,7 @@ class Handler(BaseHTTPRequestHandler):
         con = self.store.connect()
         try:
             row = con.execute(
-                "SELECT id, name, role, pw_hash FROM users WHERE name = ?", (name,)
+                "SELECT id, name, role, pw_hash, access FROM users WHERE name = ?", (name,)
             ).fetchone()
             if row is None or not verify_password(row[3], password):
                 return self.send_json(401, {"error": "名字或密码不对"})
@@ -365,7 +378,7 @@ class Handler(BaseHTTPRequestHandler):
             con.commit()
         finally:
             con.close()
-        return self.send_json(200, {"user": {"name": row[1], "role": row[2]}},
+        return self.send_json(200, {"user": {"name": row[1], "role": row[2], "access": row[4]}},
                               [("Set-Cookie", self.session_cookie(token))])
 
     def auth_logout(self):
@@ -380,9 +393,107 @@ class Handler(BaseHTTPRequestHandler):
         return self.send_json(200, {"ok": True},
                               [("Set-Cookie", self.session_cookie("", 0))])
 
+    def auth_register(self):
+        payload = self.read_json_body()
+        name = str(payload.get("name") or "").strip()
+        password = payload.get("password")
+        password = password if isinstance(password, str) else ""
+        if not name:
+            return self.send_json(400, {"error": "请填显示名和密码"})
+        if len(password) < 8:
+            return self.send_json(400, {"error": "密码至少 8 位"})
+        con = self.store.connect()
+        try:
+            if con.execute("SELECT 1 FROM users WHERE name = ?", (name,)).fetchone():
+                return self.send_json(400, {"error": "这个名字已经有人用了"})
+            now = int(time.time())
+            cur = con.execute(
+                "INSERT INTO users (name, role, pw_hash, created, access, origin)"
+                " VALUES (?, 'invited', ?, ?, 'listed', 'register')",
+                (name, hash_password(password), now),
+            )
+            session_token = self.create_session(con, cur.lastrowid, now)
+            con.commit()
+        except sqlite3.IntegrityError:
+            con.rollback()
+            return self.send_json(400, {"error": "这个名字已经有人用了"})
+        finally:
+            con.close()
+        return self.send_json(200, {"user": {"name": name, "role": "invited", "access": "listed"}},
+                              [("Set-Cookie", self.session_cookie(session_token))])
+
     def auth_me(self):
+        identity = self.identity
+        if identity["role"] in ("owner", "agent"):
+            access = "all"
+        else:
+            con = self.store.connect()
+            try:
+                row = con.execute("SELECT access FROM users WHERE id = ?",
+                                  (identity.get("user_id"),)).fetchone()
+            finally:
+                con.close()
+            access = row[0] if row else "listed"
         return self.send_json(200, {"user": {
-            "name": self.identity["name"], "role": self.identity["role"]}})
+            "name": identity["name"], "role": identity["role"], "access": access}})
+
+    def auth_rename(self):
+        identity = self.identity
+        payload = self.read_json_body()
+        name = str(payload.get("name") or "").strip()
+        if not name:
+            return self.send_json(400, {"error": "请填显示名"})
+        con = self.store.connect()
+        try:
+            if con.execute("SELECT 1 FROM users WHERE name = ? AND id != ?",
+                           (name, identity["user_id"])).fetchone():
+                return self.send_json(400, {"error": "这个名字已经有人用了"})
+            con.execute("UPDATE users SET name = ? WHERE id = ?",
+                        (name, identity["user_id"]))
+            con.execute("UPDATE comments SET author = ? WHERE user_id = ?",
+                        (name, identity["user_id"]))
+            con.commit()
+        except sqlite3.IntegrityError:
+            con.rollback()
+            return self.send_json(400, {"error": "这个名字已经有人用了"})
+        finally:
+            con.close()
+        if identity["role"] in ("owner", "agent"):
+            access = "all"
+        else:
+            con = self.store.connect()
+            try:
+                row = con.execute("SELECT access FROM users WHERE id = ?",
+                                  (identity["user_id"],)).fetchone()
+            finally:
+                con.close()
+            access = row[0] if row else "listed"
+        return self.send_json(200, {"user": {
+            "name": name, "role": identity["role"], "access": access}})
+
+    def auth_password(self):
+        identity = self.identity
+        payload = self.read_json_body()
+        old_password = payload.get("old_password")
+        new_password = payload.get("new_password")
+        if not isinstance(old_password, str) or not isinstance(new_password, str):
+            return self.send_json(400, {"error": "请输入旧密码和新密码"})
+        if len(new_password) < 8:
+            return self.send_json(400, {"error": "密码至少 8 位"})
+        con = self.store.connect()
+        try:
+            row = con.execute("SELECT pw_hash FROM users WHERE id = ?",
+                              (identity["user_id"],)).fetchone()
+            if row is None or not verify_password(row[0], old_password):
+                return self.send_json(400, {"error": "旧密码不对"})
+            con.execute("UPDATE users SET pw_hash = ? WHERE id = ?",
+                        (hash_password(new_password), identity["user_id"]))
+            con.execute("DELETE FROM sessions WHERE user_id = ? AND token_hash != ?",
+                        (identity["user_id"], token_hash(self.get_cookie(SESSION_COOKIE))))
+            con.commit()
+        finally:
+            con.close()
+        return self.send_json(200, {"ok": True})
 
     def invite_create(self):
         now = int(time.time())
@@ -461,7 +572,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json(400, {"error": "这个名字已经有人用了"})
         finally:
             con.close()
-        return self.send_json(200, {"user": {"name": name, "role": "invited"}},
+        return self.send_json(200, {"user": {"name": name, "role": "invited", "access": "all"}},
                               [("Set-Cookie", self.session_cookie(session_token))])
 
     def serve_page_file(self, name):
@@ -519,6 +630,10 @@ class Handler(BaseHTTPRequestHandler):
                 return self.auth_login()
             if segs == ["api", "auth", "logout"]:
                 return self.auth_logout()
+            if segs == ["api", "auth", "register"]:
+                return self.auth_register()
+            if segs == ["api", "auth", "password"]:
+                return self.auth_password()
             if segs == ["api", "invites"]:
                 return self.invite_create()
             if segs[:2] == ["api", "invites"] and len(segs) == 4 and segs[3] == "redeem":
@@ -542,6 +657,8 @@ class Handler(BaseHTTPRequestHandler):
         if not self.gate("PATCH"):
             return
         segs = self.path_segments()
+        if segs is not None and segs == ["api", "auth", "me"]:
+            return self.auth_rename()
         if segs is not None and segs[:2] == ["api", "edits"] and len(segs) == 3:
             return self.patch_edit_handler(segs[2])
         if segs is not None and segs[:2] == ["api", "edits"] and len(segs) == 5 and segs[3] == "comments":
@@ -567,11 +684,16 @@ class Handler(BaseHTTPRequestHandler):
     def list_edits(self):
         con = self.store.connect()
         try:
-            rows = con.execute(
-                "SELECT id, title, status, created, updated, pinned FROM edits"
-                " WHERE archived = 0"
-                " ORDER BY pinned DESC, updated DESC, id ASC"
-            ).fetchall()
+            sql = "SELECT id, title, status, created, updated, pinned FROM edits WHERE archived = 0"
+            params = []
+            identity = self.identity or {}
+            if identity.get("role") not in ("owner", "agent"):
+                user_id = identity.get("user_id")
+                row = con.execute("SELECT access FROM users WHERE id = ?", (user_id,)).fetchone()
+                if row and row[0] == "listed":
+                    sql += " AND id IN (SELECT edit_id FROM edit_grants WHERE user_id = ?)"
+                    params.append(user_id)
+            rows = con.execute(sql + " ORDER BY pinned DESC, updated DESC, id ASC", params).fetchall()
         finally:
             con.close()
         edits = []
@@ -591,7 +713,33 @@ class Handler(BaseHTTPRequestHandler):
             })
         return self.send_json(200, {"edits": edits})
 
+    def can_see_edit(self, edit_id):
+        """主人和 Agent 总能看见；其余按 users.access：all 全见，listed 只见按剪辑授权的。"""
+        identity = self.identity or {}
+        if identity.get("role") in ("owner", "agent"):
+            return True
+        user_id = identity.get("user_id")
+        con = self.store.connect()
+        try:
+            row = con.execute("SELECT access FROM users WHERE id = ?", (user_id,)).fetchone()
+            if row and row[0] == "all":
+                return True
+            return con.execute(
+                "SELECT 1 FROM edit_grants WHERE user_id = ? AND edit_id = ?",
+                (user_id, edit_id),
+            ).fetchone() is not None
+        finally:
+            con.close()
+
+    def guard_edit(self, edit_id):
+        if not self.can_see_edit(edit_id):
+            self.reject(403, "没有权限查看这条剪辑")
+            return False
+        return True
+
     def get_edit(self, edit_id):
+        if not self.guard_edit(edit_id):
+            return
         con = self.store.connect()
         try:
             row = con.execute(
@@ -824,6 +972,8 @@ class Handler(BaseHTTPRequestHandler):
         if not self.edit_exists(edit_id):
             self.send_json(404, {"error": "找不到这条剪辑"})
             return False
+        if not self.guard_edit(edit_id):
+            return False
         return True
 
     def comment_post(self, edit_id):
@@ -906,6 +1056,8 @@ class Handler(BaseHTTPRequestHandler):
         return self.send_json(200, {"sent": len(ids), "comments": [comment_obj(r) for r in rows]})
 
     def comment_list(self, edit_id):
+        if not self.guard_edit(edit_id):
+            return
         if not self.check_edit_for_comment(edit_id):
             return
         uid = (self.identity or {}).get("user_id")
@@ -1117,6 +1269,8 @@ class Handler(BaseHTTPRequestHandler):
         return self.send_json(200, {"ok": True, "size": written})
 
     def get_media(self, edit_id, segments):
+        if not self.guard_edit(edit_id):
+            return
         target = self.store.safe_media_path(edit_id, segments)
         if target is None or not os.path.isfile(target):
             return self.send_json(404, {"error": "找不到"})
