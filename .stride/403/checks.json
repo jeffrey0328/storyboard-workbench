@@ -1,0 +1,9 @@
+{
+  "task_id": 403,
+  "cwd": "../..",
+  "criteria_ids": [1455],
+  "checks": [
+    {"name": "自助改名：查重、意见作者同步、授权不变", "type": "command", "run": "python .stride/toolbox/check_account.py name", "timeout_sec": 180, "criteria": [1455]},
+    {"name": "自助改密：验旧、其他设备掉线、当前保持", "type": "command", "run": "python .stride/toolbox/check_account.py password", "timeout_sec": 180, "criteria": [1455]}
+  ]
+}

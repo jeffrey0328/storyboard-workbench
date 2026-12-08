@@ -9,12 +9,14 @@ The workbench is built one stage at a time. A stage is done when its check passe
 | 2. Server, sign-in and roles | A small server behind the page: login screen (dark, with the fly-in motion after sign-in), invitation link with self-set password, owner and invited roles (owner edits, invited people view and write notes), a "send notes" button and the side-panel callback that deliver notes to the agent, per-note handling state, a submit-for-review flow (resubmit, approve, ask for changes), shot status marks, and library housekeeping in the page (new edit, rename, pin, archive) | An invited person signs in from a link, can view and send notes but not edit; a note written in the side panel reaches the agent at once and shows its handling state; resubmitting and approving change the edit's status; the owner can create, rename, pin and archive edits |
 | 3. Edit shots in the page | Drag shot blocks and edges on the timeline, type start and end seconds on cards, reorder with buttons, add and remove shots; changes save automatically; undo | A change made in the page survives a reload and updates the edit's data; timeline and cards agree |
 | 4. Long edits | Handle 10-minute edits with dozens of shots: search, jump list, lazy loading of frames | A 10-minute edit stays responsive |
+| 5. Accounts and settings (decided 2026-12-06) | Open registration with owner authorization per edit (grant-all shortcut), self-service name and password change, owner user management (list, remove, revoke invites), a settings page reached from the avatar menu | A stranger registers and sees nothing until the owner checks edits for them; someone granted only some edits never sees later additions; the owner manages users from settings; anyone can change their own name and password |
+| 6. Installable app and offline (decided 2026-12-06) | The online site installs to desktop and phone home screens with silent updates; watched edits (video, frames, shot data, notes) cache on the device for offline read-only viewing; cache management in settings | The installed app opens offline and plays a previously watched edit; a new deployment is picked up silently on next open; another account never sees the first account's cache; pinned edits survive automatic cleanup |
 
 Dropped on 2026-12-02: live preview in the browser and the render bridge. Rendering stays in conversation with the agent.
 
 ## Open questions
 
-Stages 2 and 3 were decided on 2026-12-02 (`docs/usage-and-ui.md` § Decided before the split). Stage 4 is deferred and not discussed yet.
+Stages 2 and 3 were decided on 2026-12-02 (`docs/usage-and-ui.md` § Decided before the split). Stage 4 is deferred and not discussed yet. Stages 5 and 6 were decided on 2026-12-06 (`docs/usage-and-ui.md` § Decided for accounts, settings and the installable app); stage 3's deferred parts (drag, reorder, add/remove shots, shot status marks) stay deferred.
 
 ## Edit data
 

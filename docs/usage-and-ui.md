@@ -49,7 +49,7 @@ Result of the alignment interview on 2026-12-02, updated with the 2026-12-06 dec
 
 - Purpose: several people use one workbench hosted online.
 - Roles: the owner can create, archive and review edits. Invited people can view, audition sounds and write notes. The agent changes shot times through MCP.
-- Joining: the owner sends an invitation link and the invitee sets their own password.
+- Joining: the owner sends an invitation link and the invitee sets their own password. From 2026-12-06 also open registration with owner authorization per edit (D9–D10 below).
 - Hosting and footage: decided, see D1 below.
 
 ## Decided before the split (2026-12-02)
@@ -74,6 +74,29 @@ Settled by the agent (technical):
 - T5 Accounts: the owner account is created by a server command. Invite links are single-use and expire after 7 days; the invitee sets a display name and password; passwords are hashed with scrypt; sign-in is an HttpOnly cookie for 30 days. Roles: owner and invited (abilities as in "Sign-in and hosting").
 - T6 Edit status: a new edit is 规划中; resubmitting sets 待审阅; the owner's approve sets 已通过, ask-for-changes sets 返工中. Only the owner approves or asks for changes.
 - T7 The status and date fields of Stage 1 (`status`, `created`, `updated`) carry over as edit metadata on the server.
+
+## Decided for accounts, settings and the installable app (2026-12-06)
+
+The user's answers:
+
+- D9 Registration: open to anyone with a name and password; a new account sees no edits until the owner grants access. Existing invited accounts keep full visibility.
+- D10 Authorization granularity: per-edit checkboxes, plus a grant-all shortcut. Someone granted only some edits does not see edits added later; someone granted all does.
+- D11 Settings page: self-service name and password change for everyone; owner-only user management (list users, remove users, revoke unused invites, authorize). Cache management comes with the offline feature. No appearance or motion settings.
+- D12 The online site becomes an installable app on desktop and phone (manifest, service worker, icons). The offline prototype opened from disk stays as it is; it cannot be installed.
+- D13 Offline scope: edits the signed-in user has watched (video, frames, shot data, notes) are cached on the device and can be reopened offline, read-only. Writing offline is out of scope; the page shows a needs-network hint.
+- D14 Updates: silent. An installed app picks up a new deployment automatically on next open; no prompt.
+
+Settled by the agent (technical):
+
+- T8 Access model: `users` gains `access` (`all` | `listed`, default `all`) and `origin` (`invite` | `register`); a new `edit_grants(user_id, edit_id)` table holds per-edit grants. Registration creates role `invited`, `origin=register`, `access=listed`. Owner, existing invited rows and agent tokens keep full access. Grant-all sets `access=all`; revoking all sets `access=listed` and clears that user's grant rows. Every edit read path (list, single read, media, comments read/write) enforces visibility; ungranted access is 403 「没有权限查看这条剪辑」. `login`/`redeem`/`me` responses gain an `access` field.
+- T9 Registration endpoint `POST /api/auth/register` is public like login; same validation and Chinese errors as invite redeem (name unique, password at least 8, scrypt hash, 30-day session cookie).
+- T10 Removing a user deletes the account and its sessions and grants immediately; comments stay with the author name. Revoking an invite marks it unusable (410 「邀请链接已失效」); used invites are unaffected.
+- T11 Name change re-checks uniqueness and updates the author name on the user's comments; password change verifies the old password, revokes other sessions and keeps the current one. Grants follow the account id.
+- T12 App shell: web app manifest plus icons from the approved design (192/512 and apple-touch-icon); a service worker precaches pages, styles, scripts and sounds; silent update by immediate activation of a new worker; API responses are never cached (network only); offline opens the shell with an offline indicator.
+- T13 Media cache: cache-on-view into a per-user cache namespace (video, frames, edit and notes snapshots); whole files stored, range requests synthesized from the cached file; LRU eviction under a storage cap, pinned edits exempt; caches are never served across accounts.
+- T14 Cache management lives in settings: cached edits with sizes and cache time, pin, clear one, clear all, usage against the cap.
+- T15 Entries: register link on the login page; settings and (when the browser offers install) install-app items in the avatar menu; iOS shows the share-then-add-to-home-screen hint.
+- T16 Deployment reuses the existing server setup (same host, subdomain, auto-start); the move-by-copy instructions stay valid.
 
 ## Still open
 
