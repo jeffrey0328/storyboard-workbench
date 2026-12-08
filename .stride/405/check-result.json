@@ -1,0 +1,52 @@
+{
+  "task_id": 405,
+  "cwd": "D:\\ProductDev\\storyboard-workbench",
+  "summary": {
+    "all_checks_passed": true,
+    "passed_criteria": [
+      1458,
+      1459
+    ],
+    "failed_criteria": [],
+    "uncovered_criteria": [],
+    "unknown_criteria": []
+  },
+  "checks": [
+    {
+      "status": "pass",
+      "reason": "",
+      "exit": 0,
+      "duration_sec": 1.2,
+      "output_tail": "OK: list",
+      "name": "我的受邀者列表与可见范围",
+      "type": "command",
+      "criteria": [
+        1459
+      ]
+    },
+    {
+      "status": "pass",
+      "reason": "",
+      "exit": 0,
+      "duration_sec": 1.3,
+      "output_tail": "OK: remove",
+      "name": "移除受邀者：掉线、意见保留、越界拒绝",
+      "type": "command",
+      "criteria": [
+        1459
+      ]
+    },
+    {
+      "status": "pass",
+      "reason": "",
+      "exit": 0,
+      "duration_sec": 1.2,
+      "output_tail": "OK: revoke",
+      "name": "邀请作废与已使用保护",
+      "type": "command",
+      "criteria": [
+        1458
+      ]
+    }
+  ]
+}

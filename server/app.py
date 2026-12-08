@@ -62,7 +62,10 @@ PERMISSIONS = [
     ("PUT", ["api", "edits", "*", "data"], ("owner", "agent")),
     ("PUT", ["api", "edits", "*", "media", "..."], ("owner", "agent")),
     ("POST", ["api", "invites"], ("owner",)),
+    ("GET", ["api", "invitees"], ("owner",)),
     ("PATCH", ["api", "invitees", "*"], ("owner",)),
+    ("DELETE", ["api", "invitees", "*"], ("owner",)),
+    ("POST", ["api", "invites", "*", "revoke"], ("owner",)),
     ("POST", ["api", "edits"], ("owner", "agent")),
     ("PATCH", ["api", "edits", "*"], ("owner",)),
     ("POST", ["api", "edits", "*", "restore"], ("owner", "agent")),
@@ -188,6 +191,9 @@ class Store:
         token_cols = {row[1] for row in con.execute("PRAGMA table_info(agent_tokens)")}
         if "owner_id" not in token_cols:
             con.execute("ALTER TABLE agent_tokens ADD COLUMN owner_id INTEGER")
+        invite_cols = {row[1] for row in con.execute("PRAGMA table_info(invites)")}
+        if "revoked" not in invite_cols:
+            con.execute("ALTER TABLE invites ADD COLUMN revoked INTEGER")
         con.execute(
             "CREATE TABLE IF NOT EXISTS edit_grants ("
             "user_id INTEGER NOT NULL, edit_id TEXT NOT NULL, PRIMARY KEY (user_id, edit_id))"
@@ -549,7 +555,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def invite_lookup(self, con, token):
         return con.execute(
-            "SELECT used, expires, created_by FROM invites WHERE token_hash = ?",
+            "SELECT used, expires, created_by, revoked FROM invites WHERE token_hash = ?",
             (token_hash(token),)
         ).fetchone()
 
@@ -563,6 +569,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json(404, {"error": "邀请链接不存在"})
         if row[0] is not None:
             return self.send_json(410, {"error": "邀请链接已被使用"})
+        if row[3] is not None:
+            return self.send_json(410, {"error": "邀请链接已失效"})
         if row[1] <= int(time.time()):
             return self.send_json(410, {"error": "邀请链接已过期"})
         return self.send_json(200, {"valid": True})
@@ -586,6 +594,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json(404, {"error": "邀请链接不存在"})
             if row[0] is not None:
                 return self.send_json(410, {"error": "邀请链接已被使用"})
+            if row[3] is not None:
+                return self.send_json(410, {"error": "邀请链接已失效"})
             now = int(time.time())
             if row[1] <= now:
                 return self.send_json(410, {"error": "邀请链接已过期"})
@@ -659,6 +669,78 @@ class Handler(BaseHTTPRequestHandler):
             con.close()
         return self.send_json(200, {"ok": True, "edits": selected})
 
+    def invitees_list(self):
+        """主人看自己的受邀者：名字、创建时间、可见范围与各自可见的剪辑。"""
+        uid = (self.identity or {}).get("user_id")
+        con = self.store.connect()
+        try:
+            rows = con.execute(
+                "SELECT id, name, created, access FROM users WHERE inviter_id = ?"
+                " ORDER BY created",
+                (uid,),
+            ).fetchall()
+            invitees = []
+            for user_id, name, created, access in rows:
+                if access == "listed":
+                    edits = con.execute(
+                        "SELECT edits.id, edits.title FROM edit_grants"
+                        " JOIN edits ON edits.id = edit_grants.edit_id"
+                        " WHERE edit_grants.user_id = ? AND edits.archived = 0"
+                        " ORDER BY edits.id",
+                        (user_id,),
+                    ).fetchall()
+                else:
+                    edits = con.execute(
+                        "SELECT id, title FROM edits WHERE owner_id = ? AND archived = 0"
+                        " ORDER BY id",
+                        (uid,),
+                    ).fetchall()
+                invitees.append({
+                    "id": user_id, "name": name, "created": created, "access": access,
+                    "edits": [{"id": e[0], "title": e[1]} for e in edits],
+                })
+        finally:
+            con.close()
+        return self.send_json(200, {"invitees": invitees})
+
+    def invitee_remove(self, uid_raw):
+        """移除本人的一位受邀者：删账号与会话，历史意见保留（作者名已冗余存储）。"""
+        try:
+            target = int(str(uid_raw))
+        except ValueError:
+            return self.send_json(404, {"error": "找不到这个受邀者"})
+        con = self.store.connect()
+        try:
+            row = con.execute("SELECT inviter_id FROM users WHERE id = ?",
+                              (target,)).fetchone()
+            if row is None or row[0] != (self.identity or {}).get("user_id"):
+                return self.send_json(404, {"error": "找不到这个受邀者"})
+            con.execute("DELETE FROM sessions WHERE user_id = ?", (target,))
+            con.execute("DELETE FROM edit_grants WHERE user_id = ?", (target,))
+            con.execute("DELETE FROM users WHERE id = ?", (target,))
+            con.commit()
+        finally:
+            con.close()
+        return self.send_json(200, {"ok": True})
+
+    def invite_revoke(self, token):
+        """作废本人尚未使用的邀请链接：已作废的重复作废照常成功，已使用的不许作废。"""
+        uid = (self.identity or {}).get("user_id")
+        con = self.store.connect()
+        try:
+            row = self.invite_lookup(con, token)
+            if row is None or row[2] != uid:
+                return self.send_json(404, {"error": "找不到这条邀请"})
+            if row[0] is not None:
+                return self.send_json(400, {"error": "邀请链接已被使用"})
+            if row[3] is None:
+                con.execute("UPDATE invites SET revoked = ? WHERE token_hash = ?",
+                            (int(time.time()), token_hash(token)))
+                con.commit()
+        finally:
+            con.close()
+        return self.send_json(200, {"ok": True})
+
     def serve_page_file(self, name):
         try:
             with open(os.path.join(PAGE_ROOT, name), "rb") as source:
@@ -688,6 +770,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.comments_wait()
         if segs is not None and segs[:2] == ["api", "invites"] and len(segs) == 3:
             return self.invite_status(segs[2])
+        if segs is not None and segs == ["api", "invitees"]:
+            return self.invitees_list()
         if segs is not None and segs[:2] == ["api", "edits"]:
             if len(segs) == 2:
                 return self.list_edits()
@@ -722,6 +806,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.invite_create()
             if segs[:2] == ["api", "invites"] and len(segs) == 4 and segs[3] == "redeem":
                 return self.invite_redeem(segs[2])
+            if segs[:2] == ["api", "invites"] and len(segs) == 4 and segs[3] == "revoke":
+                return self.invite_revoke(segs[2])
             if segs == ["api", "edits"]:
                 return self.create_edit()
             if segs[:2] == ["api", "edits"] and len(segs) == 4 and segs[3] == "restore":
@@ -749,6 +835,14 @@ class Handler(BaseHTTPRequestHandler):
             return self.patch_edit_handler(segs[2])
         if segs is not None and segs[:2] == ["api", "edits"] and len(segs) == 5 and segs[3] == "comments":
             return self.comment_patch(segs[2], segs[4])
+        return self.send_json(404, {"error": "找不到"})
+
+    def do_DELETE(self):
+        if not self.gate("DELETE"):
+            return
+        segs = self.path_segments()
+        if segs is not None and segs[:2] == ["api", "invitees"] and len(segs) == 3:
+            return self.invitee_remove(segs[2])
         return self.send_json(404, {"error": "找不到"})
 
     def do_PUT(self):
