@@ -7,7 +7,7 @@ const E = window.E = { edit: null, shots: [], notes: {}, drafts: {}, stack: [], 
 const r1 = x => Math.round(x * 10) / 10;
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const pct = t => (t / D * 100) + '%';
-const canEdit = () => window.S.role === 'owner' && !app.classList.contains('narrow');
+const canEdit = () => E.edit && E.edit.owner === window.S.role && !app.classList.contains('narrow');
 const copy = o => JSON.parse(JSON.stringify(o));
 
 /* ---------- 改动：每次改之前存一份，供撤销 ---------- */
@@ -58,12 +58,14 @@ window.openEditor = e => {
   E.edit = e; E.status = e.status; E.shots = copy(P.shots);
   if (!e.shots) E.shots = [Object.assign(copy(P.shots[0]), { s: 0, e: 6, title: '（等智能体补上）' })];
   E.notes = copy(P.notes); E.stack = []; E.t = 0; E.playing = false;
+  /* 被邀请进的剪辑：只读，主人能力只在自己的剪辑上 */
+  $('edit').classList.toggle('guest', e.owner !== window.S.role);
   $('ed-title').textContent = e.title; app.style.setProperty('--vr', window.ratioNum(e.ratio));
   $('undo').disabled = true; $('saved').textContent = window.isOffline && window.isOffline() ? '离线中：只能看和试听；改时间、写意见需要联网' : '改起止秒数在下面的卡片里做；改动自动保存，撤销只在打开期间有效';
   E.render(); window.renderStatus(); window.syncSplit();
   const ed = $(window.isNarrow() ? 'm-edit' : 'edit'); ed.classList.add('entering'); setTimeout(() => ed.classList.remove('entering'), 520);
   $('shots').scrollTop = 0; $('m-list').scrollLeft = 0; E.sel = E.shots[0].id; E.open = 0; E.draft = {}; document.querySelector('.em').classList.remove('wide');
 };
-document.addEventListener('rolechange', () => { if (E.edit) E.render(); });
+document.addEventListener('rolechange', () => { if (E.edit) { $('edit').classList.toggle('guest', E.edit.owner !== window.S.role); E.render(); window.renderStatus(); } });
 document.addEventListener('layoutchange', () => { if (E.edit) { E.render(); window.renderStatus(); } });
 })();

@@ -1,4 +1,6 @@
-# 任务 401 验证：无头 Edge（Playwright channel=msedge），电脑 1280 与手机 390 各走一遍主要流程。
+# 任务 401 验证（2026-12-08 主人模型返工）：无头 Edge（Playwright channel=msedge），
+# 电脑 1280 与手机 390 各走一遍：注册即主人→空首页→新建（新建在电脑版，手机按定版规矩只引导）；
+# 设置→我的受邀者→生成邀请勾选→追加/收回→兑换→移除→作废；离线与安装入口照旧。
 # 用法：python .stride/401/verify.py  （先起本地静态服务：python -m http.server 8401 --directory .stride/401）
 import pathlib, sys
 from playwright.sync_api import sync_playwright
@@ -76,11 +78,17 @@ def run():
                 page.click('#m-back' if mobile else '#back')
                 page.wait_for_timeout(700)
 
-            # ---------- 注册（电脑+手机） ----------
+            def visible_text():
+                if mobile:
+                    return ' '.join(page.locator('.m-card').all_text_contents())
+                return ' '.join(page.locator('.cv:not(.gone)').all_text_contents())
+
+            # ---------- 注册即主人（电脑+手机） ----------
             REG = '#m-register' if mobile else '#register-form'
             page.click('#' + P + 'to-register')
             page.wait_for_timeout(200)
             check(tag + ' 注册表单可见', page.is_visible(REG))
+            check(tag + ' 注册文案是注册即主人', '你就是主人' in page.text_content(REG))
             page.fill('#' + P + 'rg-name', '阿青')  # 重名错误
             page.fill('#' + P + 'rg-1', 'abcd1234')
             page.click(REG + ' button[type=submit]')
@@ -95,11 +103,35 @@ def run():
             page.click(REG + ' button[type=submit]')
             page.wait_for_timeout(950)
             check(tag + ' 注册后进入首页', page.is_visible('#' + P + 'home'))
+            check(tag + ' 注册成功提示是主人', toast_has('你就是主人'))
             empty = page.text_content('#m-none' if mobile else '#empty') or ''
-            check(tag + ' 注册者未授权看不到剪辑', '还没有可见的剪辑' in empty, empty)
+            check(tag + ' 空首页是自己的空间', '这是你自己的剪辑空间' in empty, empty)
+            check(tag + ' 没有等待授权文案', '授权' not in empty and '等主人' not in empty)
+            if mobile:
+                check('m 空首页引导到电脑新建', '电脑上' in empty)
+                check('m 新主人首页没有别人的剪辑', page.locator('.m-card').count() == 0)
+            else:
+                check('d 空首页有新建引导按钮', page.is_visible('#empty-new'))
+                page.click('#empty-new')
+                page.wait_for_timeout(300)
+                page.fill('#dlg-in', '我的第一条剪辑')
+                page.click('#dlg button[type=submit]')
+                page.wait_for_timeout(500)
+                check('d 新建第一条成功', toast_has('已新建'))
+                check('d 新剪辑出现在首页', '我的第一条剪辑' in visible_text())
+                check('d 新主人只看到自己的剪辑', page.locator('.cv:not(.gone)').count() == 1)
+                check('d 看不到其他主人的剪辑', '口播：三个提效习惯' not in visible_text())
+                check('d 自己的剪辑不带受邀标记', '受邀' not in visible_text())
+            shot('newowner-home')
+            # 新主人的设置页：有自己的受邀者专区（起初为空）
+            open_settings()
+            check(tag + ' 新主人能看到受邀者专区', page.is_visible(box + ' .spanel.own'))
+            check(tag + ' 新主人还没有受邀者', '还没有邀请过人' in page.text_content(box + ' [data-slot=users]'))
+            check(tag + ' 新主人还没有邀请链接', '还没有邀请链接' in page.text_content(box + ' [data-slot=invites]'))
+            back_home()
+            proto_click('[data-role=owner]')
 
             # ---------- 主人身份 / 进设置 ----------
-            proto_click('[data-role=owner]')
             open_settings()
             check(tag + ' 设置页打开', page.is_visible(box))
 
@@ -142,36 +174,100 @@ def run():
             check(tag + ' 清理后占用更新', '1.07 GB' in page.text_content(box + ' .cap-used'))
             shot('settings')
 
-            # ---------- 主人专区 ----------
-            check(tag + ' 主人专区可见', page.is_visible(box + ' .spanel.own'))
-            check(tag + ' 账号列表三条', page.locator(box + ' [data-slot=users] .urow').count() == 3)
+            # ---------- 我的受邀者 ----------
+            check(tag + ' 受邀者专区可见', page.is_visible(box + ' .spanel.own'))
+            check(tag + ' 专区标题是我的受邀者', '我的受邀者' in page.text_content(box + ' .spanel.own'))
+            check(tag + ' 只列我邀请的人（一条）', page.locator(box + ' [data-slot=users] .urow').count() == 1)
             utext = page.text_content(box + ' [data-slot=users]')
-            check(tag + ' 账号有来源与可见范围', '受邀' in utext and '注册' in utext and '可见' in utext)
-            page.check(box + ' input[data-user=u3][data-edit=e1]')
-            check(tag + ' 按剪辑授权提示', toast_has('已授权'))
-            check(tag + ' 授权后可见范围更新', '勾选的 1 条' in page.text_content(box + ' [data-slot=users]'))
-            page.click(box + ' [data-act=grant-all][data-id=u3]')
-            check(tag + ' 一键全部可见', toast_has('全部可见'))
-            check(tag + ' 全部可见后勾选禁用', page.locator(box + ' input[data-user=u3]:disabled').count() > 0)
-            page.click(box + ' [data-act=grant-all][data-id=u3]')  # 收回全部
-            page.check(box + ' input[data-user=u3][data-edit=e1]')
-            page.click(box + ' [data-act=revoke]')
-            check(tag + ' 作废邀请链接', toast_has('已作废'))
-            check(tag + ' 作废后链接行变灰', page.locator(box + ' .irow.dead').count() >= 1)
-            # 受邀者看不到主人专区
+            check(tag + ' 受邀者与可见范围', '阿青' in utext and '受邀' in utext and '勾选的 3 条' in utext)
+            check(tag + ' 没有全局用户列表', '小周' not in utext and '老李' not in utext)
+            check(tag + ' 没有一键全部可见', page.locator(box + ' [data-act=grant-all]').count() == 0)
+            page.check(box + ' input[data-user=u2][data-edit=e4]')
+            check(tag + ' 追加可见剪辑提示', toast_has('已追加'))
+            check(tag + ' 追加后可见范围更新', '勾选的 4 条' in page.text_content(box + ' [data-slot=users]'))
+            page.uncheck(box + ' input[data-user=u2][data-edit=e4]')
+            check(tag + ' 收回可见剪辑提示', toast_has('已收回'))
+            check(tag + ' 收回后可见范围更新', '勾选的 3 条' in page.text_content(box + ' [data-slot=users]'))
+            # 受邀者看不到受邀者专区，也只看到被勾选的剪辑
             proto_click('[data-role=invited]')
             check(tag + ' 受邀者看不到主人专区', not page.is_visible(box + ' .spanel.own'))
+            back_home()
+            vt = visible_text()
+            check(tag + ' 受邀者看得到被勾选的剪辑', '口播：三个提效习惯' in vt)
+            check(tag + ' 受邀者看不到未勾选的剪辑', '周报短视频' not in vt)
+            check(tag + ' 受邀进的剪辑带来源标记', '受邀' in vt)
             proto_click('[data-role=owner]')
-            # 移除账号（确认框）
-            page.click(box + ' [data-act=rmuser][data-id=u3]')
+
+            # ---------- 生成邀请：勾选我的剪辑 ----------
+            open_menu()
+            page.click('#m-mk-invite' if mobile else '#mk-invite')
+            page.wait_for_timeout(350)
+            check(tag + ' 邀请勾选弹窗打开', page.is_visible('#pick-mask'))
+            check(tag + ' 只列我自己的剪辑', page.locator('#pick-list input[data-edit]').count() == 5)
+            check(tag + ' 弹窗里没有别人的剪辑', '访谈：老李的开场' not in page.text_content('#pick-list'))
+            page.click('#pick-go')
+            check(tag + ' 不勾选不能生成', '至少勾选一条' in (page.text_content('#pick-err') or ''))
+            page.check('#pick-list input[data-edit=e1]')
+            page.check('#pick-list input[data-edit=e2]')
+            shot('invite-pick')
+            page.click('#pick-go')
+            page.wait_for_timeout(350)
+            if mobile:
+                check('m 生成后提示勾选条数', toast_has('已生成') and toast_has('2 条'))
+            else:
+                check('d 邀请面板显示链接', page.is_visible('#invite') and '/invite/' in page.text_content('#inv-link'))
+                check('d 邀请面板显示勾选范围', '2 条' in page.text_content('#inv-scope'))
+            # 模拟受邀者打开链接：拿到的正是勾选的那两条
+            if mobile:
+                proto_click('#go-setpw')
+            else:
+                page.click('#inv-open')
+            page.wait_for_timeout(400)
+            SETPW = '#m-setpw' if mobile else '#setpw-form'
+            check(tag + ' 设密码页打开', page.is_visible(SETPW))
+            page.fill('#' + P + 'pw-1', 'Abcdef12')
+            page.fill('#' + P + 'pw-2', 'Abcdef12')
+            page.click(SETPW + ' button[type=submit]')
+            page.wait_for_timeout(950)
+            check(tag + ' 兑换后进入首页', page.is_visible('#' + P + 'home'))
+            n = page.locator('.m-card' if mobile else '.cv:not(.gone)').count()
+            check(tag + ' 受邀者只拿到勾选的两条', n == 2, str(n))
+            check(tag + ' 两条都是受邀来的', '受邀' in visible_text())
+            shot('invited-home')
+            proto_click('[data-role=owner]')
+
+            # ---------- 作废邀请链接 / 移除受邀者 ----------
+            open_settings()
+            itext = page.text_content(box + ' [data-slot=invites]')
+            check(tag + ' 邀请链接列出勾选内容', '勾选了 2 条' in itext)
+            page.click(box + ' [data-act=revoke][data-token=k7m2x9p4dq3w]')
+            check(tag + ' 作废邀请链接', toast_has('已作废'))
+            check(tag + ' 作废后链接行变灰', page.locator(box + ' .irow.dead').count() >= 1)
+            shot('invitees')
+            page.click(box + ' [data-act=rmuser][data-id=u2]')
             page.wait_for_timeout(300)
-            check(tag + ' 移除账号有确认框', page.is_visible('#mask'))
+            check(tag + ' 移除受邀者有确认框', page.is_visible('#mask') and '移除受邀者' in page.text_content('#dlg'))
             page.click('#dlg button[type=submit]')
             page.wait_for_timeout(300)
-            check(tag + ' 移除账号生效', page.locator(box + ' [data-slot=users] .urow').count() == 2)
+            check(tag + ' 移除受邀者生效', page.locator(box + ' [data-slot=users] .urow').count() == 0)
+            check(tag + ' 移除后回到空状态', '还没有邀请过人' in page.text_content(box + ' [data-slot=users]'))
+
+            # ---------- 被邀请进的剪辑：只读 ----------
+            back_home()
+            if not mobile:
+                page.fill('#q', '访谈')
+                page.wait_for_timeout(400)
+                check('d 受邀进的剪辑带来源标记', '受邀 · 老李' in visible_text())
+                page.click('.cv.cur')
+                page.wait_for_timeout(750)
+                check('d 打开别人的剪辑是只读', 'guest' in (page.get_attribute('#edit', 'class') or ''))
+                check('d 别人的剪辑没有审阅条', not page.is_visible('#rbar'))
+                check('d 别人的剪辑不能改时间', not page.locator('#shots .time input').first.is_visible())
+                back_from_edit()
+                page.fill('#q', '')
+                page.wait_for_timeout(400)
 
             # ---------- 回首页，打开剪辑（看过即缓存） ----------
-            back_home()
             open_first_card()
             check(tag + ' 分镜页打开', page.is_visible('#' + P + 'edit'))
             page.click('#m-vplay' if mobile else '#vplay')
@@ -189,13 +285,14 @@ def run():
             back_from_edit()
             proto_click('[data-net=offline]')
             check(tag + ' 首页离线提示条', page.is_visible('#' + P + 'home .netbar'))
+            exp = 2 if mobile else 3  # 电脑版此前打开过受邀进的「访谈」，也进了缓存
             if mobile:
                 cards_n = page.locator('.m-card').count()
-                check('m 离线首页只列已缓存', cards_n == 2, str(cards_n))
+                check('m 离线首页只列已缓存', cards_n == exp, str(cards_n))
                 check('m 离线标记', '离线可看' in page.text_content('.m-card'))
             else:
                 cards_n = page.locator('.cv:not(.gone)').count()
-                check('d 离线首页只列已缓存', cards_n == 2, str(cards_n))
+                check('d 离线首页只列已缓存', cards_n == exp, str(cards_n))
                 check('d 离线标记', '离线可看' in page.text_content('#stage'))
             shot('offline-home')
             open_first_card()

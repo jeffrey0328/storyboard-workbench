@@ -218,6 +218,8 @@ body.leave #edit:not(.off),body.leave #m-edit:not(.off){animation:flyout .3s eas
 .cv .st{margin-top:4px}
 #empty{position:absolute;left:0;right:0;top:45%;text-align:center;color:var(--muted);transition:opacity .4s;margin:0;pointer-events:none}
 #empty.hide{opacity:0}
+#empty .btn{pointer-events:auto;margin-top:12px}
+#empty.hide .btn{pointer-events:none}
 .nav{flex:none;margin-top:auto;display:flex;justify-content:center;align-items:center;gap:18px;padding:6px 0 18px}
 .nav button{width:38px;height:38px;border-radius:50%;background:none;border:0;color:var(--text);font-size:20px;line-height:1;transition:color .25s}
 .nav button:hover{color:var(--gold)}
@@ -564,6 +566,10 @@ mark{background:#f4c95d44;color:var(--gold);border-radius:3px}
 #app.narrow .netbar{padding:5px 18px;font-size:12px}
 /* 离线标记（首页卡片上的小标签） */
 .tag.off{border-color:var(--teal);color:var(--teal)}
+/* 来源小标记：被邀请进的剪辑标「受邀 · 谁」，自己的剪辑不加标 */
+.tag.inv{border-color:var(--teal);color:var(--teal)}
+/* 被邀请进的剪辑：分镜页只读，主人能力只在自己的剪辑上 */
+#edit.guest .own{display:none!important}
 
 /* ---------- 页面进出的滑动过渡（首页返回时沿用原型动效） ---------- */
 #home.entering,#m-home.entering{animation:slideinl .5s var(--ease) both}
@@ -608,7 +614,7 @@ mark{background:#f4c95d44;color:var(--gold);border-radius:3px}
 .ghost.danger:hover:not(:disabled){border-color:var(--red);color:var(--red)}
 .cempty{color:var(--muted);font-size:13px;padding:10px 2px}
 
-/* 主人专区：账号行 + 授权勾选 + 邀请链接行 */
+/* 我的受邀者：受邀者行 + 可见剪辑勾选 + 邀请链接行 */
 .ulist,.ilist{display:flex;flex-direction:column;gap:8px}
 .urow{background:#12151c;border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:8px;animation:rise .4s var(--ease) both}
 .utop{display:grid;grid-template-columns:36px minmax(0,1fr) auto;gap:12px;align-items:center}
@@ -659,6 +665,16 @@ mark{background:#f4c95d44;color:var(--gold);border-radius:3px}
 #m-settings .irow{grid-template-columns:minmax(0,1fr)}
 #m-settings .irow .ghost{min-height:44px;border-radius:12px}
 
+/* ---------- 生成邀请链接：勾选对方能看哪些剪辑（电脑与手机共用弹窗） ---------- */
+.pickcard{width:min(420px,92%)}
+.pickcard .sub{margin:0}
+.picklist{max-height:min(40vh,300px);overflow-y:auto;scrollbar-width:thin;padding:2px}
+.pickcard .row2{justify-content:flex-end}
+#app.narrow .picklist{grid-template-columns:1fr}
+#app.narrow .pickcard .gck{min-height:44px;font-size:14px}
+#app.narrow .pickcard .gck input{width:20px;height:20px}
+#app.narrow .pickcard .btn,#app.narrow .pickcard .ghost{min-height:48px;padding:0 20px;font-size:15px}
+
 /* ---------- 安装弹窗 / iPhone 引导 ---------- */
 .icard{align-items:center;text-align:center;width:min(360px,92%);gap:10px}
 .icard h3{margin:0;font-size:18px}
@@ -673,9 +689,11 @@ mark{background:#f4c95d44;color:var(--gold);border-radius:3px}
 
 /* 手机菜单里的安装/设置按钮沿用 m-menusheet 的 ghost m-big；隐藏规则走 .own */
 
-/* 设置页的主人专区不受「手机宽度隐藏改动类控件」规则影响：主人在手机上也要能管理授权；
-   受邀/注册身份仍然看不到（.role-invited .own 规则继续生效） */
+/* 设置页的「我的受邀者」不受「手机宽度隐藏改动类控件」规则影响：主人在手机上也要能管理邀请；
+   受邀身份仍然看不到（.role-invited .own 规则继续生效）；新注册的主人也是主人，能看到自己的受邀者 */
 #app.narrow.role-owner #m-settings .spanel.own{display:flex!important}
+/* 手机头像菜单里的「生成邀请链接」同理：主人在手机上也能生成邀请（勾选弹窗共用） */
+#app.narrow.role-owner #m-menu .own{display:block!important}
 </style>
 </head>
 <body>
@@ -685,7 +703,7 @@ mark{background:#f4c95d44;color:var(--gold);border-radius:3px}
     <button class="pb on" data-width="auto">电脑</button><button class="pb" data-width="phone">手机</button>
   </span>
   <span class="grp">身份
-    <button class="pb on" data-role="owner">主人</button><button class="pb" data-role="invited">受邀者</button><button class="pb" data-role="registered">注册者</button>
+    <button class="pb on" data-role="owner">主人</button><button class="pb" data-role="invited">受邀者</button><button class="pb" data-role="registered">新主人</button>
   </span>
   <span class="grp">网络
     <button class="pb on" data-net="online">在线</button><button class="pb" data-net="offline">断网</button>
@@ -722,7 +740,7 @@ mark{background:#f4c95d44;color:var(--gold);border-radius:3px}
       </form>
       <form id="register-form" autocomplete="off" hidden>
         <h2>注册</h2>
-        <p class="sub">只填名字和密码。注册后，主人给你授权哪些剪辑，你就能看哪些。</p>
+        <p class="sub">只填名字和密码。注册后你就是主人，有自己的剪辑空间，能新建、整理、审阅自己的剪辑。</p>
         <label>你的名字<input id="rg-name" autocomplete="username" aria-label="你的名字" placeholder="意见上会标出这个名字"></label>
         <label>设置密码<input id="rg-1" type="password" aria-label="设置密码" placeholder="至少 8 位"></label>
         <div class="meter" id="rg-meter"><i></i><i></i><i></i><i></i></div>
@@ -759,6 +777,7 @@ mark{background:#f4c95d44;color:var(--gold);border-radius:3px}
         <div class="invite" id="invite" hidden>
           <b>邀请链接已生成</b>
           <div class="link" id="inv-link"></div>
+          <p class="sub" id="inv-scope"></p>
           <p class="sub">只能用一次，7 天后过期。受邀的人自己设密码，只能看、试听和写意见。</p>
           <div class="row2"><button class="btn" id="inv-copy">复制链接</button><button class="ghost" id="inv-open">模拟打开这个链接</button><button class="ghost icon" id="inv-close" aria-label="关闭" title="关闭"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
         </div>
@@ -804,7 +823,7 @@ mark{background:#f4c95d44;color:var(--gold);border-radius:3px}
     </main>
   </section>
 
-  <!-- 设置页（电脑）：账号自助 + 缓存管理 + 主人专区；只有中间这一栏滚动 -->
+  <!-- 设置页（电脑）：账号自助 + 缓存管理 + 我的受邀者；只有中间这一栏滚动 -->
   <section id="settings" class="screen off" aria-label="设置">
     <header class="eh">
       <button class="back icon" id="set-back" aria-label="返回首页" title="返回首页"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10v9.5h13V10"/><path d="M10 19.5v-5h4v5"/></svg></button>
@@ -835,9 +854,9 @@ mark{background:#f4c95d44;color:var(--gold);border-radius:3px}
         <div class="row2"><button class="ghost cache-all" type="button">全部清理</button><span class="sub">标记「保留」的不会被自动清掉；手动清理不受限制</span></div>
       </section>
       <section class="spanel own">
-        <h2>主人专区</h2>
-        <p class="sub">管谁能看哪些剪辑。受邀的朋友默认全部可见；注册账号只看你勾选的，勾选后新加的剪辑不会自动给他。</p>
-        <h3>账号</h3>
+        <h2>我的受邀者</h2>
+        <p class="sub">只列出你邀请的人。生成邀请时勾选对方能看你的哪些剪辑，之后可以追加或收回。其他主人和你互不可见。</p>
+        <h3>受邀者</h3>
         <div class="ulist" data-slot="users"></div>
         <h3>邀请链接</h3>
         <div class="ilist" data-slot="invites"></div>
@@ -862,7 +881,7 @@ mark{background:#f4c95d44;color:var(--gold);border-radius:3px}
       </form>
       <form id="m-register" autocomplete="off" hidden>
         <h2>注册</h2>
-        <p class="sub">只填名字和密码。注册后，主人给你授权哪些剪辑，你就能看哪些。</p>
+        <p class="sub">只填名字和密码。注册后你就是主人，有自己的剪辑空间。</p>
         <label>你的名字<input id="m-rg-name" autocomplete="username" aria-label="你的名字" placeholder="意见上会标出这个名字"></label>
         <label>设置密码<input id="m-rg-1" type="password" aria-label="设置密码" placeholder="至少 8 位"></label>
         <div class="meter" id="m-rg-meter"><i></i><i></i><i></i><i></i></div>
@@ -935,9 +954,9 @@ mark{background:#f4c95d44;color:var(--gold);border-radius:3px}
         <p class="sub">看过的剪辑自动缓存；标记「保留」的不会被自动清掉</p>
       </section>
       <section class="spanel own">
-        <h2>主人专区</h2>
-        <p class="sub">受邀的朋友默认全部可见；注册账号只看你勾选的</p>
-        <h3>账号</h3>
+        <h2>我的受邀者</h2>
+        <p class="sub">只列出你邀请的人；可见剪辑能追加或收回</p>
+        <h3>受邀者</h3>
         <div class="ulist" data-slot="users"></div>
         <h3>邀请链接</h3>
         <div class="ilist" data-slot="invites"></div>
@@ -947,6 +966,17 @@ mark{background:#f4c95d44;color:var(--gold);border-radius:3px}
 
   <div class="mask" id="mask" hidden>
     <form class="dlg" id="dlg"><h3 id="dlg-t"></h3><input id="dlg-in" aria-label="名字"><div class="row2"><button class="btn" type="submit">确定</button><button class="ghost" type="button" id="dlg-x">取消</button></div></form>
+  </div>
+
+  <!-- 生成邀请链接：先勾选对方能看我的哪些剪辑（电脑与手机共用） -->
+  <div class="mask" id="pick-mask" hidden>
+    <div class="dlg pickcard">
+      <h3>生成邀请链接</h3>
+      <p class="sub">勾选对方能看你的哪些剪辑。生成后还能在设置里追加或收回。</p>
+      <div class="gcks picklist" id="pick-list"></div>
+      <p class="err" id="pick-err" role="alert"></p>
+      <div class="row2"><button class="btn" id="pick-go" type="button">生成链接</button><button class="ghost" id="pick-x" type="button">取消</button></div>
+    </div>
   </div>
 
   <!-- 安装应用（浏览器可安装时）：图标 + 说明 + 假安装 -->
@@ -980,23 +1010,27 @@ mark{background:#f4c95d44;color:var(--gold);border-radius:3px}
 
 <script>/* data.js */
 /* 假数据：原型不接后台，所有内容都是编的。
-   任务 401 扩展：账号与来源、按剪辑授权、每账号的缓存、邀请链接、缓存上限。 */
+   任务 401（2026-12-08 主人模型）：注册即主人，各有自己的剪辑空间；
+   邀请链接生成时勾选对方能看哪些剪辑，之后可追加或收回；主人之间互不可见。 */
 window.ratioNum = r => { const p = String(r || '16:9').split(':'); return p[0] / p[1]; };
 window.PROTO = {
-  me: { owner: { name: '主人（你）' }, invited: { name: '阿青（受邀者）' }, registered: { name: '小周（注册）' } },
+  me: { owner: { name: '主人（你）' }, invited: { name: '阿青（受邀者）' }, registered: { name: '小周（新主人）' } },
   /* 演示里的当前密码（改密码时要先对上它） */
   pw: { owner: '123456', invited: '123456', registered: '123456' },
   /* 账号：base 是显示名本体，name 是带身份后缀的完整显示名；
-     origin：受邀 invite / 注册 register；access：all 全部可见 / listed 只看勾选的 */
+     origin：受邀 invite / 注册 register / 主人 owner；inviter：邀请他的账号 id；
+     grants：被邀请进的剪辑 id（自己的剪辑不需要授权，按 edits.owner 认） */
   accounts: [
-    { id: 'u1', map: 'owner', base: '主人', name: '主人（你）', role: 'owner', origin: 'owner', access: 'all', grants: [] },
-    { id: 'u2', map: 'invited', base: '阿青', name: '阿青（受邀者）', role: 'invited', origin: 'invite', access: 'all', grants: [] },
-    { id: 'u3', map: 'registered', base: '小周', name: '小周（注册）', role: 'invited', origin: 'register', access: 'listed', grants: [] }
+    { id: 'u1', map: 'owner', base: '主人', name: '主人（你）', role: 'owner', origin: 'owner', grants: ['e7'] },
+    { id: 'u2', map: 'invited', base: '阿青', name: '阿青（受邀者）', role: 'invited', origin: 'invite', inviter: 'u1', grants: ['e1', 'e2', 'e3'] },
+    { id: 'u3', map: 'registered', base: '小周', name: '小周（新主人）', role: 'owner', origin: 'register', grants: [] },
+    /* 另一位主人：只用来演示「被邀请进的剪辑」，不出现在任何管理列表里 */
+    { id: 'u4', map: 'other', base: '老李', name: '老李（主人）', role: 'owner', origin: 'owner', grants: [] }
   ],
-  /* 邀请链接：未使用的能作废；已使用的不受影响 */
+  /* 邀请链接：生成时勾选了对方能看的剪辑；未使用的能作废，已使用的不受影响 */
   invites: [
-    { token: 'k7m2x9p4dq3w', created: '2 天前', days: 5, used: false, revoked: false },
-    { token: 'h3n8q2w5rt6y', created: '6 天前', days: 1, used: true, by: '阿青', revoked: false }
+    { token: 'k7m2x9p4dq3w', created: '2 天前', days: 5, used: false, revoked: false, inviter: 'u1', edits: ['e1', 'e2'] },
+    { token: 'h3n8q2w5rt6y', created: '6 天前', days: 1, used: true, by: '阿青', revoked: false, inviter: 'u1', edits: ['e1', 'e2', 'e3'] }
   ],
   /* 每个账号自己的缓存（看过的剪辑才缓存；互相看不到对方的缓存） */
   cache: {
@@ -1013,12 +1047,14 @@ window.PROTO = {
   },
   cap: 2048, /* 缓存上限 2 GB（MB） */
   edits: [
-    { id: 'e1', ratio: '16:9', title: '口播：三个提效习惯', status: '待审阅', shots: 8, dur: '1 分 00 秒', pinned: true, archived: false, hue: 205, updated: '今天' },
-    { id: 'e2', ratio: '9:16', title: '产品发布口播 第二版', status: '返工中', shots: 11, dur: '1 分 24 秒', pinned: false, archived: false, hue: 20, updated: '昨天' },
-    { id: 'e3', ratio: '1:1', title: '旅行记录：开场', status: '规划中', shots: 0, dur: '—', pinned: false, archived: false, hue: 150, updated: '本周' },
-    { id: 'e4', ratio: '4:5', title: '周报短视频', status: '已通过', shots: 6, dur: '0 分 48 秒', pinned: false, archived: false, hue: 280, updated: '上周' },
-    { id: 'e5', ratio: '3:4', title: '课程片头', status: '规划中', shots: 0, dur: '—', pinned: false, archived: false, hue: 45, updated: '上周' },
-    { id: 'e6', ratio: '16:9', title: '旧版访谈剪辑', status: '已通过', shots: 14, dur: '3 分 10 秒', pinned: false, archived: true, hue: 330, updated: '上月' }
+    /* owner：这条剪辑属于哪位主人（账号的 map）；e7 是老李的，邀请给了「主人（你）」 */
+    { id: 'e1', ratio: '16:9', title: '口播：三个提效习惯', status: '待审阅', shots: 8, dur: '1 分 00 秒', pinned: true, archived: false, hue: 205, updated: '今天', owner: 'owner' },
+    { id: 'e2', ratio: '9:16', title: '产品发布口播 第二版', status: '返工中', shots: 11, dur: '1 分 24 秒', pinned: false, archived: false, hue: 20, updated: '昨天', owner: 'owner' },
+    { id: 'e3', ratio: '1:1', title: '旅行记录：开场', status: '规划中', shots: 0, dur: '—', pinned: false, archived: false, hue: 150, updated: '本周', owner: 'owner' },
+    { id: 'e4', ratio: '4:5', title: '周报短视频', status: '已通过', shots: 6, dur: '0 分 48 秒', pinned: false, archived: false, hue: 280, updated: '上周', owner: 'owner' },
+    { id: 'e5', ratio: '3:4', title: '课程片头', status: '规划中', shots: 0, dur: '—', pinned: false, archived: false, hue: 45, updated: '上周', owner: 'owner' },
+    { id: 'e6', ratio: '16:9', title: '旧版访谈剪辑', status: '已通过', shots: 14, dur: '3 分 10 秒', pinned: false, archived: true, hue: 330, updated: '上月', owner: 'owner' },
+    { id: 'e7', ratio: '16:9', title: '访谈：老李的开场', status: '待审阅', shots: 5, dur: '0 分 40 秒', pinned: false, archived: false, hue: 120, updated: '昨天', owner: 'other' }
   ],
   total: 60,
   shots: [
@@ -1042,26 +1078,32 @@ window.PROTO = {
   }
 };
 
-/* ---------- 账号 / 授权 / 缓存 的公共读取口（各页共用） ---------- */
+/* ---------- 账号 / 可见性 / 缓存 的公共读取口（各页共用） ---------- */
 (function () {
   'use strict';
   const P = window.PROTO;
   const fire = n => document.dispatchEvent(new Event(n));
-  /* 当前身份对应的账号；注册身份被移除后再注册会重建 */
+  /* 当前身份对应的账号；注册身份被移除后再注册会重建（注册即主人） */
   window.accountOf = role => {
     let a = P.accounts.find(x => x.map === (role || (window.S && S.role) || 'owner'));
     if (!a && role === 'registered') {
-      a = { id: 'u' + Date.now(), map: 'registered', base: '小周', name: '小周（注册）', role: 'invited', origin: 'register', access: 'listed', grants: [] };
+      a = { id: 'u' + Date.now(), map: 'registered', base: '小周', name: '小周（新主人）', role: 'owner', origin: 'register', grants: [] };
       P.accounts.push(a);
     }
     return a;
   };
-  /* 这条剪辑当前身份能不能看：主人和受邀（全部）都能看；注册账号只看勾选的 */
+  /* 这条剪辑当前身份能不能看：自己的剪辑（owner 对上）＋被邀请进的（grants 里有）；
+     主人之间互不可见，没有「全部可见」 */
   window.editVisible = e => {
+    const role = (window.S && S.role) || 'owner';
+    if (e.owner === role) return true;
     const a = window.accountOf();
-    if (!a || a.access === 'all') return true;
-    return (a.grants || []).indexOf(e.id) >= 0;
+    return !!a && (a.grants || []).indexOf(e.id) >= 0;
   };
+  /* 我自己的剪辑（生成邀请、受邀者勾选都只列这些） */
+  window.ownEdits = () => P.edits.filter(e => e.owner === ((window.S && S.role) || 'owner') && !e.archived);
+  /* 这条剪辑是谁的（显示名本体），用于「受邀 · 某某」小标记 */
+  window.ownerNameOf = e => { const a = P.accounts.find(x => x.map === e.owner); return a ? a.base : '其他主人'; };
   window.cacheOf = role => P.cache[(role || (window.S && S.role) || 'owner')] || (P.cache[role || S.role] = []);
   window.isCached = id => window.cacheOf().some(c => c.id === id);
   window.cacheUsed = () => window.cacheOf().reduce((s, c) => s + c.size, 0);
@@ -1153,14 +1195,15 @@ document.querySelectorAll('[data-width]').forEach(b => b.onclick = () => {
 });
 $('proto-t').onclick = () => { const o = $('proto').classList.toggle('open'); $('proto-t').setAttribute('aria-expanded', o); };
 
-/* ---------- 身份：主人 / 受邀者 / 注册者 ---------- */
+/* ---------- 身份：主人 / 受邀者 / 新注册的主人（注册即主人） ---------- */
 function setRole(r) {
   S.role = r;
-  app.classList.toggle('role-owner', r === 'owner'); app.classList.toggle('role-invited', r !== 'owner');
+  const isOwner = r === 'owner' || r === 'registered';
+  app.classList.toggle('role-owner', isOwner); app.classList.toggle('role-invited', !isOwner);
   const name = P.me[r].name;
   $('av-ch').textContent = name[0]; $('mn-name').textContent = name; $('m-av-ch').textContent = name[0]; $('m-mn-name').textContent = name;
-  const rt = r === 'owner' ? '主人：能新建、改起止秒数、归档' : r === 'registered' ? '注册者：主人授权后才能看' : '受邀者：只能看、试听、写意见';
-  $('mn-role').textContent = rt; $('m-mn-role').textContent = r === 'owner' ? '主人（在手机上只看、试听、写意见）' : rt;
+  const rt = r === 'owner' ? '主人：能新建、整理、审阅自己的剪辑' : r === 'registered' ? '新注册的主人：这是你自己的剪辑空间' : '受邀者：只能看、试听、写意见';
+  $('mn-role').textContent = rt; $('m-mn-role').textContent = isOwner ? '主人（在手机上只看、试听、写意见）' : rt;
   document.querySelectorAll('[data-role]').forEach(x => x.classList.toggle('on', x.dataset.role === r));
   fire('rolechange');
 }
@@ -1227,17 +1270,18 @@ $('setpw-form').onsubmit = e => {
   if (!name) { er.textContent = '请填一个显示名，意见上会标出是谁写的。'; return; }
   if (p1.length < 8) { er.textContent = '密码至少 8 位。'; return; }
   if (p1 !== p2) { er.textContent = '两次输入的密码不一样。'; return; }
-  const a = window.accountOf('invited'); a.base = name; a.name = name + '（受邀者）';
-  P.me.invited.name = a.name;
+  const err = window.redeemInvite(name);
+  if (err) { er.textContent = err; return; }
+  er.textContent = '';
   enter('invited');
 };
-/* 注册：只填名字和密码；名字不能和已有账号重名；注册后默认看不到剪辑，等主人授权 */
+/* 注册：只填名字和密码；名字不能和已有账号重名；注册即成为主人，有自己的剪辑空间 */
 window.registerAccount = (name, p1) => {
   if (!name) return '请填一个名字，意见上会标出是谁写的。';
   if (P.accounts.some(a => a.base === name)) return '这个名字已经有人用了，换一个。';
   if (p1.length < 8) return '密码至少 8 位。';
   const a = window.accountOf('registered');
-  a.base = name; a.name = name + '（注册）'; a.origin = 'register'; a.access = 'listed'; a.grants = [];
+  a.base = name; a.name = name + '（新主人）'; a.role = 'owner'; a.origin = 'register'; a.grants = [];
   P.me.registered.name = a.name; P.pw.registered = p1;
   return null;
 };
@@ -1248,7 +1292,7 @@ $('register-form').onsubmit = e => {
   if (err) { er.textContent = err; return; }
   er.textContent = '';
   enter('registered');
-  window.toast('注册成功：主人给你授权后，这里就会出现剪辑');
+  window.toast('注册成功：你就是主人，这是你自己的剪辑空间');
 };
 
 /* ---------- 登录后：登录框缩成右上角头像，内容弹起 ---------- */
@@ -1284,21 +1328,73 @@ function enter(role) {
 }
 window.enter = enter;
 
-/* ---------- 头像菜单与邀请链接 ---------- */
+/* ---------- 头像菜单与邀请链接（生成时勾选对方能看哪些剪辑） ---------- */
 $('avatar').onclick = e => { e.stopPropagation(); $('invite').hidden = true; $('menu').hidden = !$('menu').hidden; };
-document.addEventListener('click', e => { if (!e.target.closest('.avwrap')) { $('menu').hidden = true; $('invite').hidden = true; } });
+document.addEventListener('click', e => { if (!e.target.closest('.avwrap') && !e.target.closest('#pick-mask')) { $('menu').hidden = true; $('invite').hidden = true; } });
 $('mn-settings').onclick = () => { $('menu').hidden = true; window.openSettings && window.openSettings(); };
-$('mk-invite').onclick = () => {
+
+/* 邀请勾选弹窗：电脑与手机共用；只列我自己的剪辑 */
+window.openInvitePicker = () => {
   if (!window.netGuard()) return;
-  const id = Array.from({ length: 12 }, () => 'abcdefghjkmnpqrstuvwxyz23456789'[Math.floor(Math.random() * 31)]).join('');
-  $('inv-link').textContent = 'https://workbench.example.com/invite/' + id;
-  P.invites.unshift({ token: id, created: '刚刚', days: 7, used: false, revoked: false });
-  document.dispatchEvent(new Event('inviteschange'));
-  $('menu').hidden = true; $('invite').hidden = false;
+  $('menu').hidden = true; $('m-menu').hidden = true; $('invite').hidden = true;
+  const mine = window.ownEdits(), list = $('pick-list');
+  $('pick-err').textContent = '';
+  if (!mine.length) {
+    list.innerHTML = '<p class="cempty">你还没有自己的剪辑。先新建一条，再邀请人来看。</p>';
+    $('pick-go').disabled = true;
+  } else {
+    $('pick-go').disabled = false;
+    list.innerHTML = mine.map(e => '<label class="gck"><input type="checkbox" data-edit="' + e.id + '" aria-label="让对方看 ' + e.title.replace(/"/g, '&quot;') + '"><span>' + e.title.replace(/&/g, '&amp;').replace(/</g, '&lt;') + '</span></label>').join('');
+  }
+  $('pick-mask').hidden = false;
 };
+function closePicker() { $('pick-mask').hidden = true; }
+$('pick-x').onclick = closePicker;
+$('pick-mask').addEventListener('click', e => { if (e.target === $('pick-mask')) closePicker(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closePicker(); });
+$('pick-go').onclick = () => {
+  const ids = Array.from($('pick-list').querySelectorAll('input:checked')).map(i => i.dataset.edit);
+  if (!ids.length) { $('pick-err').textContent = '至少勾选一条剪辑，对方才知道能看什么。'; return; }
+  const id = Array.from({ length: 12 }, () => 'abcdefghjkmnpqrstuvwxyz23456789'[Math.floor(Math.random() * 31)]).join('');
+  const me = window.accountOf();
+  P.invites.unshift({ token: id, created: '刚刚', days: 7, used: false, revoked: false, inviter: me ? me.id : 'u1', edits: ids });
+  document.dispatchEvent(new Event('inviteschange'));
+  closePicker();
+  const url = 'https://workbench.example.com/invite/' + id;
+  if (window.isNarrow()) {
+    try { navigator.clipboard.writeText(url); } catch (e) { /* 原型不强求 */ }
+    window.toast('邀请链接已生成并复制：对方能看你勾选的 ' + ids.length + ' 条剪辑');
+  } else {
+    $('inv-link').textContent = url;
+    $('inv-scope').textContent = '对方能看：勾选的 ' + ids.length + ' 条剪辑。之后可在设置里追加或收回。';
+    $('invite').dataset.token = id;
+    $('invite').hidden = false;
+  }
+};
+$('mk-invite').onclick = () => window.openInvitePicker();
 $('inv-copy').onclick = () => { try { navigator.clipboard.writeText($('inv-link').textContent); } catch (e) { /* 原型不强求 */ } toast('已复制邀请链接'); };
 $('inv-close').onclick = () => { $('invite').hidden = true; };
-$('inv-open').onclick = () => toAuth('setpw');
+$('inv-open').onclick = () => {
+  window.pendingInvite = $('invite').dataset.token || null;
+  const v = P.invites.find(x => x.token === window.pendingInvite);
+  if (v) {
+    const t = '主人邀请你一起看分镜：勾选的 ' + v.edits.length + ' 条剪辑。链接只能用一次，还剩 ' + v.days + ' 天有效。';
+    document.querySelectorAll('#setpw-form .sub,#m-setpw .sub').forEach(x => { x.textContent = t; });
+  }
+  toAuth('setpw');
+};
+/* 兑换邀请：受邀者拿到的正是链接里勾选的那几条剪辑 */
+window.redeemInvite = name => {
+  const v = P.invites.find(x => x.token === window.pendingInvite) || P.invites.find(x => !x.used && !x.revoked);
+  window.pendingInvite = null;
+  if (!v || v.used || v.revoked) return '这个邀请链接已失效，请让主人重新生成一个。';
+  v.used = true; v.by = name;
+  const a = window.accountOf('invited');
+  a.base = name; a.name = name + '（受邀者）'; a.inviter = v.inviter; a.grants = (v.edits || []).slice();
+  P.me.invited.name = a.name;
+  fire('grantschange'); fire('inviteschange');
+  return null;
+};
 
 setRole('owner');
 setMode('login');
@@ -1329,7 +1425,7 @@ function mkCard(e) {
   gear.addEventListener('pointerup', ev => ev.stopPropagation());
   gear.addEventListener('click', ev => { ev.stopPropagation(); const r = gear.getBoundingClientRect(); openMenu(e, r.left, r.bottom + 4); });
   gear.addEventListener('keydown', ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); ev.stopPropagation(); const r = gear.getBoundingClientRect(); openMenu(e, r.left, r.bottom + 4); } });
-  b.addEventListener('contextmenu', ev => { ev.preventDefault(); if (window.S.role === 'owner') openMenu(e, ev.clientX, ev.clientY); });
+  b.addEventListener('contextmenu', ev => { ev.preventDefault(); if (e.owner === window.S.role) openMenu(e, ev.clientX, ev.clientY); });
   b.onclick = () => { const l = visible(); if (l[H.cur] === e) openEdit(e); else { H.cur = l.indexOf(e); renderHome(); } };
   $('stage').appendChild(b); nodes.set(e.id, b); return b;
 }
@@ -1360,11 +1456,14 @@ function renderHome(reset) {
   if (reset) H.cur = 0;
   H.cur = Math.max(0, Math.min(H.cur, l.length - 1));
   const keep = new Set(l.map(e => e.id));
-  nodes.forEach((n, id) => { if (!keep.has(id)) { n.classList.add('gone'); } });
+  nodes.forEach((n, id) => { if (!keep.has(id)) { n.classList.add('gone'); n.classList.remove('cur'); } });
   l.forEach((e, i) => {
     const n = nodes.get(e.id) || mkCard(e), o = i - H.cur;
     const pic = n.querySelector('.pic'); pic.style.background = cover(e.hue); n.querySelector('.cover').style.setProperty('--r', window.ratioNum(e.ratio));
-    n.querySelector('.tags').innerHTML = (e.pinned ? '<span class="tag">置顶</span>' : '') + '<span class="tag gray">' + e.ratio + '</span>' + (window.isOffline && window.isOffline() ? '<span class="tag off">离线可看</span>' : '');
+    /* 来源小标记：自己的剪辑不加标；被邀请进的标「受邀 · 谁」 */
+    const src = e.owner !== window.S.role ? '<span class="tag inv">受邀 · ' + window.ownerNameOf(e) + '</span>' : '';
+    n.querySelector('.tags').innerHTML = (e.pinned ? '<span class="tag">置顶</span>' : '') + '<span class="tag gray">' + e.ratio + '</span>' + src + (window.isOffline && window.isOffline() ? '<span class="tag off">离线可看</span>' : '');
+    n.querySelector('.gear').hidden = e.owner !== window.S.role; /* 只能整理自己的剪辑 */
     n.querySelector('h3').textContent = e.title;
     n.querySelector('.sub').textContent = e.shots ? e.shots + ' 镜 · ' + e.dur + ' · ' + e.updated : '还没有镜头 · ' + e.updated;
     const st = n.querySelector('.st'); st.textContent = e.status; st.className = 'st s-' + e.status;
@@ -1378,9 +1477,19 @@ function renderHome(reset) {
   $('empty').classList.toggle('hide', l.length > 0);
   if (!l.length) {
     const a = window.accountOf();
-    $('empty').textContent = window.isOffline && window.isOffline() ? '离线中：没有已缓存的剪辑，联网看过之后才能离线看'
-      : (a && a.access === 'listed' && !(a.grants || []).length) ? '还没有可见的剪辑：等主人在设置里给你授权，这里就会出现'
-      : '没有符合的剪辑';
+    const isOwner = window.S.role === 'owner' || window.S.role === 'registered';
+    const noMine = !window.ownEdits().length && !(a && (a.grants || []).length);
+    if (window.isOffline && window.isOffline()) {
+      $('empty').textContent = '离线中：没有已缓存的剪辑，联网看过之后才能离线看';
+    } else if (isOwner && noMine) {
+      /* 注册即主人：空首页给新建引导，能直接新建第一条 */
+      $('empty').innerHTML = '这是你自己的剪辑空间，现在还没有剪辑。<br>新建第一条，镜头稍后由智能体补上。<br><button class="btn" type="button" id="empty-new">新建第一条剪辑</button>';
+      $('empty-new').onclick = createEdit;
+    } else if (!isOwner && !(a && (a.grants || []).length)) {
+      $('empty').textContent = '还没有可见的剪辑：等邀请你的主人勾选给你，这里就会出现';
+    } else {
+      $('empty').textContent = '没有符合的剪辑';
+    }
   }
   $('count').textContent = l.length ? (H.cur + 1) + ' / ' + l.length : '';
   closeMenu();
@@ -1400,14 +1509,18 @@ function openEdit(e) {
 $('prev').onclick = () => { H.cur--; renderHome(); };
 $('next').onclick = () => { H.cur++; renderHome(); };
 $('q').addEventListener('input', () => { H.q = $('q').value; H.cur = 0; renderHome(); });
-$('new-edit').onclick = async () => {
+/* 新建剪辑：归当前主人自己（注册者注册后就是主人，能新建自己的第一条） */
+async function createEdit() {
   if (!window.netGuard()) return;
   const v = await window.ask('新剪辑叫什么？（只需要一个名字）', '');
   if (!v) return;
-  const e = { id: 'n' + Date.now(), ratio: '16:9', title: v, status: '规划中', shots: 0, dur: '—', pinned: false, archived: false, hue: Math.floor(Math.random() * 360), updated: '刚刚' };
-  H.edits.unshift(e); H.q = ''; $('q').value = '';
+  const e = { id: 'n' + Date.now(), ratio: '16:9', title: v, status: '规划中', shots: 0, dur: '—', pinned: false, archived: false, hue: Math.floor(Math.random() * 360), updated: '刚刚', owner: window.S.role };
+  P.edits.unshift(e); H.edits.unshift(e); H.q = ''; $('q').value = '';
   H.cur = visible().indexOf(e); renderHome(); toast('已新建，状态是“规划中”，镜头稍后由智能体补上');
-};
+  document.dispatchEvent(new Event('editschange'));
+}
+window.createEdit = createEdit;
+$('new-edit').onclick = createEdit;
 let sx = null;
 $('stage').addEventListener('pointerdown', e => { sx = e.clientX; });
 $('stage').addEventListener('pointerup', e => { if (sx !== null && Math.abs(e.clientX - sx) > 50) { H.cur += e.clientX < sx ? 1 : -1; renderHome(); } sx = null; });
@@ -1443,7 +1556,7 @@ const E = window.E = { edit: null, shots: [], notes: {}, drafts: {}, stack: [], 
 const r1 = x => Math.round(x * 10) / 10;
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const pct = t => (t / D * 100) + '%';
-const canEdit = () => window.S.role === 'owner' && !app.classList.contains('narrow');
+const canEdit = () => E.edit && E.edit.owner === window.S.role && !app.classList.contains('narrow');
 const copy = o => JSON.parse(JSON.stringify(o));
 
 /* ---------- 改动：每次改之前存一份，供撤销 ---------- */
@@ -1494,13 +1607,15 @@ window.openEditor = e => {
   E.edit = e; E.status = e.status; E.shots = copy(P.shots);
   if (!e.shots) E.shots = [Object.assign(copy(P.shots[0]), { s: 0, e: 6, title: '（等智能体补上）' })];
   E.notes = copy(P.notes); E.stack = []; E.t = 0; E.playing = false;
+  /* 被邀请进的剪辑：只读，主人能力只在自己的剪辑上 */
+  $('edit').classList.toggle('guest', e.owner !== window.S.role);
   $('ed-title').textContent = e.title; app.style.setProperty('--vr', window.ratioNum(e.ratio));
   $('undo').disabled = true; $('saved').textContent = window.isOffline && window.isOffline() ? '离线中：只能看和试听；改时间、写意见需要联网' : '改起止秒数在下面的卡片里做；改动自动保存，撤销只在打开期间有效';
   E.render(); window.renderStatus(); window.syncSplit();
   const ed = $(window.isNarrow() ? 'm-edit' : 'edit'); ed.classList.add('entering'); setTimeout(() => ed.classList.remove('entering'), 520);
   $('shots').scrollTop = 0; $('m-list').scrollLeft = 0; E.sel = E.shots[0].id; E.open = 0; E.draft = {}; document.querySelector('.em').classList.remove('wide');
 };
-document.addEventListener('rolechange', () => { if (E.edit) E.render(); });
+document.addEventListener('rolechange', () => { if (E.edit) { $('edit').classList.toggle('guest', E.edit.owner !== window.S.role); E.render(); window.renderStatus(); } });
 document.addEventListener('layoutchange', () => { if (E.edit) { E.render(); window.renderStatus(); } });
 })();
 
@@ -1880,8 +1995,9 @@ em.addEventListener('pointermove', e => {
     if (!name) { er.textContent = '请填一个显示名，意见上会标出是谁写的。'; return; }
     if (p1.length < 8) { er.textContent = '密码至少 8 位。'; return; }
     if (p1 !== p2) { er.textContent = '两次输入的密码不一样。'; return; }
-    const a = window.accountOf('invited'); a.base = name; a.name = name + '（受邀者）';
-    window.PROTO.me.invited.name = a.name;
+    const err = window.redeemInvite(name);
+    if (err) { er.textContent = err; return; }
+    er.textContent = '';
     window.enter('invited');
   };
 
@@ -1896,7 +2012,7 @@ em.addEventListener('pointermove', e => {
     if (err) { er.textContent = err; return; }
     er.textContent = '';
     window.enter('registered');
-    window.toast('注册成功：主人给你授权后，这里就会出现剪辑');
+    window.toast('注册成功：你就是主人，这是你自己的剪辑空间');
   };
 })();
 </script>
@@ -1940,7 +2056,8 @@ window.renderMHome = reset => {
   feed.innerHTML = ''; if (reset) cur = 0; cur = clamp(cur, 0, Math.max(0, l.length - 1)); pos = cur;
   cards = l.map((e, i) => {
     const b = document.createElement('button'); b.type = 'button'; b.className = 'm-card' + (e.pinned ? ' pin' : '');
-    b.innerHTML = '<div class="cover" style="--r:' + window.ratioNum(e.ratio) + '"><div class="pic" style="background:' + cover(e.hue) + '"></div><div class="tags">' + (e.pinned ? '<span class="tag">置顶</span>' : '') + '<span class="tag gray">' + e.ratio + '</span>' + (window.isOffline && window.isOffline() ? '<span class="tag off">离线可看</span>' : '') + '</div></div>' +
+    const src = e.owner !== window.S.role ? '<span class="tag inv">受邀 · ' + window.ownerNameOf(e) + '</span>' : '';
+    b.innerHTML = '<div class="cover" style="--r:' + window.ratioNum(e.ratio) + '"><div class="pic" style="background:' + cover(e.hue) + '"></div><div class="tags">' + (e.pinned ? '<span class="tag">置顶</span>' : '') + '<span class="tag gray">' + e.ratio + '</span>' + src + (window.isOffline && window.isOffline() ? '<span class="tag off">离线可看</span>' : '') + '</div></div>' +
       '<div class="info"><h3></h3><span class="sub"></span><span class="st s-' + e.status + '">' + e.status + '</span></div>';
     b.querySelector('h3').textContent = e.title;
     b.querySelector('.sub').textContent = e.shots ? e.shots + ' 镜 · ' + e.dur + ' · ' + e.updated : '还没有镜头 · ' + e.updated;
@@ -1951,9 +2068,12 @@ window.renderMHome = reset => {
   $('m-none').hidden = l.length > 0;
   if (!l.length) {
     const a = window.accountOf();
-    $('m-none').textContent = window.isOffline && window.isOffline() ? '离线中：没有已缓存的剪辑'
-      : (a && a.access === 'listed' && !(a.grants || []).length) ? '还没有可见的剪辑：等主人给你授权'
-      : '没有符合的剪辑';
+    const isOwner = window.S.role === 'owner' || window.S.role === 'registered';
+    const noMine = !window.ownEdits().length && !(a && (a.grants || []).length);
+    if (window.isOffline && window.isOffline()) $('m-none').textContent = '离线中：没有已缓存的剪辑';
+    else if (isOwner && noMine) $('m-none').textContent = '这是你自己的剪辑空间，现在还没有剪辑。新建在电脑上做：打开电脑版，点加号新建第一条。';
+    else if (!isOwner && !(a && (a.grants || []).length)) $('m-none').textContent = '还没有可见的剪辑：等邀请你的主人勾选给你';
+    else $('m-none').textContent = '没有符合的剪辑';
   }
 };
 (function () {
@@ -1980,15 +2100,7 @@ $('m-avatar').onclick = () => { $('m-menu').hidden = false; };
 $('m-menu-x').onclick = () => { $('m-menu').hidden = true; };
 $('m-menu').addEventListener('click', e => { if (e.target === $('m-menu')) $('m-menu').hidden = true; });
 $('m-logout').onclick = () => { $('m-menu').hidden = true; window.toAuth('login'); };
-$('m-mk-invite').onclick = () => {
-  if (!window.netGuard()) return;
-  const id = Array.from({ length: 12 }, () => 'abcdefghjkmnpqrstuvwxyz23456789'[Math.floor(Math.random() * 31)]).join('');
-  window.PROTO.invites.unshift({ token: id, created: '刚刚', days: 7, used: false, revoked: false });
-  document.dispatchEvent(new Event('inviteschange'));
-  try { navigator.clipboard.writeText('https://workbench.example.com/invite/' + id); } catch (e) { /* 原型不强求 */ }
-  $('m-menu').hidden = true;
-  window.toast('邀请链接已生成并复制：只能用一次，7 天后过期');
-};
+$('m-mk-invite').onclick = () => window.openInvitePicker();
 document.addEventListener('grantschange', () => window.renderMHome());
 document.addEventListener('cachechange', () => window.renderMHome());
 })();
@@ -2187,12 +2299,13 @@ window.mTick = () => {
 })();
 </script>
 <script>/* settings.js */
-/* 设置页（任务 401）：从头像菜单进入。
+/* 设置页（任务 401，2026-12-08 主人模型）：从头像菜单进入。
    账号区：任何人能改名字、改密码（错误提示 + 强度条）。
    缓存管理：已缓存剪辑的名字、占用、缓存时间；标记保留、单个清理、全部清理；总占用与上限。
-   主人专区（仅主人可见）：账号列表（名字、来源、可见范围）、移除账号、作废邀请链接、
-   给注册账号按剪辑勾选或一键全部可见。受邀者与注册者看不到主人专区。
-   全部用假数据响应；账号与授权类写操作离线时提示需要联网，缓存清理是本机操作，离线也能做。 */
+   主人专区「我的受邀者」（仅主人可见）：只列出我邀请的人及其可见剪辑，
+   能追加或收回可见剪辑、移除受邀者、作废未使用的邀请链接；没有全局用户列表，没有一键全部可见。
+   受邀者看不到主人专区；新注册的主人看到的是自己的受邀者（起初为空）。
+   全部用假数据响应；账号与邀请类写操作离线时提示需要联网，缓存清理是本机操作，离线也能做。 */
 (function () {
   'use strict';
   const P = window.PROTO;
@@ -2250,37 +2363,37 @@ window.mTick = () => {
     }).join('');
   }
   function scopeText(a) {
-    if (a.origin === 'owner') return '可见：全部剪辑';
-    if (a.access === 'all') return '可见：全部剪辑' + (a.origin === 'invite' ? '（受邀默认）' : '（含以后新加的）');
     const n = (a.grants || []).length;
-    return n ? '可见：勾选的 ' + n + ' 条剪辑' : '可见：未授权，一条也看不到';
+    return n ? '可见：勾选的 ' + n + ' 条剪辑' : '可见：还没有勾选剪辑';
   }
+  /* 我的受邀者：只列我邀请的人；勾选框只列我自己的剪辑 */
   function usersHtml() {
-    const edits = P.edits.filter(e => !e.archived);
-    return P.accounts.map(a => {
-      const self = a.map === window.S.role;
-      const src = a.origin === 'owner' ? '<span class="src">主人</span>' : a.origin === 'invite' ? '<span class="src">受邀</span>' : '<span class="src reg">注册</span>';
+    const me = window.accountOf();
+    const mine = window.ownEdits();
+    const list = P.accounts.filter(a => a.origin === 'invite' && me && a.inviter === me.id);
+    if (!list.length) return '<p class="cempty">还没有邀请过人。在头像菜单里点「生成邀请链接」，勾选对方能看你的哪些剪辑。</p>';
+    return list.map(a => {
       let html = '<div class="urow"><div class="utop"><span class="uav">' + esc(a.base[0] || '?') + '</span>' +
-        '<div class="uinfo"><b>' + esc(a.name) + src + '</b><span class="sub">' + scopeText(a) + '</span></div>' +
-        (self ? '' : '<button type="button" class="ghost danger" data-act="rmuser" data-id="' + a.id + '">移除</button>') + '</div>';
-      if (a.origin === 'register') {
-        const all = a.access === 'all';
-        html += '<div class="grants"><div class="ghead"><span class="sub">可见剪辑' + (all ? '（全部，含以后新加的）' : '（只给勾选的）') + '</span>' +
-          '<button type="button" class="ghost" data-act="grant-all" data-id="' + a.id + '">' + (all ? '收回全部' : '全部可见') + '</button></div><div class="gcks">' +
-          edits.map(e => {
-            const on = all || (a.grants || []).indexOf(e.id) >= 0;
-            return '<label class="gck' + (all ? ' off' : '') + '"><input type="checkbox" data-user="' + a.id + '" data-edit="' + e.id + '"' + (on ? ' checked' : '') + (all ? ' disabled' : '') + ' aria-label="给 ' + esc(a.base) + ' 看 ' + esc(e.title) + '"><span>' + esc(e.title) + '</span></label>';
-          }).join('') + '</div></div>';
-      }
+        '<div class="uinfo"><b>' + esc(a.name) + '<span class="src">受邀</span></b><span class="sub">' + scopeText(a) + '</span></div>' +
+        '<button type="button" class="ghost danger" data-act="rmuser" data-id="' + a.id + '">移除</button></div>';
+      html += '<div class="grants"><div class="ghead"><span class="sub">可见剪辑（勾选追加，取消勾选收回）</span></div><div class="gcks">' +
+        (mine.length ? mine.map(e => {
+          const on = (a.grants || []).indexOf(e.id) >= 0;
+          return '<label class="gck"><input type="checkbox" data-user="' + a.id + '" data-edit="' + e.id + '"' + (on ? ' checked' : '') + ' aria-label="给 ' + esc(a.base) + ' 看 ' + esc(e.title) + '"><span>' + esc(e.title) + '</span></label>';
+        }).join('') : '<p class="cempty">你还没有自己的剪辑，先新建一条再勾选。</p>') + '</div></div>';
       return html + '</div>';
     }).join('');
   }
   function invitesHtml() {
-    if (!P.invites.length) return '<p class="cempty">还没有邀请链接，在头像菜单里生成。</p>';
-    return P.invites.map(v => {
+    const me = window.accountOf();
+    const list = P.invites.filter(v => me && v.inviter === me.id);
+    if (!list.length) return '<p class="cempty">还没有邀请链接。在头像菜单里点「生成邀请链接」，勾选对方能看的剪辑。</p>';
+    return list.map(v => {
       const dead = v.used || v.revoked;
       const sub = v.revoked ? '已作废 · 打开会提示链接失效' : v.used ? '已被 ' + esc(v.by || '受邀者') + ' 使用 · 不能再使用' : '未使用 · 还剩 ' + v.days + ' 天 · ' + esc(v.created) + '生成';
-      return '<div class="irow' + (dead ? ' dead' : '') + '"><div class="iinfo"><span class="link">…/invite/' + esc(v.token) + '</span><span class="sub">' + sub + '</span></div>' +
+      const titles = (v.edits || []).map(id => { const e = editOf(id); return e ? e.title : id; }).join('、');
+      return '<div class="irow' + (dead ? ' dead' : '') + '"><div class="iinfo"><span class="link">…/invite/' + esc(v.token) + '</span><span class="sub">' + sub + '</span>' +
+        '<span class="sub">勾选了 ' + (v.edits || []).length + ' 条：' + esc(titles || '无') + '</span></div>' +
         (dead ? '' : '<button type="button" class="ghost danger" data-act="revoke" data-token="' + esc(v.token) + '">作废</button>') + '</div>';
     }).join('');
   }
@@ -2302,10 +2415,11 @@ window.mTick = () => {
     if (!window.netGuard()) return;
     const inp = box.querySelector('.set-name'), er = box.querySelector('.set-name-err');
     const v = inp.value.trim(), a = window.accountOf();
+    if (!a) { er.textContent = '这个账号已被移除，请重新登录。'; return; }
     if (!v) { er.textContent = '名字不能为空。'; return; }
     if (P.accounts.some(x => x !== a && x.base === v)) { er.textContent = '这个名字已经有人用了，换一个。'; return; }
     a.base = v;
-    a.name = v + (a.origin === 'owner' ? '（你）' : a.origin === 'register' ? '（注册）' : '（受邀者）');
+    a.name = v + (a.origin === 'owner' ? '（你）' : a.origin === 'register' ? '（新主人）' : '（受邀者）');
     P.me[window.S.role].name = a.name;
     er.textContent = '';
     window.setRole(window.S.role); /* 头像、菜单里的名字跟着改 */
@@ -2342,7 +2456,7 @@ window.mTick = () => {
       if (ck.checked && i < 0) a.grants.push(ck.dataset.edit);
       if (!ck.checked && i >= 0) a.grants.splice(i, 1);
       renderSettings(); fire('grantschange');
-      window.toast(ck.checked ? '已授权：这条剪辑对他可见了' : '已收回：这条剪辑对他不再可见');
+      window.toast(ck.checked ? '已追加：这条剪辑对他可见了' : '已收回：这条剪辑对他不再可见');
     });
     box.addEventListener('click', async e => {
       const b = e.target.closest('button'); if (!b || !box.contains(b)) return;
@@ -2370,17 +2484,11 @@ window.mTick = () => {
       } else if (act === 'rmuser') {
         if (!window.netGuard()) return;
         const a = P.accounts.find(x => x.id === b.dataset.id); if (!a) return;
-        const ok = await window.confirmDlg('移除账号', '移除「' + a.name + '」后，他立即不能再登录、也看不到任何剪辑；他写过的意见会保留。', '移除');
+        const ok = await window.confirmDlg('移除受邀者', '移除「' + a.name + '」后，他立即不能再登录、也看不到你邀请他看的剪辑；他写过的意见会保留。', '移除');
         if (!ok) return;
         P.accounts.splice(P.accounts.indexOf(a), 1);
         renderSettings(); fire('grantschange');
         window.toast('已移除「' + a.name + '」');
-      } else if (act === 'grant-all') {
-        if (!window.netGuard()) return;
-        const a = P.accounts.find(x => x.id === b.dataset.id); if (!a) return;
-        if (a.access === 'all') { a.access = 'listed'; a.grants = []; window.toast('已收回全部：回到只给勾选的剪辑'); }
-        else { a.access = 'all'; a.grants = []; window.toast('已全部可见：以后新加的剪辑他也自动能看'); }
-        renderSettings(); fire('grantschange');
       } else if (act === 'revoke') {
         if (!window.netGuard()) return;
         const v = P.invites.find(x => x.token === b.dataset.token); if (!v) return;
@@ -2390,7 +2498,7 @@ window.mTick = () => {
     });
   });
 
-  ['rolechange', 'layoutchange', 'grantschange', 'cachechange', 'inviteschange'].forEach(n => document.addEventListener(n, renderSettings));
+  ['rolechange', 'layoutchange', 'grantschange', 'cachechange', 'inviteschange', 'editschange'].forEach(n => document.addEventListener(n, renderSettings));
   renderSettings();
 })();
 </script>

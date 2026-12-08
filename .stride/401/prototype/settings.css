@@ -15,6 +15,10 @@
 #app.narrow .netbar{padding:5px 18px;font-size:12px}
 /* 离线标记（首页卡片上的小标签） */
 .tag.off{border-color:var(--teal);color:var(--teal)}
+/* 来源小标记：被邀请进的剪辑标「受邀 · 谁」，自己的剪辑不加标 */
+.tag.inv{border-color:var(--teal);color:var(--teal)}
+/* 被邀请进的剪辑：分镜页只读，主人能力只在自己的剪辑上 */
+#edit.guest .own{display:none!important}
 
 /* ---------- 页面进出的滑动过渡（首页返回时沿用原型动效） ---------- */
 #home.entering,#m-home.entering{animation:slideinl .5s var(--ease) both}
@@ -59,7 +63,7 @@
 .ghost.danger:hover:not(:disabled){border-color:var(--red);color:var(--red)}
 .cempty{color:var(--muted);font-size:13px;padding:10px 2px}
 
-/* 主人专区：账号行 + 授权勾选 + 邀请链接行 */
+/* 我的受邀者：受邀者行 + 可见剪辑勾选 + 邀请链接行 */
 .ulist,.ilist{display:flex;flex-direction:column;gap:8px}
 .urow{background:#12151c;border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:8px;animation:rise .4s var(--ease) both}
 .utop{display:grid;grid-template-columns:36px minmax(0,1fr) auto;gap:12px;align-items:center}
@@ -110,6 +114,16 @@
 #m-settings .irow{grid-template-columns:minmax(0,1fr)}
 #m-settings .irow .ghost{min-height:44px;border-radius:12px}
 
+/* ---------- 生成邀请链接：勾选对方能看哪些剪辑（电脑与手机共用弹窗） ---------- */
+.pickcard{width:min(420px,92%)}
+.pickcard .sub{margin:0}
+.picklist{max-height:min(40vh,300px);overflow-y:auto;scrollbar-width:thin;padding:2px}
+.pickcard .row2{justify-content:flex-end}
+#app.narrow .picklist{grid-template-columns:1fr}
+#app.narrow .pickcard .gck{min-height:44px;font-size:14px}
+#app.narrow .pickcard .gck input{width:20px;height:20px}
+#app.narrow .pickcard .btn,#app.narrow .pickcard .ghost{min-height:48px;padding:0 20px;font-size:15px}
+
 /* ---------- 安装弹窗 / iPhone 引导 ---------- */
 .icard{align-items:center;text-align:center;width:min(360px,92%);gap:10px}
 .icard h3{margin:0;font-size:18px}
@@ -124,6 +138,8 @@
 
 /* 手机菜单里的安装/设置按钮沿用 m-menusheet 的 ghost m-big；隐藏规则走 .own */
 
-/* 设置页的主人专区不受「手机宽度隐藏改动类控件」规则影响：主人在手机上也要能管理授权；
-   受邀/注册身份仍然看不到（.role-invited .own 规则继续生效） */
+/* 设置页的「我的受邀者」不受「手机宽度隐藏改动类控件」规则影响：主人在手机上也要能管理邀请；
+   受邀身份仍然看不到（.role-invited .own 规则继续生效）；新注册的主人也是主人，能看到自己的受邀者 */
 #app.narrow.role-owner #m-settings .spanel.own{display:flex!important}
+/* 手机头像菜单里的「生成邀请链接」同理：主人在手机上也能生成邀请（勾选弹窗共用） */
+#app.narrow.role-owner #m-menu .own{display:block!important}

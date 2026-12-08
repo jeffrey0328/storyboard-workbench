@@ -21,7 +21,7 @@ function mkCard(e) {
   gear.addEventListener('pointerup', ev => ev.stopPropagation());
   gear.addEventListener('click', ev => { ev.stopPropagation(); const r = gear.getBoundingClientRect(); openMenu(e, r.left, r.bottom + 4); });
   gear.addEventListener('keydown', ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); ev.stopPropagation(); const r = gear.getBoundingClientRect(); openMenu(e, r.left, r.bottom + 4); } });
-  b.addEventListener('contextmenu', ev => { ev.preventDefault(); if (window.S.role === 'owner') openMenu(e, ev.clientX, ev.clientY); });
+  b.addEventListener('contextmenu', ev => { ev.preventDefault(); if (e.owner === window.S.role) openMenu(e, ev.clientX, ev.clientY); });
   b.onclick = () => { const l = visible(); if (l[H.cur] === e) openEdit(e); else { H.cur = l.indexOf(e); renderHome(); } };
   $('stage').appendChild(b); nodes.set(e.id, b); return b;
 }
@@ -52,11 +52,14 @@ function renderHome(reset) {
   if (reset) H.cur = 0;
   H.cur = Math.max(0, Math.min(H.cur, l.length - 1));
   const keep = new Set(l.map(e => e.id));
-  nodes.forEach((n, id) => { if (!keep.has(id)) { n.classList.add('gone'); } });
+  nodes.forEach((n, id) => { if (!keep.has(id)) { n.classList.add('gone'); n.classList.remove('cur'); } });
   l.forEach((e, i) => {
     const n = nodes.get(e.id) || mkCard(e), o = i - H.cur;
     const pic = n.querySelector('.pic'); pic.style.background = cover(e.hue); n.querySelector('.cover').style.setProperty('--r', window.ratioNum(e.ratio));
-    n.querySelector('.tags').innerHTML = (e.pinned ? '<span class="tag">置顶</span>' : '') + '<span class="tag gray">' + e.ratio + '</span>' + (window.isOffline && window.isOffline() ? '<span class="tag off">离线可看</span>' : '');
+    /* 来源小标记：自己的剪辑不加标；被邀请进的标「受邀 · 谁」 */
+    const src = e.owner !== window.S.role ? '<span class="tag inv">受邀 · ' + window.ownerNameOf(e) + '</span>' : '';
+    n.querySelector('.tags').innerHTML = (e.pinned ? '<span class="tag">置顶</span>' : '') + '<span class="tag gray">' + e.ratio + '</span>' + src + (window.isOffline && window.isOffline() ? '<span class="tag off">离线可看</span>' : '');
+    n.querySelector('.gear').hidden = e.owner !== window.S.role; /* 只能整理自己的剪辑 */
     n.querySelector('h3').textContent = e.title;
     n.querySelector('.sub').textContent = e.shots ? e.shots + ' 镜 · ' + e.dur + ' · ' + e.updated : '还没有镜头 · ' + e.updated;
     const st = n.querySelector('.st'); st.textContent = e.status; st.className = 'st s-' + e.status;
@@ -70,9 +73,19 @@ function renderHome(reset) {
   $('empty').classList.toggle('hide', l.length > 0);
   if (!l.length) {
     const a = window.accountOf();
-    $('empty').textContent = window.isOffline && window.isOffline() ? '离线中：没有已缓存的剪辑，联网看过之后才能离线看'
-      : (a && a.access === 'listed' && !(a.grants || []).length) ? '还没有可见的剪辑：等主人在设置里给你授权，这里就会出现'
-      : '没有符合的剪辑';
+    const isOwner = window.S.role === 'owner' || window.S.role === 'registered';
+    const noMine = !window.ownEdits().length && !(a && (a.grants || []).length);
+    if (window.isOffline && window.isOffline()) {
+      $('empty').textContent = '离线中：没有已缓存的剪辑，联网看过之后才能离线看';
+    } else if (isOwner && noMine) {
+      /* 注册即主人：空首页给新建引导，能直接新建第一条 */
+      $('empty').innerHTML = '这是你自己的剪辑空间，现在还没有剪辑。<br>新建第一条，镜头稍后由智能体补上。<br><button class="btn" type="button" id="empty-new">新建第一条剪辑</button>';
+      $('empty-new').onclick = createEdit;
+    } else if (!isOwner && !(a && (a.grants || []).length)) {
+      $('empty').textContent = '还没有可见的剪辑：等邀请你的主人勾选给你，这里就会出现';
+    } else {
+      $('empty').textContent = '没有符合的剪辑';
+    }
   }
   $('count').textContent = l.length ? (H.cur + 1) + ' / ' + l.length : '';
   closeMenu();
@@ -92,14 +105,18 @@ function openEdit(e) {
 $('prev').onclick = () => { H.cur--; renderHome(); };
 $('next').onclick = () => { H.cur++; renderHome(); };
 $('q').addEventListener('input', () => { H.q = $('q').value; H.cur = 0; renderHome(); });
-$('new-edit').onclick = async () => {
+/* 新建剪辑：归当前主人自己（注册者注册后就是主人，能新建自己的第一条） */
+async function createEdit() {
   if (!window.netGuard()) return;
   const v = await window.ask('新剪辑叫什么？（只需要一个名字）', '');
   if (!v) return;
-  const e = { id: 'n' + Date.now(), ratio: '16:9', title: v, status: '规划中', shots: 0, dur: '—', pinned: false, archived: false, hue: Math.floor(Math.random() * 360), updated: '刚刚' };
-  H.edits.unshift(e); H.q = ''; $('q').value = '';
+  const e = { id: 'n' + Date.now(), ratio: '16:9', title: v, status: '规划中', shots: 0, dur: '—', pinned: false, archived: false, hue: Math.floor(Math.random() * 360), updated: '刚刚', owner: window.S.role };
+  P.edits.unshift(e); H.edits.unshift(e); H.q = ''; $('q').value = '';
   H.cur = visible().indexOf(e); renderHome(); toast('已新建，状态是“规划中”，镜头稍后由智能体补上');
-};
+  document.dispatchEvent(new Event('editschange'));
+}
+window.createEdit = createEdit;
+$('new-edit').onclick = createEdit;
 let sx = null;
 $('stage').addEventListener('pointerdown', e => { sx = e.clientX; });
 $('stage').addEventListener('pointerup', e => { if (sx !== null && Math.abs(e.clientX - sx) > 50) { H.cur += e.clientX < sx ? 1 : -1; renderHome(); } sx = null; });

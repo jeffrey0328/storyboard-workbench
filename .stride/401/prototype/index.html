@@ -21,7 +21,7 @@
     <button class="pb on" data-width="auto">电脑</button><button class="pb" data-width="phone">手机</button>
   </span>
   <span class="grp">身份
-    <button class="pb on" data-role="owner">主人</button><button class="pb" data-role="invited">受邀者</button><button class="pb" data-role="registered">注册者</button>
+    <button class="pb on" data-role="owner">主人</button><button class="pb" data-role="invited">受邀者</button><button class="pb" data-role="registered">新主人</button>
   </span>
   <span class="grp">网络
     <button class="pb on" data-net="online">在线</button><button class="pb" data-net="offline">断网</button>
@@ -58,7 +58,7 @@
       </form>
       <form id="register-form" autocomplete="off" hidden>
         <h2>注册</h2>
-        <p class="sub">只填名字和密码。注册后，主人给你授权哪些剪辑，你就能看哪些。</p>
+        <p class="sub">只填名字和密码。注册后你就是主人，有自己的剪辑空间，能新建、整理、审阅自己的剪辑。</p>
         <label>你的名字<input id="rg-name" autocomplete="username" aria-label="你的名字" placeholder="意见上会标出这个名字"></label>
         <label>设置密码<input id="rg-1" type="password" aria-label="设置密码" placeholder="至少 8 位"></label>
         <div class="meter" id="rg-meter"><i></i><i></i><i></i><i></i></div>
@@ -95,6 +95,7 @@
         <div class="invite" id="invite" hidden>
           <b>邀请链接已生成</b>
           <div class="link" id="inv-link"></div>
+          <p class="sub" id="inv-scope"></p>
           <p class="sub">只能用一次，7 天后过期。受邀的人自己设密码，只能看、试听和写意见。</p>
           <div class="row2"><button class="btn" id="inv-copy">复制链接</button><button class="ghost" id="inv-open">模拟打开这个链接</button><button class="ghost icon" id="inv-close" aria-label="关闭" title="关闭"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
         </div>
@@ -140,7 +141,7 @@
     </main>
   </section>
 
-  <!-- 设置页（电脑）：账号自助 + 缓存管理 + 主人专区；只有中间这一栏滚动 -->
+  <!-- 设置页（电脑）：账号自助 + 缓存管理 + 我的受邀者；只有中间这一栏滚动 -->
   <section id="settings" class="screen off" aria-label="设置">
     <header class="eh">
       <button class="back icon" id="set-back" aria-label="返回首页" title="返回首页"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10v9.5h13V10"/><path d="M10 19.5v-5h4v5"/></svg></button>
@@ -171,9 +172,9 @@
         <div class="row2"><button class="ghost cache-all" type="button">全部清理</button><span class="sub">标记「保留」的不会被自动清掉；手动清理不受限制</span></div>
       </section>
       <section class="spanel own">
-        <h2>主人专区</h2>
-        <p class="sub">管谁能看哪些剪辑。受邀的朋友默认全部可见；注册账号只看你勾选的，勾选后新加的剪辑不会自动给他。</p>
-        <h3>账号</h3>
+        <h2>我的受邀者</h2>
+        <p class="sub">只列出你邀请的人。生成邀请时勾选对方能看你的哪些剪辑，之后可以追加或收回。其他主人和你互不可见。</p>
+        <h3>受邀者</h3>
         <div class="ulist" data-slot="users"></div>
         <h3>邀请链接</h3>
         <div class="ilist" data-slot="invites"></div>
@@ -198,7 +199,7 @@
       </form>
       <form id="m-register" autocomplete="off" hidden>
         <h2>注册</h2>
-        <p class="sub">只填名字和密码。注册后，主人给你授权哪些剪辑，你就能看哪些。</p>
+        <p class="sub">只填名字和密码。注册后你就是主人，有自己的剪辑空间。</p>
         <label>你的名字<input id="m-rg-name" autocomplete="username" aria-label="你的名字" placeholder="意见上会标出这个名字"></label>
         <label>设置密码<input id="m-rg-1" type="password" aria-label="设置密码" placeholder="至少 8 位"></label>
         <div class="meter" id="m-rg-meter"><i></i><i></i><i></i><i></i></div>
@@ -271,9 +272,9 @@
         <p class="sub">看过的剪辑自动缓存；标记「保留」的不会被自动清掉</p>
       </section>
       <section class="spanel own">
-        <h2>主人专区</h2>
-        <p class="sub">受邀的朋友默认全部可见；注册账号只看你勾选的</p>
-        <h3>账号</h3>
+        <h2>我的受邀者</h2>
+        <p class="sub">只列出你邀请的人；可见剪辑能追加或收回</p>
+        <h3>受邀者</h3>
         <div class="ulist" data-slot="users"></div>
         <h3>邀请链接</h3>
         <div class="ilist" data-slot="invites"></div>
@@ -283,6 +284,17 @@
 
   <div class="mask" id="mask" hidden>
     <form class="dlg" id="dlg"><h3 id="dlg-t"></h3><input id="dlg-in" aria-label="名字"><div class="row2"><button class="btn" type="submit">确定</button><button class="ghost" type="button" id="dlg-x">取消</button></div></form>
+  </div>
+
+  <!-- 生成邀请链接：先勾选对方能看我的哪些剪辑（电脑与手机共用） -->
+  <div class="mask" id="pick-mask" hidden>
+    <div class="dlg pickcard">
+      <h3>生成邀请链接</h3>
+      <p class="sub">勾选对方能看你的哪些剪辑。生成后还能在设置里追加或收回。</p>
+      <div class="gcks picklist" id="pick-list"></div>
+      <p class="err" id="pick-err" role="alert"></p>
+      <div class="row2"><button class="btn" id="pick-go" type="button">生成链接</button><button class="ghost" id="pick-x" type="button">取消</button></div>
+    </div>
   </div>
 
   <!-- 安装应用（浏览器可安装时）：图标 + 说明 + 假安装 -->

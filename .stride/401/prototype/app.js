@@ -64,14 +64,15 @@ document.querySelectorAll('[data-width]').forEach(b => b.onclick = () => {
 });
 $('proto-t').onclick = () => { const o = $('proto').classList.toggle('open'); $('proto-t').setAttribute('aria-expanded', o); };
 
-/* ---------- 身份：主人 / 受邀者 / 注册者 ---------- */
+/* ---------- 身份：主人 / 受邀者 / 新注册的主人（注册即主人） ---------- */
 function setRole(r) {
   S.role = r;
-  app.classList.toggle('role-owner', r === 'owner'); app.classList.toggle('role-invited', r !== 'owner');
+  const isOwner = r === 'owner' || r === 'registered';
+  app.classList.toggle('role-owner', isOwner); app.classList.toggle('role-invited', !isOwner);
   const name = P.me[r].name;
   $('av-ch').textContent = name[0]; $('mn-name').textContent = name; $('m-av-ch').textContent = name[0]; $('m-mn-name').textContent = name;
-  const rt = r === 'owner' ? '主人：能新建、改起止秒数、归档' : r === 'registered' ? '注册者：主人授权后才能看' : '受邀者：只能看、试听、写意见';
-  $('mn-role').textContent = rt; $('m-mn-role').textContent = r === 'owner' ? '主人（在手机上只看、试听、写意见）' : rt;
+  const rt = r === 'owner' ? '主人：能新建、整理、审阅自己的剪辑' : r === 'registered' ? '新注册的主人：这是你自己的剪辑空间' : '受邀者：只能看、试听、写意见';
+  $('mn-role').textContent = rt; $('m-mn-role').textContent = isOwner ? '主人（在手机上只看、试听、写意见）' : rt;
   document.querySelectorAll('[data-role]').forEach(x => x.classList.toggle('on', x.dataset.role === r));
   fire('rolechange');
 }
@@ -138,17 +139,18 @@ $('setpw-form').onsubmit = e => {
   if (!name) { er.textContent = '请填一个显示名，意见上会标出是谁写的。'; return; }
   if (p1.length < 8) { er.textContent = '密码至少 8 位。'; return; }
   if (p1 !== p2) { er.textContent = '两次输入的密码不一样。'; return; }
-  const a = window.accountOf('invited'); a.base = name; a.name = name + '（受邀者）';
-  P.me.invited.name = a.name;
+  const err = window.redeemInvite(name);
+  if (err) { er.textContent = err; return; }
+  er.textContent = '';
   enter('invited');
 };
-/* 注册：只填名字和密码；名字不能和已有账号重名；注册后默认看不到剪辑，等主人授权 */
+/* 注册：只填名字和密码；名字不能和已有账号重名；注册即成为主人，有自己的剪辑空间 */
 window.registerAccount = (name, p1) => {
   if (!name) return '请填一个名字，意见上会标出是谁写的。';
   if (P.accounts.some(a => a.base === name)) return '这个名字已经有人用了，换一个。';
   if (p1.length < 8) return '密码至少 8 位。';
   const a = window.accountOf('registered');
-  a.base = name; a.name = name + '（注册）'; a.origin = 'register'; a.access = 'listed'; a.grants = [];
+  a.base = name; a.name = name + '（新主人）'; a.role = 'owner'; a.origin = 'register'; a.grants = [];
   P.me.registered.name = a.name; P.pw.registered = p1;
   return null;
 };
@@ -159,7 +161,7 @@ $('register-form').onsubmit = e => {
   if (err) { er.textContent = err; return; }
   er.textContent = '';
   enter('registered');
-  window.toast('注册成功：主人给你授权后，这里就会出现剪辑');
+  window.toast('注册成功：你就是主人，这是你自己的剪辑空间');
 };
 
 /* ---------- 登录后：登录框缩成右上角头像，内容弹起 ---------- */
@@ -195,21 +197,73 @@ function enter(role) {
 }
 window.enter = enter;
 
-/* ---------- 头像菜单与邀请链接 ---------- */
+/* ---------- 头像菜单与邀请链接（生成时勾选对方能看哪些剪辑） ---------- */
 $('avatar').onclick = e => { e.stopPropagation(); $('invite').hidden = true; $('menu').hidden = !$('menu').hidden; };
-document.addEventListener('click', e => { if (!e.target.closest('.avwrap')) { $('menu').hidden = true; $('invite').hidden = true; } });
+document.addEventListener('click', e => { if (!e.target.closest('.avwrap') && !e.target.closest('#pick-mask')) { $('menu').hidden = true; $('invite').hidden = true; } });
 $('mn-settings').onclick = () => { $('menu').hidden = true; window.openSettings && window.openSettings(); };
-$('mk-invite').onclick = () => {
+
+/* 邀请勾选弹窗：电脑与手机共用；只列我自己的剪辑 */
+window.openInvitePicker = () => {
   if (!window.netGuard()) return;
-  const id = Array.from({ length: 12 }, () => 'abcdefghjkmnpqrstuvwxyz23456789'[Math.floor(Math.random() * 31)]).join('');
-  $('inv-link').textContent = 'https://workbench.example.com/invite/' + id;
-  P.invites.unshift({ token: id, created: '刚刚', days: 7, used: false, revoked: false });
-  document.dispatchEvent(new Event('inviteschange'));
-  $('menu').hidden = true; $('invite').hidden = false;
+  $('menu').hidden = true; $('m-menu').hidden = true; $('invite').hidden = true;
+  const mine = window.ownEdits(), list = $('pick-list');
+  $('pick-err').textContent = '';
+  if (!mine.length) {
+    list.innerHTML = '<p class="cempty">你还没有自己的剪辑。先新建一条，再邀请人来看。</p>';
+    $('pick-go').disabled = true;
+  } else {
+    $('pick-go').disabled = false;
+    list.innerHTML = mine.map(e => '<label class="gck"><input type="checkbox" data-edit="' + e.id + '" aria-label="让对方看 ' + e.title.replace(/"/g, '&quot;') + '"><span>' + e.title.replace(/&/g, '&amp;').replace(/</g, '&lt;') + '</span></label>').join('');
+  }
+  $('pick-mask').hidden = false;
 };
+function closePicker() { $('pick-mask').hidden = true; }
+$('pick-x').onclick = closePicker;
+$('pick-mask').addEventListener('click', e => { if (e.target === $('pick-mask')) closePicker(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closePicker(); });
+$('pick-go').onclick = () => {
+  const ids = Array.from($('pick-list').querySelectorAll('input:checked')).map(i => i.dataset.edit);
+  if (!ids.length) { $('pick-err').textContent = '至少勾选一条剪辑，对方才知道能看什么。'; return; }
+  const id = Array.from({ length: 12 }, () => 'abcdefghjkmnpqrstuvwxyz23456789'[Math.floor(Math.random() * 31)]).join('');
+  const me = window.accountOf();
+  P.invites.unshift({ token: id, created: '刚刚', days: 7, used: false, revoked: false, inviter: me ? me.id : 'u1', edits: ids });
+  document.dispatchEvent(new Event('inviteschange'));
+  closePicker();
+  const url = 'https://workbench.example.com/invite/' + id;
+  if (window.isNarrow()) {
+    try { navigator.clipboard.writeText(url); } catch (e) { /* 原型不强求 */ }
+    window.toast('邀请链接已生成并复制：对方能看你勾选的 ' + ids.length + ' 条剪辑');
+  } else {
+    $('inv-link').textContent = url;
+    $('inv-scope').textContent = '对方能看：勾选的 ' + ids.length + ' 条剪辑。之后可在设置里追加或收回。';
+    $('invite').dataset.token = id;
+    $('invite').hidden = false;
+  }
+};
+$('mk-invite').onclick = () => window.openInvitePicker();
 $('inv-copy').onclick = () => { try { navigator.clipboard.writeText($('inv-link').textContent); } catch (e) { /* 原型不强求 */ } toast('已复制邀请链接'); };
 $('inv-close').onclick = () => { $('invite').hidden = true; };
-$('inv-open').onclick = () => toAuth('setpw');
+$('inv-open').onclick = () => {
+  window.pendingInvite = $('invite').dataset.token || null;
+  const v = P.invites.find(x => x.token === window.pendingInvite);
+  if (v) {
+    const t = '主人邀请你一起看分镜：勾选的 ' + v.edits.length + ' 条剪辑。链接只能用一次，还剩 ' + v.days + ' 天有效。';
+    document.querySelectorAll('#setpw-form .sub,#m-setpw .sub').forEach(x => { x.textContent = t; });
+  }
+  toAuth('setpw');
+};
+/* 兑换邀请：受邀者拿到的正是链接里勾选的那几条剪辑 */
+window.redeemInvite = name => {
+  const v = P.invites.find(x => x.token === window.pendingInvite) || P.invites.find(x => !x.used && !x.revoked);
+  window.pendingInvite = null;
+  if (!v || v.used || v.revoked) return '这个邀请链接已失效，请让主人重新生成一个。';
+  v.used = true; v.by = name;
+  const a = window.accountOf('invited');
+  a.base = name; a.name = name + '（受邀者）'; a.inviter = v.inviter; a.grants = (v.edits || []).slice();
+  P.me.invited.name = a.name;
+  fire('grantschange'); fire('inviteschange');
+  return null;
+};
 
 setRole('owner');
 setMode('login');

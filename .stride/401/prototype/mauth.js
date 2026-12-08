@@ -16,8 +16,9 @@
     if (!name) { er.textContent = '请填一个显示名，意见上会标出是谁写的。'; return; }
     if (p1.length < 8) { er.textContent = '密码至少 8 位。'; return; }
     if (p1 !== p2) { er.textContent = '两次输入的密码不一样。'; return; }
-    const a = window.accountOf('invited'); a.base = name; a.name = name + '（受邀者）';
-    window.PROTO.me.invited.name = a.name;
+    const err = window.redeemInvite(name);
+    if (err) { er.textContent = err; return; }
+    er.textContent = '';
     window.enter('invited');
   };
 
@@ -32,6 +33,6 @@
     if (err) { er.textContent = err; return; }
     er.textContent = '';
     window.enter('registered');
-    window.toast('注册成功：主人给你授权后，这里就会出现剪辑');
+    window.toast('注册成功：你就是主人，这是你自己的剪辑空间');
   };
 })();

@@ -37,7 +37,8 @@ window.renderMHome = reset => {
   feed.innerHTML = ''; if (reset) cur = 0; cur = clamp(cur, 0, Math.max(0, l.length - 1)); pos = cur;
   cards = l.map((e, i) => {
     const b = document.createElement('button'); b.type = 'button'; b.className = 'm-card' + (e.pinned ? ' pin' : '');
-    b.innerHTML = '<div class="cover" style="--r:' + window.ratioNum(e.ratio) + '"><div class="pic" style="background:' + cover(e.hue) + '"></div><div class="tags">' + (e.pinned ? '<span class="tag">置顶</span>' : '') + '<span class="tag gray">' + e.ratio + '</span>' + (window.isOffline && window.isOffline() ? '<span class="tag off">离线可看</span>' : '') + '</div></div>' +
+    const src = e.owner !== window.S.role ? '<span class="tag inv">受邀 · ' + window.ownerNameOf(e) + '</span>' : '';
+    b.innerHTML = '<div class="cover" style="--r:' + window.ratioNum(e.ratio) + '"><div class="pic" style="background:' + cover(e.hue) + '"></div><div class="tags">' + (e.pinned ? '<span class="tag">置顶</span>' : '') + '<span class="tag gray">' + e.ratio + '</span>' + src + (window.isOffline && window.isOffline() ? '<span class="tag off">离线可看</span>' : '') + '</div></div>' +
       '<div class="info"><h3></h3><span class="sub"></span><span class="st s-' + e.status + '">' + e.status + '</span></div>';
     b.querySelector('h3').textContent = e.title;
     b.querySelector('.sub').textContent = e.shots ? e.shots + ' 镜 · ' + e.dur + ' · ' + e.updated : '还没有镜头 · ' + e.updated;
@@ -48,9 +49,12 @@ window.renderMHome = reset => {
   $('m-none').hidden = l.length > 0;
   if (!l.length) {
     const a = window.accountOf();
-    $('m-none').textContent = window.isOffline && window.isOffline() ? '离线中：没有已缓存的剪辑'
-      : (a && a.access === 'listed' && !(a.grants || []).length) ? '还没有可见的剪辑：等主人给你授权'
-      : '没有符合的剪辑';
+    const isOwner = window.S.role === 'owner' || window.S.role === 'registered';
+    const noMine = !window.ownEdits().length && !(a && (a.grants || []).length);
+    if (window.isOffline && window.isOffline()) $('m-none').textContent = '离线中：没有已缓存的剪辑';
+    else if (isOwner && noMine) $('m-none').textContent = '这是你自己的剪辑空间，现在还没有剪辑。新建在电脑上做：打开电脑版，点加号新建第一条。';
+    else if (!isOwner && !(a && (a.grants || []).length)) $('m-none').textContent = '还没有可见的剪辑：等邀请你的主人勾选给你';
+    else $('m-none').textContent = '没有符合的剪辑';
   }
 };
 (function () {
@@ -77,15 +81,7 @@ $('m-avatar').onclick = () => { $('m-menu').hidden = false; };
 $('m-menu-x').onclick = () => { $('m-menu').hidden = true; };
 $('m-menu').addEventListener('click', e => { if (e.target === $('m-menu')) $('m-menu').hidden = true; });
 $('m-logout').onclick = () => { $('m-menu').hidden = true; window.toAuth('login'); };
-$('m-mk-invite').onclick = () => {
-  if (!window.netGuard()) return;
-  const id = Array.from({ length: 12 }, () => 'abcdefghjkmnpqrstuvwxyz23456789'[Math.floor(Math.random() * 31)]).join('');
-  window.PROTO.invites.unshift({ token: id, created: '刚刚', days: 7, used: false, revoked: false });
-  document.dispatchEvent(new Event('inviteschange'));
-  try { navigator.clipboard.writeText('https://workbench.example.com/invite/' + id); } catch (e) { /* 原型不强求 */ }
-  $('m-menu').hidden = true;
-  window.toast('邀请链接已生成并复制：只能用一次，7 天后过期');
-};
+$('m-mk-invite').onclick = () => window.openInvitePicker();
 document.addEventListener('grantschange', () => window.renderMHome());
 document.addEventListener('cachechange', () => window.renderMHome());
 })();

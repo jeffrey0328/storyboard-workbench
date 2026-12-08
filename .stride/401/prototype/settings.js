@@ -1,9 +1,10 @@
-/* 设置页（任务 401）：从头像菜单进入。
+/* 设置页（任务 401，2026-12-08 主人模型）：从头像菜单进入。
    账号区：任何人能改名字、改密码（错误提示 + 强度条）。
    缓存管理：已缓存剪辑的名字、占用、缓存时间；标记保留、单个清理、全部清理；总占用与上限。
-   主人专区（仅主人可见）：账号列表（名字、来源、可见范围）、移除账号、作废邀请链接、
-   给注册账号按剪辑勾选或一键全部可见。受邀者与注册者看不到主人专区。
-   全部用假数据响应；账号与授权类写操作离线时提示需要联网，缓存清理是本机操作，离线也能做。 */
+   主人专区「我的受邀者」（仅主人可见）：只列出我邀请的人及其可见剪辑，
+   能追加或收回可见剪辑、移除受邀者、作废未使用的邀请链接；没有全局用户列表，没有一键全部可见。
+   受邀者看不到主人专区；新注册的主人看到的是自己的受邀者（起初为空）。
+   全部用假数据响应；账号与邀请类写操作离线时提示需要联网，缓存清理是本机操作，离线也能做。 */
 (function () {
   'use strict';
   const P = window.PROTO;
@@ -61,37 +62,37 @@
     }).join('');
   }
   function scopeText(a) {
-    if (a.origin === 'owner') return '可见：全部剪辑';
-    if (a.access === 'all') return '可见：全部剪辑' + (a.origin === 'invite' ? '（受邀默认）' : '（含以后新加的）');
     const n = (a.grants || []).length;
-    return n ? '可见：勾选的 ' + n + ' 条剪辑' : '可见：未授权，一条也看不到';
+    return n ? '可见：勾选的 ' + n + ' 条剪辑' : '可见：还没有勾选剪辑';
   }
+  /* 我的受邀者：只列我邀请的人；勾选框只列我自己的剪辑 */
   function usersHtml() {
-    const edits = P.edits.filter(e => !e.archived);
-    return P.accounts.map(a => {
-      const self = a.map === window.S.role;
-      const src = a.origin === 'owner' ? '<span class="src">主人</span>' : a.origin === 'invite' ? '<span class="src">受邀</span>' : '<span class="src reg">注册</span>';
+    const me = window.accountOf();
+    const mine = window.ownEdits();
+    const list = P.accounts.filter(a => a.origin === 'invite' && me && a.inviter === me.id);
+    if (!list.length) return '<p class="cempty">还没有邀请过人。在头像菜单里点「生成邀请链接」，勾选对方能看你的哪些剪辑。</p>';
+    return list.map(a => {
       let html = '<div class="urow"><div class="utop"><span class="uav">' + esc(a.base[0] || '?') + '</span>' +
-        '<div class="uinfo"><b>' + esc(a.name) + src + '</b><span class="sub">' + scopeText(a) + '</span></div>' +
-        (self ? '' : '<button type="button" class="ghost danger" data-act="rmuser" data-id="' + a.id + '">移除</button>') + '</div>';
-      if (a.origin === 'register') {
-        const all = a.access === 'all';
-        html += '<div class="grants"><div class="ghead"><span class="sub">可见剪辑' + (all ? '（全部，含以后新加的）' : '（只给勾选的）') + '</span>' +
-          '<button type="button" class="ghost" data-act="grant-all" data-id="' + a.id + '">' + (all ? '收回全部' : '全部可见') + '</button></div><div class="gcks">' +
-          edits.map(e => {
-            const on = all || (a.grants || []).indexOf(e.id) >= 0;
-            return '<label class="gck' + (all ? ' off' : '') + '"><input type="checkbox" data-user="' + a.id + '" data-edit="' + e.id + '"' + (on ? ' checked' : '') + (all ? ' disabled' : '') + ' aria-label="给 ' + esc(a.base) + ' 看 ' + esc(e.title) + '"><span>' + esc(e.title) + '</span></label>';
-          }).join('') + '</div></div>';
-      }
+        '<div class="uinfo"><b>' + esc(a.name) + '<span class="src">受邀</span></b><span class="sub">' + scopeText(a) + '</span></div>' +
+        '<button type="button" class="ghost danger" data-act="rmuser" data-id="' + a.id + '">移除</button></div>';
+      html += '<div class="grants"><div class="ghead"><span class="sub">可见剪辑（勾选追加，取消勾选收回）</span></div><div class="gcks">' +
+        (mine.length ? mine.map(e => {
+          const on = (a.grants || []).indexOf(e.id) >= 0;
+          return '<label class="gck"><input type="checkbox" data-user="' + a.id + '" data-edit="' + e.id + '"' + (on ? ' checked' : '') + ' aria-label="给 ' + esc(a.base) + ' 看 ' + esc(e.title) + '"><span>' + esc(e.title) + '</span></label>';
+        }).join('') : '<p class="cempty">你还没有自己的剪辑，先新建一条再勾选。</p>') + '</div></div>';
       return html + '</div>';
     }).join('');
   }
   function invitesHtml() {
-    if (!P.invites.length) return '<p class="cempty">还没有邀请链接，在头像菜单里生成。</p>';
-    return P.invites.map(v => {
+    const me = window.accountOf();
+    const list = P.invites.filter(v => me && v.inviter === me.id);
+    if (!list.length) return '<p class="cempty">还没有邀请链接。在头像菜单里点「生成邀请链接」，勾选对方能看的剪辑。</p>';
+    return list.map(v => {
       const dead = v.used || v.revoked;
       const sub = v.revoked ? '已作废 · 打开会提示链接失效' : v.used ? '已被 ' + esc(v.by || '受邀者') + ' 使用 · 不能再使用' : '未使用 · 还剩 ' + v.days + ' 天 · ' + esc(v.created) + '生成';
-      return '<div class="irow' + (dead ? ' dead' : '') + '"><div class="iinfo"><span class="link">…/invite/' + esc(v.token) + '</span><span class="sub">' + sub + '</span></div>' +
+      const titles = (v.edits || []).map(id => { const e = editOf(id); return e ? e.title : id; }).join('、');
+      return '<div class="irow' + (dead ? ' dead' : '') + '"><div class="iinfo"><span class="link">…/invite/' + esc(v.token) + '</span><span class="sub">' + sub + '</span>' +
+        '<span class="sub">勾选了 ' + (v.edits || []).length + ' 条：' + esc(titles || '无') + '</span></div>' +
         (dead ? '' : '<button type="button" class="ghost danger" data-act="revoke" data-token="' + esc(v.token) + '">作废</button>') + '</div>';
     }).join('');
   }
@@ -113,10 +114,11 @@
     if (!window.netGuard()) return;
     const inp = box.querySelector('.set-name'), er = box.querySelector('.set-name-err');
     const v = inp.value.trim(), a = window.accountOf();
+    if (!a) { er.textContent = '这个账号已被移除，请重新登录。'; return; }
     if (!v) { er.textContent = '名字不能为空。'; return; }
     if (P.accounts.some(x => x !== a && x.base === v)) { er.textContent = '这个名字已经有人用了，换一个。'; return; }
     a.base = v;
-    a.name = v + (a.origin === 'owner' ? '（你）' : a.origin === 'register' ? '（注册）' : '（受邀者）');
+    a.name = v + (a.origin === 'owner' ? '（你）' : a.origin === 'register' ? '（新主人）' : '（受邀者）');
     P.me[window.S.role].name = a.name;
     er.textContent = '';
     window.setRole(window.S.role); /* 头像、菜单里的名字跟着改 */
@@ -153,7 +155,7 @@
       if (ck.checked && i < 0) a.grants.push(ck.dataset.edit);
       if (!ck.checked && i >= 0) a.grants.splice(i, 1);
       renderSettings(); fire('grantschange');
-      window.toast(ck.checked ? '已授权：这条剪辑对他可见了' : '已收回：这条剪辑对他不再可见');
+      window.toast(ck.checked ? '已追加：这条剪辑对他可见了' : '已收回：这条剪辑对他不再可见');
     });
     box.addEventListener('click', async e => {
       const b = e.target.closest('button'); if (!b || !box.contains(b)) return;
@@ -181,17 +183,11 @@
       } else if (act === 'rmuser') {
         if (!window.netGuard()) return;
         const a = P.accounts.find(x => x.id === b.dataset.id); if (!a) return;
-        const ok = await window.confirmDlg('移除账号', '移除「' + a.name + '」后，他立即不能再登录、也看不到任何剪辑；他写过的意见会保留。', '移除');
+        const ok = await window.confirmDlg('移除受邀者', '移除「' + a.name + '」后，他立即不能再登录、也看不到你邀请他看的剪辑；他写过的意见会保留。', '移除');
         if (!ok) return;
         P.accounts.splice(P.accounts.indexOf(a), 1);
         renderSettings(); fire('grantschange');
         window.toast('已移除「' + a.name + '」');
-      } else if (act === 'grant-all') {
-        if (!window.netGuard()) return;
-        const a = P.accounts.find(x => x.id === b.dataset.id); if (!a) return;
-        if (a.access === 'all') { a.access = 'listed'; a.grants = []; window.toast('已收回全部：回到只给勾选的剪辑'); }
-        else { a.access = 'all'; a.grants = []; window.toast('已全部可见：以后新加的剪辑他也自动能看'); }
-        renderSettings(); fire('grantschange');
       } else if (act === 'revoke') {
         if (!window.netGuard()) return;
         const v = P.invites.find(x => x.token === b.dataset.token); if (!v) return;
@@ -201,6 +197,6 @@
     });
   });
 
-  ['rolechange', 'layoutchange', 'grantschange', 'cachechange', 'inviteschange'].forEach(n => document.addEventListener(n, renderSettings));
+  ['rolechange', 'layoutchange', 'grantschange', 'cachechange', 'inviteschange', 'editschange'].forEach(n => document.addEventListener(n, renderSettings));
   renderSettings();
 })();
