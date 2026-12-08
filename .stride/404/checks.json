@@ -1,0 +1,9 @@
+{
+  "task_id": 404,
+  "cwd": "../..",
+  "criteria_ids": [1456, 1457],
+  "checks": [
+    {"name": "邀请勾选与不扩散、旧式邀请兼容", "type": "command", "run": "python .stride/toolbox/check_grants.py select", "timeout_sec": 180, "criteria": [1457]},
+    {"name": "追加收回与越界拒绝", "type": "command", "run": "python .stride/toolbox/check_grants.py manage", "timeout_sec": 180, "criteria": [1456]}
+  ]
+}
