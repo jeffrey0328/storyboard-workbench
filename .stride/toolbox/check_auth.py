@@ -275,21 +275,24 @@ def check_roles(srv, data):
     # 386/387/390 implement create/patch/restore, shot save and review/submit,
     # so those accept the 404 stub (before) or the real handler (after); shot
     # save and review may also legitimately answer 400. 401/403 verdicts are
-    # unchanged. Routes owned by later tasks keep the exact 404 stub expectation.
+    # unchanged except review: task 419 opens review to review-level invited
+    # members, so invited review accepts 200/400 (gate passes) as well as the
+    # pre-419 403. Routes owned by later tasks keep the exact 404 stub expectation.
     future = [
-        ("POST", "/api/edits", {"title": "新剪辑"}, (200, 404), (200, 404)),
-        ("PATCH", "/api/edits/" + SAMPLE_ID, {"title": "改名"}, (200, 404), (403,)),
+        ("POST", "/api/edits", {"title": "新剪辑"}, (200, 404), (200, 404), (403,)),
+        ("PATCH", "/api/edits/" + SAMPLE_ID, {"title": "改名"}, (200, 404), (403,), (403,)),
         # Agents pass the role gate, but need a current shot version to save.
-        ("PUT", "/api/edits/" + SAMPLE_ID + "/shots/0", {"s": 0, "e": 1}, (200, 400, 404), (400,)),
-        ("POST", "/api/edits/" + SAMPLE_ID + "/review", {"action": "approve"}, (200, 400, 404), (403,)),
-        ("POST", "/api/edits/" + SAMPLE_ID + "/restore", {}, (200, 404), (200, 404)),
-        ("POST", "/api/edits/" + SAMPLE_ID + "/submit", {}, (200, 404), (200, 404)),
+        ("PUT", "/api/edits/" + SAMPLE_ID + "/shots/0", {"s": 0, "e": 1}, (200, 400, 404), (400,), (403,)),
+        ("POST", "/api/edits/" + SAMPLE_ID + "/review", {"action": "approve"}, (200, 400, 404), (403,), (200, 400, 403)),
+        ("POST", "/api/edits/" + SAMPLE_ID + "/restore", {}, (200, 404), (200, 404), (403,)),
+        ("POST", "/api/edits/" + SAMPLE_ID + "/submit", {}, (200, 404), (200, 404), (403,)),
     ]
-    for method, path, payload, want_owner, want_agent in future:
+    for method, path, payload, want_owner, want_agent, want_invited in future:
         st, h, b = req(method, srv.url + path, payload)
         expect(st == 401, "anonymous %s %s was not 401" % (method, path))
         st, h, b = req(method, srv.url + path, payload, headers=use(invited_cookie))
-        expect(st == 403 and "没有权限" in err(b), "invited %s %s was not 403" % (method, path))
+        expect(st in want_invited and (st != 403 or "没有权限" in err(b)),
+               "invited %s %s got %d, want one of %s" % (method, path, st, want_invited))
         st, h, b = req(method, srv.url + path, payload, headers=use(owner_cookie))
         expect(st in want_owner, "owner %s %s got %d, want one of %s (gate must pass)"
                % (method, path, st, want_owner))
