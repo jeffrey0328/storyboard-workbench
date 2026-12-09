@@ -4,6 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>分镜工作台 · 首页</title>
+<meta name="theme-color" content="#0f1218">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
 <link rel="stylesheet" href="base.css">
 <link rel="stylesheet" href="auth.css">
 <link rel="stylesheet" href="m-auth.css">
@@ -80,21 +83,6 @@
     <header class="hd">
       <h1>分镜工作台</h1>
       <button class="ghost" id="open-all">查看全部</button>
-      <div class="avwrap">
-        <button class="avatar" id="avatar" aria-label="账号菜单" aria-haspopup="true"><span id="av-ch">主</span></button>
-        <div class="menu" id="menu" hidden>
-          <div class="who"><b id="mn-name">主人（你）</b><span id="mn-role">主人：能新建、改镜头、归档</span></div>
-          <button id="mn-settings">设置</button>
-          <button class="own" id="mk-invite">生成邀请链接</button>
-          <button id="logout">退出登录</button>
-        </div>
-        <div class="invite" id="invite" hidden>
-          <b>邀请链接已生成</b>
-           <div class="link" id="inv-link" tabindex="0" aria-label="邀请链接"></div>
-          <p class="sub">只能用一次，7 天后过期。受邀的人自己设密码，只能看、试听和写意见。</p>
-          <div class="row2"><button class="btn" id="inv-copy">复制链接</button><button class="ghost" id="inv-open">模拟打开这个链接</button><button class="ghost icon" id="inv-close" aria-label="关闭" title="关闭"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
-        </div>
-      </div>
     </header>
     <div id="chips"></div>
     <div id="stage" class="fly"></div>
@@ -184,19 +172,12 @@
   </section>
 
   <section id="m-home" class="m screen off" aria-label="手机首页">
-    <header class="m-top"><h1>分镜工作台</h1><button class="m-av" id="m-avatar" aria-label="账号菜单"><span id="m-av-ch">主</span></button></header>
+    <header class="m-top"><h1>分镜工作台</h1></header>
     <div class="m-chips" id="m-chips" role="group" aria-label="按状态筛选"></div>
     <div class="m-feed" id="m-feed"></div>
     <p class="m-none" id="m-none" hidden>没有符合的剪辑</p>
     <button class="btn m-big" id="m-empty-create" hidden style="position:absolute;top:calc(42% + 76px);left:50%;transform:translateX(-50%);width:auto;min-width:216px">新建第一条</button>
     <div class="m-bar"><input id="m-q" type="search" placeholder="搜剪辑名字" aria-label="搜索剪辑"></div>
-    <div class="m-mask" id="m-menu" hidden><div class="m-menusheet">
-      <b id="m-mn-name">主人（你）</b><span class="sub" id="m-mn-role"></span>
-      <button class="ghost m-big" id="m-mn-settings">设置</button>
-      <button class="ghost m-big own" id="m-mk-invite">生成邀请链接</button>
-      <button class="ghost m-big" id="m-logout">退出登录</button>
-      <button class="ghost m-big icon" id="m-menu-x" aria-label="关闭" title="关闭"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
-    </div></div>
   </section>
 
   <!-- 设置页（手机）：单列竖排，大块触摸目标；只有中间这一栏滚动 -->
@@ -249,6 +230,32 @@
     <span id="list-message" role="status"></span>
     <button class="ghost" id="list-retry" type="button">重新读取</button>
   </div>
+  <!-- 头像与账号菜单：全局右上角，登录前也可见；浏览器可安装时菜单里出现「安装应用」 -->
+  <div class="avwrap" id="avwrap" hidden>
+    <button class="avatar" id="avatar" aria-label="账号菜单" aria-haspopup="true"><span id="av-ch">主</span></button>
+    <div class="menu" id="menu" hidden>
+      <div class="who"><b id="mn-name">主人（你）</b><span id="mn-role">主人：能新建、改镜头、归档</span></div>
+      <button id="mn-settings">设置</button>
+      <button id="mn-install" hidden>安装应用</button>
+      <button class="own" id="mk-invite">生成邀请链接</button>
+      <button id="logout">退出登录</button>
+    </div>
+    <div class="invite" id="invite" hidden>
+      <b>邀请链接已生成</b>
+       <div class="link" id="inv-link" tabindex="0" aria-label="邀请链接"></div>
+      <p class="sub">只能用一次，7 天后过期。受邀的人自己设密码，只能看、试听和写意见。</p>
+      <div class="row2"><button class="btn" id="inv-copy">复制链接</button><button class="ghost" id="inv-open">模拟打开这个链接</button><button class="ghost icon" id="inv-close" aria-label="关闭" title="关闭"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+    </div>
+  </div>
+  <button class="m-av" id="m-avatar" aria-label="账号菜单" hidden><span id="m-av-ch">主</span></button>
+  <div class="m-mask" id="m-menu" hidden><div class="m-menusheet">
+    <b id="m-mn-name">主人（你）</b><span class="sub" id="m-mn-role"></span>
+    <button class="ghost m-big" id="m-mn-settings">设置</button>
+    <button class="ghost m-big" id="m-mn-install" hidden>安装应用</button>
+    <button class="ghost m-big own" id="m-mk-invite">生成邀请链接</button>
+    <button class="ghost m-big" id="m-logout">退出登录</button>
+    <button class="ghost m-big icon" id="m-menu-x" aria-label="关闭" title="关闭"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+  </div></div>
   <div id="toast" role="status"></div>
 </div></div></div>
 
