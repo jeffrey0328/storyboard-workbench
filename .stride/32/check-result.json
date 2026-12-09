@@ -1,0 +1,40 @@
+{
+  "task_id": 420,
+  "cwd": "D:\\ProductDev\\storyboard-workbench",
+  "summary": {
+    "all_checks_passed": true,
+    "passed_criteria": [
+      1493,
+      1494
+    ],
+    "failed_criteria": [],
+    "uncovered_criteria": [],
+    "unknown_criteria": []
+  },
+  "checks": [
+    {
+      "status": "pass",
+      "reason": "",
+      "exit": 0,
+      "duration_sec": 1.3,
+      "output_tail": "OK: member",
+      "name": "Agent 成员凭据、能力与踢出",
+      "type": "command",
+      "criteria": [
+        1493
+      ]
+    },
+    {
+      "status": "pass",
+      "reason": "",
+      "exit": 0,
+      "duration_sec": 4.9,
+      "output_tail": "OK: callback",
+      "name": "隔离回调、签名、重试与去重",
+      "type": "command",
+      "criteria": [
+        1494
+      ]
+    }
+  ]
+}
