@@ -1,8 +1,9 @@
-# 任务 401 验证（2026-12-08 成员模型返工）：无头 Edge（Playwright channel=msedge），
-# 电脑 1280 与手机 390 各走一遍：注册即主人→空首页→新建（新建在电脑版，手机按定版规矩只引导）；
+# 任务 401 验证（2026-12-08 成员模型返工；2026-12-09 改为打开即进主人首页）：无头 Edge（Playwright channel=msedge），
+# 电脑 1280 与手机 390 各走一遍：打开即进入主人首页（带演示剪辑）→控制条跳到登录页→登录页上的注册入口→注册即主人→
+# 空首页→新建（新建在电脑版，手机按定版规矩只引导）；
 # 设置→受邀者列表（名字/ID/权限管理）→详情勾选与级别→添加 Agent→复制回调信息；
 # 生成邀请（默认可查看）→兑换；分镜页→成员设置→踢人→改级别；审阅级成员见审阅条、查看级纯只读；
-# 离线与安装入口照旧。
+# 离线与安装入口照旧；退出登录回到登录页、重新登录回到首页。
 # 用法：python .stride/19/verify.py [页面地址 [截图文件名前缀]]
 #      （先起本地静态服务：python -m http.server 8401 --bind 127.0.0.1 --directory .stride/19）
 import pathlib, sys
@@ -101,11 +102,26 @@ def run():
             def rows_n():
                 return page.locator(mem + ' .mrow').count()
 
+            # ---------- 打开即进入「主人（你）」的首页，带着演示剪辑，不再先落在登录页 ----------
+            HOME = '#' + P + 'home'
+            LOGIN = '#m-login' if mobile else '#login-form'
+            check(tag + ' 打开即进入主人首页', page.is_visible(HOME) and not page.is_visible('#' + P + 'auth'))
+            check(tag + ' 首页带演示剪辑', cards_n() >= 3 and '口播：三个提效习惯' in visible_text(), str(cards_n()))
+            check(tag + ' 打开时的身份是主人', '主人' in (page.text_content('#m-mn-name' if mobile else '#mn-name') or ''))
+            check(tag + ' 首页带进入动效', 'enter' in (page.get_attribute('body', 'class') or '') and page.get_attribute('body', 'data-page') == 'index')
+            check(tag + ' 手机宽度走手机首页' if mobile else tag + ' 电脑宽度走电脑首页', page.is_visible('#m-home' if mobile else '#home') and not page.is_visible('#home' if mobile else '#m-home'))
+            shot('open-home')
+
+            # ---------- 登录页仍可进：控制条「跳到 登录页」，登录页上的注册入口照旧 ----------
+            proto_click('#go-login')
+            check(tag + ' 控制条能跳到登录页', page.is_visible(LOGIN) and not page.is_visible(HOME))
+            check(tag + ' 回到登录页后去掉进入动效标记', 'enter' not in (page.get_attribute('body', 'class') or ''))
+
             # ---------- 注册即主人（电脑+手机） ----------
             REG = '#m-register' if mobile else '#register-form'
             page.click('#' + P + 'to-register')
             page.wait_for_timeout(200)
-            check(tag + ' 注册表单可见', page.is_visible(REG))
+            check(tag + ' 登录页上的注册入口仍可用', page.is_visible(REG))
             check(tag + ' 注册文案是注册即主人', '你就是主人' in page.text_content(REG))
             page.fill('#' + P + 'rg-name', '阿青')  # 重名错误
             page.fill('#' + P + 'rg-1', 'abcd1234')
@@ -583,6 +599,15 @@ def run():
             page.click('#mem-x')
             page.wait_for_timeout(200)
             back_from_edit()
+
+            # ---------- 退出登录与重新登录仍可用 ----------
+            open_menu()
+            page.click('#m-logout' if mobile else '#logout')
+            page.wait_for_timeout(500)
+            check(tag + ' 退出登录回到登录页', page.is_visible(LOGIN) and not page.is_visible(HOME))
+            page.click(LOGIN + ' button[type=submit]')
+            page.wait_for_timeout(1100)
+            check(tag + ' 登录后回到主人首页', page.is_visible(HOME) and cards_n() >= 3)
 
             check(tag + ' 无脚本错误', not errors, '; '.join(errors[:5]))
             ctx.close()

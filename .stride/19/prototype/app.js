@@ -56,6 +56,8 @@ new ResizeObserver(() => {
   app.classList.toggle('narrow', n);
   show(S.screen); fire('layoutchange');
 }).observe(app);
+/* 打开时的宽度先定下来（与真实页面一致）：手机宽度一打开就走手机首页 */
+app.classList.toggle('narrow', app.clientWidth < 700);
 const phoneBox = $('phone'), frame = $('frame');
 const fit = () => {
   const framed = document.body.classList.contains('phone') && innerWidth >= 500;
@@ -128,6 +130,7 @@ document.querySelectorAll('[data-l]').forEach(b => b.onclick = () => {
   setMode(S.mode);
 });
 function toAuth(m) {
+  document.body.classList.remove('enter'); /* 回到登录页时去掉首页的进入动效标记（与真实页面一致） */
   $('menu').hidden = true; $('invite').hidden = true;
   const a = $('auth'); a.classList.remove('leaving'); $('authcard').style.visibility = '';
   $('authcard').classList.remove('shrinking');
@@ -290,7 +293,12 @@ window.redeemInvite = name => {
   return null;
 };
 
+/* 打开即进入「主人（你）」的首页，带着演示剪辑，不再先落在登录页；
+   登录、注册、设密码仍可从控制条「跳到」或「退出登录」进入。
+   做法参照真实离线页有会话时的初始化：定身份 → 渲染首页 → 显示首页 → 页面加进入动效；手机宽度走手机首页。 */
 setRole('owner');
 setMode('login');
-show('auth');
+show('home');
+window.renderHome && window.renderHome(true);
+document.body.classList.add('enter');
 })();
