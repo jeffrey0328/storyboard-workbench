@@ -56,29 +56,36 @@ def bearer(token):
     return {"Authorization": "Bearer " + token}
 
 
-class Receiver(BaseHTTPRequestHandler):
-    records = []
-    fail = False
+RECORDS = []
 
-    def do_POST(self):
-        length = int(self.headers.get("Content-Length", 0))
-        body = self.rfile.read(length)
-        Receiver.records.append({"path": self.path, "headers": dict(self.headers), "body": body})
-        code = 500 if Receiver.fail else 200
-        self.send_response(code)
-        self.end_headers()
-        self.wfile.write(b"ok")
 
-    def log_message(self, *a):
-        pass
+def make_receiver(control):
+    class H(BaseHTTPRequestHandler):
+        def do_POST(self):
+            length = int(self.headers.get("Content-Length", 0))
+            body = self.rfile.read(length)
+            if control["fail"]:
+                self.send_response(500)
+                self.end_headers()
+                self.wfile.write(b"fail")
+                return
+            RECORDS.append({"path": self.path, "headers": dict(self.headers), "body": body})
+            self.send_response(200)
+            self.end_headers()
+            self.wfile.write(b"ok")
+
+        def log_message(self, *a):
+            pass
+    return H
 
 
 def start_receiver():
+    control = {"fail": False}
     port = free_port()
-    srv = ThreadingHTTPServer(("127.0.0.1", port), Receiver)
+    srv = ThreadingHTTPServer(("127.0.0.1", port), make_receiver(control))
     t = threading.Thread(target=srv.serve_forever, daemon=True)
     t.start()
-    return srv, "http://127.0.0.1:%d/hook" % port
+    return srv, "http://127.0.0.1:%d/hook" % port, control
 
 
 def check_member(srv, data):
@@ -159,26 +166,24 @@ def check_callback(srv, data):
     ea = create_edit(srv, use(owner_cookie), "回调片")
     eb = create_edit(srv, use(owner_cookie), "不回调片")
 
-    Receiver.records = []
-    Receiver.fail = False
-    srv_a, url_a = start_receiver()
-    srv_b, url_b = start_receiver()
+    del RECORDS[:]
+    srv_a, url_a, ctl_a = start_receiver()
+    srv_b, url_b, ctl_b = start_receiver()
     try:
         st, h, b = add_agent(srv, owner_cookie, "助手A", url_a, [ea])
         expect(st == 200, "add agent A failed")
         a = jbody(b) or {}
-        Receiver.fail = True
         st, h, b = add_agent(srv, owner_cookie, "助手B", url_b, [ea])
         expect(st == 200, "add agent B failed")
         bb = jbody(b) or {}
-        Receiver.fail = False
 
-        # a sent comment on the granted edit wakes both agents
+        # B's endpoint is down at delivery time; A's is healthy
+        ctl_b["fail"] = True
         st, h, b = req("POST", srv.url + "/api/edits/%s/comments" % ea,
                        {"shot": 2, "text": "叫醒意见", "send": True}, headers=use(owner_cookie))
         expect(st == 200, "owner comment failed")
         time.sleep(2.0)
-        a_recs = [r for r in Receiver.records if r["headers"].get("X-SBW-Member-Id") == str(a["id"])]
+        a_recs = [r for r in RECORDS if r["headers"].get("X-SBW-Member-Id") == str(a["id"])]
         expect(len(a_recs) == 1, "agent A did not get exactly one callback: %d" % len(a_recs))
         rec = a_recs[0]
         payload = json.loads(rec["body"].decode("utf-8"))
@@ -186,31 +191,33 @@ def check_callback(srv, data):
                and payload.get("shot") == 2, "callback payload wrong: %r" % payload)
         want_sig = hmac.new(a["secret"].encode("utf-8"), rec["body"], hashlib.sha256).hexdigest()
         expect(rec["headers"].get("X-SBW-Signature") == want_sig, "callback signature invalid")
+        b_recs = [r for r in RECORDS if r["headers"].get("X-SBW-Member-Id") == str(bb["id"])]
+        expect(len(b_recs) == 0, "failing agent B should not have a delivered callback yet")
 
         # a comment on the ungranted edit wakes nobody
         st, h, b = req("POST", srv.url + "/api/edits/%s/comments" % eb,
                        {"shot": 1, "text": "无关意见", "send": True}, headers=use(owner_cookie))
         expect(st == 200, "owner comment on eb failed")
         time.sleep(1.5)
-        a_recs2 = [r for r in Receiver.records if r["headers"].get("X-SBW-Member-Id") == str(a["id"])]
+        a_recs2 = [r for r in RECORDS if r["headers"].get("X-SBW-Member-Id") == str(a["id"])]
         expect(len(a_recs2) == 1, "ungranted edit triggered a callback")
 
-        # B was failing; once its endpoint recovers it gets the retry, A is not duplicated
-        Receiver.fail = False
-        deadline = time.time() + 12
-        b_recs = []
+        # B recovers; the queued callback retries until delivered, A is not duplicated
+        ctl_b["fail"] = False
+        deadline = time.time() + 15
+        b_done = []
         while time.time() < deadline:
-            b_recs = [r for r in Receiver.records if r["headers"].get("X-SBW-Member-Id") == str(bb["id"])]
-            if b_recs:
+            b_done = [r for r in RECORDS if r["headers"].get("X-SBW-Member-Id") == str(bb["id"])]
+            if b_done:
                 break
             time.sleep(0.5)
-        expect(len(b_recs) == 1, "agent B never got the retry callback: %d" % len(b_recs))
-        if b_recs:
-            want_b = hmac.new(bb["secret"].encode("utf-8"), b_recs[0]["body"], hashlib.sha256).hexdigest()
-            expect(b_recs[0]["headers"].get("X-SBW-Signature") == want_b, "agent B signature invalid")
-            expect(json.loads(b_recs[0]["body"].decode("utf-8")).get("edit_id") == ea,
+        expect(len(b_done) == 1, "agent B never got the retry callback: %d" % len(b_done))
+        if b_done:
+            want_b = hmac.new(bb["secret"].encode("utf-8"), b_done[0]["body"], hashlib.sha256).hexdigest()
+            expect(b_done[0]["headers"].get("X-SBW-Signature") == want_b, "agent B signature invalid")
+            expect(json.loads(b_done[0]["body"].decode("utf-8")).get("edit_id") == ea,
                    "agent B payload scoped wrong")
-        a_final = [r for r in Receiver.records if r["headers"].get("X-SBW-Member-Id") == str(a["id"])]
+        a_final = [r for r in RECORDS if r["headers"].get("X-SBW-Member-Id") == str(a["id"])]
         expect(len(a_final) == 1, "agent A got a duplicate callback: %d" % len(a_final))
     finally:
         srv_a.shutdown()

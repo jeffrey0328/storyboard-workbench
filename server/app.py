@@ -6,6 +6,7 @@
 import argparse
 import hashlib
 import hmac
+import http.client
 import json
 import os
 import re
@@ -13,6 +14,7 @@ import secrets
 import sqlite3
 import sys
 import tempfile
+import threading
 import time
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -56,9 +58,9 @@ PERMISSIONS = [
     ("GET", ["api", "auth", "me"], ("owner", "invited", "agent")),
     ("PATCH", ["api", "auth", "me"], ("owner", "invited")),
     ("POST", ["api", "auth", "password"], ("owner", "invited")),
-    ("GET", ["api", "edits"], ("owner", "invited", "agent")),
-    ("GET", ["api", "edits", "*"], ("owner", "invited", "agent")),
-    ("GET", ["media", "*", "..."], ("owner", "invited", "agent")),
+    ("GET", ["api", "edits"], ("owner", "invited", "agent", "agent_member")),
+    ("GET", ["api", "edits", "*"], ("owner", "invited", "agent", "agent_member")),
+    ("GET", ["media", "*", "..."], ("owner", "invited", "agent", "agent_member")),
     ("PUT", ["api", "edits", "*", "data"], ("owner", "agent")),
     ("PUT", ["api", "edits", "*", "media", "..."], ("owner", "agent")),
     ("POST", ["api", "invites"], ("owner",)),
@@ -75,10 +77,14 @@ PERMISSIONS = [
     ("PATCH", ["api", "edits", "*", "members", "*"], ("owner",)),
     ("DELETE", ["api", "edits", "*", "members", "*"], ("owner",)),
     ("POST", ["api", "edits", "*", "submit"], ("owner", "agent")),
-    ("GET", ["api", "edits", "*", "comments"], ("owner", "invited", "agent")),
-    ("POST", ["api", "edits", "*", "comments"], ("owner", "invited")),
-    ("POST", ["api", "edits", "*", "comments", "send"], ("owner", "invited")),
-    ("PATCH", ["api", "edits", "*", "comments", "*"], ("agent",)),
+    ("GET", ["api", "edits", "*", "comments"], ("owner", "invited", "agent", "agent_member")),
+    ("POST", ["api", "edits", "*", "comments"], ("owner", "invited", "agent_member")),
+    ("POST", ["api", "edits", "*", "comments", "send"], ("owner", "invited", "agent_member")),
+    ("PATCH", ["api", "edits", "*", "comments", "*"], ("agent", "agent_member")),
+    ("POST", ["api", "agents"], ("owner",)),
+    ("GET", ["api", "agents"], ("owner",)),
+    ("PATCH", ["api", "agents", "*"], ("owner",)),
+    ("DELETE", ["api", "agents", "*"], ("owner",)),
     ("GET", ["api", "comments", "wait"], ("agent",)),
 ]
 DEFAULT_ALLOWED = ("owner", "agent")
@@ -210,6 +216,22 @@ class Store:
             "CREATE TABLE IF NOT EXISTS invite_edits ("
             "invite_id INTEGER NOT NULL, edit_id TEXT NOT NULL, PRIMARY KEY (invite_id, edit_id))"
         )
+        con.execute(
+            "CREATE TABLE IF NOT EXISTS agent_members ("
+            "id INTEGER PRIMARY KEY AUTOINCREMENT, owner_id INTEGER, name TEXT, "
+            "token_hash TEXT NOT NULL UNIQUE, callback_url TEXT, secret TEXT, created INTEGER)"
+        )
+        con.execute(
+            "CREATE TABLE IF NOT EXISTS agent_member_grants ("
+            "member_id INTEGER NOT NULL, edit_id TEXT NOT NULL, PRIMARY KEY (member_id, edit_id))"
+        )
+        con.execute(
+            "CREATE TABLE IF NOT EXISTS callback_queue ("
+            "id INTEGER PRIMARY KEY AUTOINCREMENT, member_id INTEGER, comment_id INTEGER, "
+            "payload TEXT, created INTEGER, delivered INTEGER, "
+            "attempts INTEGER NOT NULL DEFAULT 0, next_attempt INTEGER, "
+            "UNIQUE (member_id, comment_id))"
+        )
         # 旧数据归原主人：部署时用命令建的第一个主人。库里还没有主人时留空，下一次启动再补。
         original = con.execute(
             "SELECT id FROM users WHERE role = 'owner' ORDER BY id LIMIT 1").fetchone()
@@ -335,18 +357,24 @@ class Handler(BaseHTTPRequestHandler):
     def resolve_identity(self):
         auth = self.headers.get("Authorization") or ""
         if auth.startswith("Bearer "):
+            th = token_hash(auth[7:].strip())
             con = self.store.connect()
             try:
                 row = con.execute(
-                    "SELECT name, owner_id FROM agent_tokens WHERE token_hash = ?",
-                    (token_hash(auth[7:].strip()),),
+                    "SELECT name, owner_id FROM agent_tokens WHERE token_hash = ?", (th,)
+                ).fetchone()
+                if row is not None:
+                    return {"role": "agent", "name": row[0], "owner_id": row[1]}
+                row = con.execute(
+                    "SELECT id, name, owner_id FROM agent_members WHERE token_hash = ?", (th,)
                 ).fetchone()
             finally:
                 con.close()
             if row is None:
                 self.reject(401, "Agent 口令不对")
                 return None
-            return {"role": "agent", "name": row[0], "owner_id": row[1]}
+            return {"role": "agent_member", "name": row[1], "member_id": row[0],
+                    "owner_id": row[2]}
         token = self.get_cookie(SESSION_COOKIE)
         if token:
             con = self.store.connect()
@@ -783,6 +811,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.invite_status(segs[2])
         if segs is not None and segs == ["api", "invitees"]:
             return self.invitees_list()
+        if segs is not None and segs == ["api", "agents"]:
+            return self.agent_list()
         if segs is not None and segs[:2] == ["api", "edits"]:
             if len(segs) == 2:
                 return self.list_edits()
@@ -821,6 +851,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.invite_redeem(segs[2])
             if segs[:2] == ["api", "invites"] and len(segs) == 4 and segs[3] == "revoke":
                 return self.invite_revoke(segs[2])
+            if segs == ["api", "agents"]:
+                return self.agent_create()
             if segs == ["api", "edits"]:
                 return self.create_edit()
             if segs[:2] == ["api", "edits"] and len(segs) == 4 and segs[3] == "restore":
@@ -844,6 +876,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.auth_rename()
         if segs is not None and segs[:2] == ["api", "invitees"] and len(segs) == 3:
             return self.manage_invitee(segs[2])
+        if segs is not None and segs[:2] == ["api", "agents"] and len(segs) == 3:
+            return self.agent_update(segs[2])
         if segs is not None and segs[:2] == ["api", "edits"] and len(segs) == 3:
             return self.patch_edit_handler(segs[2])
         if segs is not None and segs[:2] == ["api", "edits"] and len(segs) == 5 and segs[3] == "members":
@@ -858,6 +892,8 @@ class Handler(BaseHTTPRequestHandler):
         segs = self.path_segments()
         if segs is not None and segs[:2] == ["api", "invitees"] and len(segs) == 3:
             return self.invitee_remove(segs[2])
+        if segs is not None and segs[:2] == ["api", "agents"] and len(segs) == 3:
+            return self.agent_delete(segs[2])
         if segs is not None and segs[:2] == ["api", "edits"] and len(segs) == 5 and segs[3] == "members":
             return self.member_remove(segs[2], segs[4])
         return self.send_json(404, {"error": "找不到"})
@@ -886,7 +922,11 @@ class Handler(BaseHTTPRequestHandler):
             params = []
             identity = self.identity or {}
             role = identity.get("role")
-            if role == "invited" and identity.get("access") == "listed":
+            if role == "agent_member":
+                # Agent 成员：只看授予它的剪辑。
+                sql += " AND id IN (SELECT edit_id FROM agent_member_grants WHERE member_id = ?)"
+                params.append(identity["member_id"])
+            elif role == "invited" and identity.get("access") == "listed":
                 # 勾选式邀请：只看授予过本人的剪辑，邀请人的新剪辑不自动扩散。
                 sql += " AND id IN (SELECT edit_id FROM edit_grants WHERE user_id = ?)"
                 params.append(identity["user_id"])
@@ -952,9 +992,19 @@ class Handler(BaseHTTPRequestHandler):
 
     def can_see_edit(self, edit_id):
         """读可见性：主人看自己的剪辑，受邀账号看邀请人的剪辑，Agent 看口令主人的剪辑；
-        勾选式受邀账号（access='listed'）只看按剪辑授予的 edit_grants。"""
+        勾选式受邀账号（access='listed'）只看按剪辑授予的 edit_grants；
+        Agent 成员只看授予它的剪辑。"""
         identity = self.identity or {}
         role = identity.get("role")
+        if role == "agent_member":
+            con = self.store.connect()
+            try:
+                return con.execute(
+                    "SELECT 1 FROM agent_member_grants WHERE member_id = ? AND edit_id = ?",
+                    (identity.get("member_id"), edit_id),
+                ).fetchone() is not None
+            finally:
+                con.close()
         if role == "invited" and identity.get("access") == "listed":
             con = self.store.connect()
             try:
@@ -1279,6 +1329,140 @@ class Handler(BaseHTTPRequestHandler):
             con.close()
         return self.send_json(200, {"ok": True})
 
+    def check_agent_edits(self, edits):
+        """逐项检查给 Agent 勾选的剪辑：编号合法、剪辑存在、属于本人。不合格时已回错误并返回 False。"""
+        uid = (self.identity or {}).get("user_id")
+        for edit_id in edits:
+            if not self.check_edit_id(edit_id):
+                return False
+            con = self.store.connect()
+            try:
+                row = con.execute("SELECT owner_id FROM edits WHERE id = ?",
+                                  (edit_id,)).fetchone()
+            finally:
+                con.close()
+            if row is None or row[0] != uid:
+                self.send_json(400, {"error": "只能勾选自己的剪辑"})
+                return False
+        return True
+
+    def agent_create(self):
+        """主人添加 Agent 成员：名字＋回调地址＋勾选剪辑；口令与签名密钥自动生成，只在此返回一次。"""
+        payload = self.read_json_body()
+        name = str(payload.get("name") or "").strip()
+        if not name:
+            return self.send_json(400, {"error": "请填 Agent 名字"})
+        url = payload.get("callback_url")
+        url = url if isinstance(url, str) else ""
+        if not (url.startswith("http://") or url.startswith("https://")) \
+                or not urllib.parse.urlsplit(url).netloc:
+            return self.send_json(400, {"error": "回调地址不合法"})
+        edits = payload.get("edits")
+        if not isinstance(edits, list) or not edits:
+            return self.send_json(400, {"error": "请勾选剪辑"})
+        if not self.check_agent_edits(edits):
+            return
+        selected = list(dict.fromkeys(edits))
+        token = secrets.token_urlsafe(32)
+        secret = secrets.token_hex(16)
+        con = self.store.connect()
+        try:
+            cur = con.execute(
+                "INSERT INTO agent_members (owner_id, name, token_hash, callback_url, secret,"
+                " created) VALUES (?, ?, ?, ?, ?, ?)",
+                ((self.identity or {}).get("user_id"), name, token_hash(token), url, secret,
+                 int(time.time())),
+            )
+            member_id = cur.lastrowid
+            for edit_id in selected:
+                con.execute(
+                    "INSERT INTO agent_member_grants (member_id, edit_id) VALUES (?, ?)",
+                    (member_id, edit_id))
+            con.commit()
+        finally:
+            con.close()
+        return self.send_json(200, {"id": member_id, "name": name, "token": token,
+                                    "secret": secret, "callback_url": url, "edits": selected})
+
+    def agent_list(self):
+        """主人看自己添加的 Agent 成员：名字、回调地址、密钥、创建时间与各自勾选的剪辑。"""
+        uid = (self.identity or {}).get("user_id")
+        con = self.store.connect()
+        try:
+            rows = con.execute(
+                "SELECT id, name, callback_url, secret, created FROM agent_members"
+                " WHERE owner_id = ? ORDER BY created, id", (uid,)).fetchall()
+            agents = []
+            for member_id, name, url, secret, created in rows:
+                edits = con.execute(
+                    "SELECT edits.id, edits.title FROM agent_member_grants"
+                    " JOIN edits ON edits.id = agent_member_grants.edit_id"
+                    " WHERE agent_member_grants.member_id = ? ORDER BY edits.id",
+                    (member_id,)).fetchall()
+                agents.append({
+                    "id": member_id, "name": name, "callback_url": url, "secret": secret,
+                    "created": created,
+                    "edits": [{"id": e[0], "title": e[1]} for e in edits],
+                })
+        finally:
+            con.close()
+        return self.send_json(200, {"agents": agents})
+
+    def agent_update(self, member_raw):
+        """主人整体替换某个 Agent 成员勾选的剪辑，改动立即生效。"""
+        try:
+            member_id = int(str(member_raw))
+        except ValueError:
+            return self.send_json(404, {"error": "找不到这个 Agent"})
+        uid = (self.identity or {}).get("user_id")
+        con = self.store.connect()
+        try:
+            row = con.execute("SELECT owner_id FROM agent_members WHERE id = ?",
+                              (member_id,)).fetchone()
+        finally:
+            con.close()
+        if row is None or row[0] != uid:
+            return self.send_json(404, {"error": "找不到这个 Agent"})
+        payload = self.read_json_body()
+        edits = payload.get("edits")
+        if not isinstance(edits, list) or not edits:
+            return self.send_json(400, {"error": "请勾选剪辑"})
+        if not self.check_agent_edits(edits):
+            return
+        selected = list(dict.fromkeys(edits))
+        con = self.store.connect()
+        try:
+            con.execute("DELETE FROM agent_member_grants WHERE member_id = ?", (member_id,))
+            for edit_id in selected:
+                con.execute(
+                    "INSERT INTO agent_member_grants (member_id, edit_id) VALUES (?, ?)",
+                    (member_id, edit_id))
+            con.commit()
+        finally:
+            con.close()
+        return self.send_json(200, {"ok": True, "edits": selected})
+
+    def agent_delete(self, member_raw):
+        """主人踢出某个 Agent 成员：授予、待投回调与成员一起删，口令立即失效。"""
+        try:
+            member_id = int(str(member_raw))
+        except ValueError:
+            return self.send_json(404, {"error": "找不到这个 Agent"})
+        uid = (self.identity or {}).get("user_id")
+        con = self.store.connect()
+        try:
+            row = con.execute("SELECT owner_id FROM agent_members WHERE id = ?",
+                              (member_id,)).fetchone()
+            if row is None or row[0] != uid:
+                return self.send_json(404, {"error": "找不到这个 Agent"})
+            con.execute("DELETE FROM agent_member_grants WHERE member_id = ?", (member_id,))
+            con.execute("DELETE FROM callback_queue WHERE member_id = ?", (member_id,))
+            con.execute("DELETE FROM agent_members WHERE id = ?", (member_id,))
+            con.commit()
+        finally:
+            con.close()
+        return self.send_json(200, {"ok": True})
+
     def put_shot(self, edit_id, shot_seg):
         if not self.check_edit_id(edit_id):
             return
@@ -1357,6 +1541,9 @@ class Handler(BaseHTTPRequestHandler):
         """意见写权限：主人与 Agent 不变；受邀账号旧式全权可写，
         勾选式受邀须该剪辑授予为可审阅（可查看只读）。"""
         identity = self.identity or {}
+        if identity.get("role") == "agent_member":
+            # 可见性已由 guard_edit 按授予保证，Agent 成员可写。
+            return True
         if identity.get("role") != "invited" or identity.get("access") != "listed":
             return True
         con = self.store.connect()
@@ -1392,7 +1579,10 @@ class Handler(BaseHTTPRequestHandler):
         text = payload.get("text")
         if not isinstance(text, str):
             return self.send_json(400, {"error": "请写意见内容"})
-        uid = self.identity["user_id"]
+        identity = self.identity
+        # Agent 成员没有账号 id，意见行用成员自己的 id 记草稿归属。
+        uid = identity.get("member_id") if identity.get("role") == "agent_member" \
+            else identity.get("user_id")
         now = int(time.time())
         con = self.store.connect()
         try:
@@ -1419,13 +1609,20 @@ class Handler(BaseHTTPRequestHandler):
             else:
                 cid = row[0]
                 con.execute("UPDATE comments SET text = ? WHERE id = ?", (text, cid))
-            if payload.get("send"):
+            sending = bool(payload.get("send"))
+            if sending:
                 con.execute(
                     "UPDATE comments SET state = 'sent', status = '待处理', sent_at = ?"
                     " WHERE id = ?",
                     (now, cid),
                 )
             con.commit()
+            if sending:
+                # 意见落库后再入队回调：该剪辑授予的每个 Agent 成员各一条。
+                sent_row = con.execute(
+                    "SELECT %s FROM comments WHERE id = ?" % COMMENT_COLS, (cid,)
+                ).fetchone()
+                self.enqueue_callbacks(con, edit_id, [sent_row])
             out = con.execute(
                 "SELECT %s FROM comments WHERE id = ?" % COMMENT_COLS, (cid,)
             ).fetchone()
@@ -1436,7 +1633,9 @@ class Handler(BaseHTTPRequestHandler):
     def comment_send_all(self, edit_id):
         if not self.check_edit_for_comment(edit_id, write=True):
             return
-        uid = self.identity["user_id"]
+        identity = self.identity
+        uid = identity.get("member_id") if identity.get("role") == "agent_member" \
+            else identity.get("user_id")
         now = int(time.time())
         con = self.store.connect()
         try:
@@ -1445,6 +1644,7 @@ class Handler(BaseHTTPRequestHandler):
                 " ORDER BY id",
                 (uid, edit_id),
             ).fetchall()]
+            rows = []
             if ids:
                 con.execute(
                     "UPDATE comments SET state = 'sent', status = '待处理', sent_at = ?"
@@ -1452,11 +1652,13 @@ class Handler(BaseHTTPRequestHandler):
                     [now] + ids,
                 )
                 con.commit()
-            rows = con.execute(
-                "SELECT %s FROM comments WHERE id IN (%s) ORDER BY id"
-                % (COMMENT_COLS, ",".join("?" * len(ids))),
-                ids,
-            ).fetchall() if ids else []
+                rows = con.execute(
+                    "SELECT %s FROM comments WHERE id IN (%s) ORDER BY id"
+                    % (COMMENT_COLS, ",".join("?" * len(ids))),
+                    ids,
+                ).fetchall()
+                # 意见落库后再入队回调：该剪辑授予的每个 Agent 成员各一条。
+                self.enqueue_callbacks(con, edit_id, rows)
         finally:
             con.close()
         return self.send_json(200, {"sent": len(ids), "comments": [comment_obj(r) for r in rows]})
@@ -1513,6 +1715,31 @@ class Handler(BaseHTTPRequestHandler):
         finally:
             con.close()
         return self.send_json(200, {"comment": comment_obj(out)})
+
+    def enqueue_callbacks(self, con, edit_id, comment_rows):
+        """把新发送的意见入队回调：该剪辑授予的每个 Agent 成员各一条，载荷只含这条意见。"""
+        if not comment_rows:
+            return
+        members = [r[0] for r in con.execute(
+            "SELECT member_id FROM agent_member_grants WHERE edit_id = ?", (edit_id,)
+        ).fetchall()]
+        if not members:
+            return
+        title_row = con.execute("SELECT title FROM edits WHERE id = ?", (edit_id,)).fetchone()
+        title = title_row[0] if title_row else edit_id
+        now = int(time.time())
+        for row in comment_rows:
+            payload = json.dumps({
+                "edit_id": edit_id, "title": title, "shot": row[2], "author": row[4],
+                "text": row[3], "comment_id": row[0], "sent_at": row[9],
+            }, ensure_ascii=False)
+            for member_id in members:
+                con.execute(
+                    "INSERT OR IGNORE INTO callback_queue"
+                    " (member_id, comment_id, payload, created, next_attempt)"
+                    " VALUES (?, ?, ?, ?, ?)",
+                    (member_id, row[0], payload, now, now))
+        con.commit()
 
     def comments_wait(self):
         auth = self.headers.get("Authorization") or ""
@@ -1746,6 +1973,83 @@ class Handler(BaseHTTPRequestHandler):
         return start, min(end, total - 1)
 
 
+def post_callback(url, body, signature, member_id):
+    """发一条回调 POST，2xx 算送达。用 http.client 而不是 urllib.request：
+    后者会把 header 名 title() 化，收端按原样大小写匹配 X-SBW-* 头。"""
+    parts = urllib.parse.urlsplit(url)
+    selector = parts.path or "/"
+    if parts.query:
+        selector += "?" + parts.query
+    conn = (http.client.HTTPSConnection if parts.scheme == "https"
+            else http.client.HTTPConnection)(parts.netloc, timeout=5)
+    try:
+        conn.request("POST", selector, body=body, headers={
+            "Content-Type": "application/json",
+            "X-SBW-Signature": signature,
+            "X-SBW-Member-Id": str(member_id),
+        })
+        resp = conn.getresponse()
+        resp.read()
+        return 200 <= resp.status < 300
+    except Exception:
+        return False
+    finally:
+        conn.close()
+
+
+def callback_dispatcher(store):
+    """投递队列里的回调：每 0.3 秒取一批到期条目，逐个成员独立投递。
+    送达即标记；失败按 2 的幂退避（上限 60 秒）重试直到送达，
+    一个成员失败不影响其他，也不重复推送。"""
+    while True:
+        time.sleep(0.3)
+        now = int(time.time())
+        con = store.connect()
+        try:
+            rows = con.execute(
+                "SELECT id, member_id, payload, attempts FROM callback_queue"
+                " WHERE delivered IS NULL AND next_attempt <= ? ORDER BY id LIMIT 50",
+                (now,)).fetchall()
+        finally:
+            con.close()
+        for queue_id, member_id, payload, attempts in rows:
+            con = store.connect()
+            try:
+                member = con.execute(
+                    "SELECT callback_url, secret FROM agent_members WHERE id = ?",
+                    (member_id,)).fetchone()
+            finally:
+                con.close()
+            if member is None or not member[0] or not member[1]:
+                # 成员已被删除：这条回调不再有意义，标记后丢弃。
+                con = store.connect()
+                try:
+                    con.execute("UPDATE callback_queue SET delivered = ? WHERE id = ?",
+                                (int(time.time()), queue_id))
+                    con.commit()
+                finally:
+                    con.close()
+                continue
+            url, secret = member
+            body = payload.encode("utf-8")
+            signature = hmac.new(secret.encode("utf-8"), body, hashlib.sha256).hexdigest()
+            delivered = post_callback(url, body, signature, member_id)
+            stamp = int(time.time())
+            con = store.connect()
+            try:
+                if delivered:
+                    con.execute("UPDATE callback_queue SET delivered = ? WHERE id = ?",
+                                (stamp, queue_id))
+                else:
+                    con.execute(
+                        "UPDATE callback_queue SET attempts = attempts + 1, next_attempt = ?"
+                        " WHERE id = ?",
+                        (stamp + min(60, 2 ** attempts), queue_id))
+                con.commit()
+            finally:
+                con.close()
+
+
 def read_password_line():
     raw = sys.stdin.buffer.readline()
     if raw.endswith(b"\n"):
@@ -1821,6 +2125,7 @@ def main():
     if args.command == "create-agent-token":
         return cmd_create_agent_token(store, args.name)
     server = ThreadingHTTPServer((args.host, args.port), Handler)
+    threading.Thread(target=callback_dispatcher, args=(store,), daemon=True).start()
     print("后台已启动 http://%s:%d 数据文件夹 %s" % (args.host, args.port, store.data_dir))
     try:
         server.serve_forever()
