@@ -16,7 +16,7 @@
       "status": "pass",
       "reason": "",
       "exit": 0,
-      "duration_sec": 1.4,
+      "duration_sec": 1.5,
       "output_tail": "OK: levels",
       "name": "两级权限：查看只读、审阅可意见可审",
       "type": "command",
