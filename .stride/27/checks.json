@@ -1,0 +1,9 @@
+{
+  "task_id": 409,
+  "cwd": "../..",
+  "criteria_ids": [1465, 1466],
+  "checks": [
+    {"name": "可安装条件与安装入口", "type": "command", "run": "python .stride/toolbox/check_pwa.py install", "timeout_sec": 240, "criteria": [1465]},
+    {"name": "断网外壳与离线提示", "type": "command", "run": "python .stride/toolbox/check_pwa.py offline", "timeout_sec": 240, "criteria": [1466]}
+  ]
+}
