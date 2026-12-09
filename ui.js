@@ -386,7 +386,15 @@ addEventListener('beforeinstallprompt', event => {
 });
 addEventListener('appinstalled', () => { deferredPrompt = null; syncInstallMenu(); });
 
-/* 断网时显示离线提示条；外壳由 service worker 缓存，应用不白屏。 */
+/* 断网时显示离线提示条；外壳由 service worker 缓存，应用不白屏。
+   离线回看（任务 410，决策 T13）：断网只读已缓存的剪辑，写操作统一由 netGuard
+   拦下提示需联网；网络状态变化发 netchange，首页/分镜页跟着刷新。 */
+window.isOfflineNet = () => !offline && !navigator.onLine;
+window.netGuard = () => {
+  if (!window.isOfflineNet()) return true;
+  window.toast('离线中：这一步需要联网，恢复网络后再试');
+  return false;
+};
 function syncOfflineBar() {
   let bar = $('offline-bar');
   if (!bar) {
@@ -398,13 +406,34 @@ function syncOfflineBar() {
   }
   bar.hidden = navigator.onLine;
 }
-addEventListener('offline', syncOfflineBar);
-addEventListener('online', syncOfflineBar);
+function netChange() { syncOfflineBar(); fire('netchange'); }
+addEventListener('offline', netChange);
+addEventListener('online', netChange);
 syncOfflineBar();
 
 /* 只有线上页面注册 service worker；file:// 离线演示不注册、不受影响。 */
 if (!offline && location.protocol.startsWith('http') && 'serviceWorker' in navigator) {
   navigator.serviceWorker.register('/sw.js').catch(() => { /* 注册失败不影响页面使用 */ });
+  /* 缓存管理数据接口（供任务 29 的设置页）：列表/用量/上限、保留、清单条、清全部。
+     全部是本机操作，离线也能用；数据由 service worker 的账本给出。 */
+  const swCall = msg => navigator.serviceWorker.ready.then(reg => new Promise((resolve, reject) => {
+    const worker = reg.active || navigator.serviceWorker.controller;
+    if (!worker) { reject(new Error('缓存服务尚未就绪，请稍后再试。')); return; }
+    const channel = new MessageChannel();
+    channel.port1.onmessage = e => {
+      const data = e.data || {};
+      if (data.ok) resolve(data.data);
+      else reject(new Error(data.error || '缓存操作失败，请重试。'));
+    };
+    worker.postMessage(msg, [channel.port2]);
+  }));
+  API.cache = {
+    list: () => swCall({ type: 'sbw-cache', action: 'list' }),
+    pin: (id, pinned = true) => swCall({ type: 'sbw-cache', action: 'pin', id, pinned }),
+    clear: id => swCall({ type: 'sbw-cache', action: 'clear', id }),
+    clearAll: () => swCall({ type: 'sbw-cache', action: 'clearAll' }),
+    setCap: cap => swCall({ type: 'sbw-cache', action: 'cap', cap }),
+  };
 }
 syncInstallMenu();
 

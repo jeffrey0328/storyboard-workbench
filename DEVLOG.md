@@ -1,5 +1,11 @@
 # 开发日志
 
+## 2026-12-09 阶段 5 任务 410：实现剪辑离线缓存与断网回看
+
+- **改了什么**：登录看过/播放过的剪辑自动缓存到设备，断网能回看。`sw.js` 在 #27 外壳之上实现决策 T13 的媒体缓存：视频、截图、剪辑资料与意见按账号存进各自命名空间缓存（`sbw-u-<账号名>`）——账号身份从登录/注册/me 响应里认出（后台接口不返回账号编号，显示名全库唯一），改名整体搬迁命名空间，退出后不再供任何缓存，换账号互不共享。媒体整文件存储：联网时视频不论 Range 一律取整文件入缓存，播放的 Range 请求从整文件合成 206（含 416 边界）；截图联网网络优先并刷新缓存；断网全部回缓存。剪辑资料快照的镜头内容变化时作废旧版本媒体，视频另有 1 字节 Range 探针核对总大小（10 秒内不重复探），兜住同天重渲染、资料没变但片子换了的情况。读接口联网网络优先并留快照，断网回本账号快照：首页列表只保留看过视频且还在缓存里的剪辑；写操作（POST/PATCH/PUT/DELETE）永不缓存，断网返回「离线中：这一步需要联网，恢复网络后再试。」。容量上限默认 2 GB，超限按整条剪辑 LRU 清理（最久未看的先清），手动保留（pinned）的豁免；缓存管理数据接口经 postMessage 暴露（`SBW.cache.list/pin/clear/clearAll/setCap`，供任务 29 设置页），全部本机操作离线也能用。页面侧：`ui.js` 加 `netGuard`/`isOfflineNet` 与 netchange 事件、`SBW.cache` 接口；`home.js`/`mhome.js` 断网首页只列已缓存剪辑、卡片挂「离线可看」标记（照原型 `.tag.off`），空态文案「离线中：没有已缓存的剪辑」，网络状态变化时列表在缓存与真实数据间切换，新建/改名/置顶/归档/邀请/账号保存离线统一拦下提示需联网；`edit.js` 审阅通过/要求修改离线拦截，`sheet.js` 离线意见只读（输入框禁用、占位「离线中：恢复联网后才能写意见」），`notes.js` 离线不排队写操作。后台 API 行为、原型、检查脚本不改；file:// 离线演示不受影响。
+- **为何**：阶段 5 决策 D13/T13：cache-on-view、按用户命名空间、整文件存储＋Range 合成、LRU 上限＋保留豁免、离线只读＋需联网提示、跨账号不共享；离线标记与提示文案照任务 19 已验收原型。
+- **涉及**：`sw.js`、`ui.js`、`home.js`、`mhome.js`、`edit.js`、`sheet.js`、`notes.js`、`home.css`、`.stride/28/selftest_lru.py`、`DEVLOG.md`。
+
 ## 2026-12-09 阶段 5 任务 409：实现应用安装与静默更新
 
 - **改了什么**：线上站点成为可安装应用。新增 `manifest.webmanifest`（名称「分镜工作台」、standalone 独立窗口、start_url=/index.html、深色 background/theme、192 与 512 图标）与 `sw.js`：install 时把两个页面、全部样式脚本、音效、图标、manifest 预缓存成一个版本常量缓存；install 后 skipWaiting 立即接管、activate 清旧缓存并 clients.claim 认领已开窗口——服务器发新版后浏览器重新校验 sw.js、内容一变就装新 worker，已安装应用下次打开自动用新版；接口与媒体（/api/、/media/）一律走网络不缓存；导航请求先网络、断网失败回落缓存外壳；其余静态缓存优先；sw.js 自身不进预缓存。新增 `tools/build_icons.py`：从已验收原型的图标 SVG（深色底＋黄色画面框与时间线）用无头 Edge 渲染出 icons/icon-192.png、icon-512.png、apple-touch-icon.png（180），脚本与产物都提交。后台静态白名单加 manifest.webmanifest、sw.js、icons 三个 PNG（公开静态、不过登录门），MIME 分别为 application/manifest+json 与 image/png，sw.js 响应带 `Service-Worker-Allowed: /`；后台接口行为不变。两个页面 head 加 manifest、apple-touch-icon、theme-color。`ui.js` 只在线上页面注册 /sw.js（file:// 离线演示不注册、不受影响）；捕获 beforeinstallprompt 后头像菜单出现「安装应用」，iPhone 非独立窗口时菜单项为「添加到主屏幕」并给出分享引导；头像与账号菜单改为全局右上角（登录页上可安装时也可见，未登录时菜单只留安装入口），手机头像与菜单面板同样全局化，窄宽度才显示；断网时顶部显示离线提示条（含「离线」文案），外壳由缓存供给不白屏。离线剪辑回看不在本任务（#28）；真机安装与部署后静默更新由任务 30 实测。

@@ -137,6 +137,7 @@ function message(uid, text) {
 }
 
 function input(uid, text) {
+  if (window.isOfflineNet && window.isOfflineNet()) return; // 离线只读，不排队写操作
   E.draft[uid] = text;
   pending.set(uid, { text });
   message(uid, '');
@@ -185,7 +186,7 @@ function showSent(rows) {
 }
 
 async function send(uid) {
-  if (sending || stopped) return;
+  if (sending || stopped || !window.netGuard()) return;
   const text = E.draft[uid] || '';
   if (panel && !text.trim()) return window.toast('先写下意见');
   const draft = pending.get(uid);

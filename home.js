@@ -182,7 +182,8 @@ function fillCard(b, it) {
   pic.style.backgroundImage = it.frames[0] ? 'url(\'' + it.frames[0] + '\')' : cover(it.hue);
   pic.classList.toggle('has', !!it.frames[0]);
   b.querySelector('.cover').style.setProperty('--r', it.ratioN);
-  b.querySelector('.tags').innerHTML = (it.pinned ? '<span class="tag">置顶</span>' : '') + '<span class="tag gray">' + esc(it.ratioLabel) + '</span>';
+  b.querySelector('.tags').innerHTML = (it.pinned ? '<span class="tag">置顶</span>' : '') + '<span class="tag gray">' + esc(it.ratioLabel) + '</span>' +
+    (window.isOfflineNet && window.isOfflineNet() ? '<span class="tag off">离线可看</span>' : '');
   b.querySelector('h3').textContent = it.title;
   b.querySelector('.sub').textContent = subText(it);
   const st = b.querySelector('.st'); st.textContent = it.status; st.className = 'st s-' + (it.status || '规划中');
@@ -193,6 +194,12 @@ function updateEmpty(count) {
   empty.classList.toggle('hide', count > 0);
   const btn = $('empty-create');
   if (btn) btn.style.pointerEvents = count > 0 ? 'none' : 'auto';
+  if (window.isOfflineNet && window.isOfflineNet()) {
+    /* 离线首页：只列已缓存的剪辑；一条都没有时说明要先联网看过 */
+    if (btn) btn.remove();
+    empty.textContent = count ? '没有符合的剪辑' : '离线中：没有已缓存的剪辑，联网看过之后才能离线看';
+    return;
+  }
   if (count > 0 || offline) return;
   const ownerEmpty = window.S.role === 'owner' && !items.length;
   if (ownerEmpty && !btn) {
@@ -300,6 +307,7 @@ function setListNotice(message) {
 }
 
 async function manage(action, retry = false) {
+  if (!window.netGuard()) return; // 离线只读：新建/改名/置顶/归档需要联网
   if (managementBusy || (retry ? !unreadList : !canManage() || unreadList)) return;
   managementBusy = true;
   newButton.disabled = listRetry.disabled = true;
@@ -396,14 +404,14 @@ newButton.onclick = async () => {
 /* 手机空首页引导：跟着空态提示的显隐走，只有主人一条剪辑都没有时显示按钮；
    点击打开与加号相同的新建对话框（窄宽度下绕过 canManage，直接走同一个保存流程） */
 function updateMEmpty() {
-  const show = !offline && !$('m-none').hidden && window.S.role === 'owner' && !items.length;
+  const show = !offline && !(window.isOfflineNet && window.isOfflineNet()) && !$('m-none').hidden && window.S.role === 'owner' && !items.length;
   $('m-empty-create').hidden = !show;
   if (show) $('m-none').textContent = '这是你自己的剪辑空间，现在还没有剪辑。新建第一条，镜头稍后由智能体补上。';
 }
 new MutationObserver(updateMEmpty).observe($('m-none'), { attributes: true, attributeFilter: ['hidden'] });
 document.addEventListener('rolechange', updateMEmpty);
 $('m-empty-create').onclick = async () => {
-  if (offline || managementBusy || unreadList) return;
+  if (offline || managementBusy || unreadList || !window.netGuard()) return;
   managementBusy = true;
   newButton.disabled = listRetry.disabled = true;
   try {
@@ -457,6 +465,13 @@ document.addEventListener('keydown', e => {
 document.addEventListener('rolechange', () => renderHome(false));
 document.addEventListener('layoutchange', () => renderHome(false));
 window.addEventListener('resize', () => layout());
+/* 网络状态变化（任务 410）：断网时列表换成已缓存的剪辑并挂离线标记，
+   恢复联网时重新读真实列表。读取失败就保持现状，只刷新标记与空态文案。 */
+document.addEventListener('netchange', () => {
+  if (offline || !['home', 'allv'].includes(window.S.screen)) return;
+  const rerender = () => { renderHome(false); if (state.view === 'all') renderAll(); };
+  loadServerHome(null, true).then(rerender).catch(rerender);
+});
 
 /* ---------- 查看全部（原有实现保留） ---------- */
 function mark(text) {
@@ -570,7 +585,7 @@ function refresh() {
 let settingsBusy = false;
 
 async function saveAccountName(prefix) {
-  if (settingsBusy) return;
+  if (settingsBusy || !window.netGuard()) return;
   const err = $(prefix + 'st-name-err');
   const value = $(prefix + 'st-name').value.trim();
   if (!value) { err.textContent = '请填显示名'; return; }
@@ -589,7 +604,7 @@ async function saveAccountName(prefix) {
 }
 
 async function saveAccountPassword(prefix) {
-  if (settingsBusy) return;
+  if (settingsBusy || !window.netGuard()) return;
   const err = $(prefix + 'st-pw-err');
   const oldPassword = $(prefix + 'st-pw-old').value;
   const newPassword = $(prefix + 'st-pw-new').value;
@@ -671,6 +686,7 @@ async function loadInvitees() {
 document.querySelectorAll('.setbody,.m-setbody').forEach(box => {
   box.addEventListener('change', async e => {
     const ck = e.target.closest('input[data-uid]'); if (!ck || settingsBusy) return;
+    if (!window.netGuard()) { ck.checked = !ck.checked; return; }
     const uid = ck.dataset.uid, eid = ck.dataset.edit;
     const row = ck.closest('.mrow');
     const title = (ownEdits().find(it => it.id === eid) || {}).title || eid;
@@ -691,6 +707,7 @@ document.querySelectorAll('.setbody,.m-setbody').forEach(box => {
   box.addEventListener('click', async e => {
     const b = e.target.closest('button'); if (!b || !box.contains(b)) return;
     const act = b.dataset.act; if (!act) return;
+    if (act === 'remove' && !window.netGuard()) return;
     if (act === 'toggle') {
       openInviteeId = openInviteeId === b.dataset.id ? null : b.dataset.id;
       renderInvitees();
@@ -754,7 +771,7 @@ $('pick-mask').addEventListener('click', e => { if (e.target === $('pick-mask'))
 $('pick-list').addEventListener('change', () => { $('pick-err').textContent = ''; });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('pick-mask').hidden) closeInvitePicker(); });
 $('pick-go').onclick = async () => {
-  if (inviteBusy) return;
+  if (inviteBusy || !window.netGuard()) return;
   const ids = Array.from($('pick-list').querySelectorAll('input:checked')).map(i => i.dataset.edit);
   if (!ids.length) { $('pick-err').textContent = '至少勾选一条剪辑，对方才知道能看什么。'; return; }
   inviteBusy = true; $('pick-go').disabled = true;
