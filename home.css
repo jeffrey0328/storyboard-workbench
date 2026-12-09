@@ -125,6 +125,24 @@ mark{background:#f4c95d44;color:var(--gold);border-radius:3px}
 .namegrid .btn{padding:9px 18px}
 .pwgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 
+/* ---------- 缓存管理区（任务 411）：占用条 + 清单，照已验收原型的 settings.css ---------- */
+.capline{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.capline b{font-size:15px}
+.capbar{height:8px;border-radius:4px;background:#12151c;border:1px solid var(--line);overflow:hidden}
+.cap-fill{display:block;height:100%;width:0;background:linear-gradient(90deg,#f4c95d,#e0b23f);border-radius:4px;transition:width .45s var(--ease)}
+.cap-fill.hot{background:linear-gradient(90deg,#e07a6b,#c9563f)}
+.clist{display:flex;flex-direction:column;gap:8px}
+.crow{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:12px;align-items:center;background:#12151c;border:1px solid var(--line);border-radius:12px;padding:8px 12px;animation:rise .4s var(--ease) both}
+.cthumb{width:44px;height:44px;border-radius:8px;border:1px solid var(--line);position:relative;overflow:hidden}
+.cthumb::after{content:"";position:absolute;left:16%;right:16%;bottom:18%;height:28%;border-radius:4px;background:repeating-linear-gradient(90deg,#ffffff22 0 16%,transparent 16% 21%)}
+.cinfo{min-width:0;display:flex;flex-direction:column}
+.cinfo b{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cinfo .sub{font-size:12px}
+.cbtns{display:flex;gap:8px}
+.crow .ghost{padding:4px 12px;font-size:13px}
+.ghost.keep.on{background:var(--gold);border-color:var(--gold);color:#10131a;font-weight:700}
+.ghost.danger:hover:not(:disabled){border-color:var(--red);color:var(--red)}
+
 /* ---------- 受邀者区与邀请勾选窗（任务 408）：照已验收原型的 settings.css ---------- */
 /* 受邀者列表：每行只有头像名字、ID 和「权限管理」；点开详情才是可见剪辑勾选 */
 .mlist{display:flex;flex-direction:column}

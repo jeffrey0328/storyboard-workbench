@@ -49,6 +49,13 @@
 #m-settings .spanel input:not([type=checkbox]){min-height:52px;border-radius:14px;padding:0 16px;font-size:16px}
 #m-settings .spanel .m-big{min-height:52px;border-radius:14px;font-size:16px;width:100%}
 
+/* ---------- 缓存管理区（任务 411，手机）：按钮整行大触摸目标，照已验收原型 ---------- */
+#m-settings .capline{align-items:baseline}
+#m-settings .crow{grid-template-columns:40px minmax(0,1fr);gap:10px;padding:10px}
+#m-settings .cthumb{width:40px;height:40px}
+#m-settings .cbtns{grid-column:1 / -1;display:flex;gap:8px}
+#m-settings .cbtns .ghost{flex:1;min-height:44px;border-radius:12px;font-size:14px}
+
 /* ---------- 受邀者区（任务 408，手机）：大触摸目标，照已验收原型 ---------- */
 #m-settings .mtop{grid-template-columns:36px minmax(0,1fr)}
 #m-settings .mtop .ghost{grid-column:1 / -1;min-height:44px;border-radius:12px}
