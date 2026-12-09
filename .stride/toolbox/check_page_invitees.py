@@ -60,7 +60,7 @@ def run(srv, data, width, tag):
         # invitation picker: select only e1
         pg.click("#" + P + "avatar")
         pg.wait_for_timeout(200)
-        pg.click("#mk-invite")
+        pg.click("#" + P + "mk-invite")
         pg.wait_for_timeout(300)
         pg.check('#pick-list input[data-edit="' + id1 + '"]')
         pg.click("#pick-go")
@@ -72,7 +72,7 @@ def run(srv, data, width, tag):
         check(st == 200, tag + ": redeem selected invite")
         # invited sees only e1
         stl, hl, bl = api(srv, "/api/auth/login", {"name": "受邀甲", "password": "invited-pass-123"})
-        inv_cookie = hl.get("Set-Cookie", "").split(";")[0]
+        inv_cookie = bl.get("Set-Cookie", "").split(";")[0]
         _, lst, _ = api(srv, "/api/edits", None, inv_cookie)
         check({e["id"] for e in lst["edits"]} == {id1}, tag + ": invitee sees only the picked edit")
 
