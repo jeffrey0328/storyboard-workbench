@@ -1,0 +1,9 @@
+{
+  "task_id": 408,
+  "cwd": "../..",
+  "criteria_ids": [1463, 1464],
+  "checks": [
+    {"name": "电脑受邀者管理与邀请勾选", "type": "command", "run": "python .stride/toolbox/check_page_invitees.py desktop", "timeout_sec": 240, "criteria": [1463, 1464]},
+    {"name": "手机受邀者管理与邀请勾选", "type": "command", "run": "python .stride/toolbox/check_page_invitees.py phone", "timeout_sec": 240, "criteria": [1463, 1464]}
+  ]
+}
