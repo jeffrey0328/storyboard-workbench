@@ -53,6 +53,7 @@ window.SBW = {
   pendingWrite: '此功能尚未接入后台。',
   me: () => request('auth/me'),
   login: (name, password) => request('auth/login', 'POST', { name, password }),
+  register: (name, password) => request('auth/register', 'POST', { name, password }),
   logout: () => request('auth/logout', 'POST'),
   createInvite: () => request('invites', 'POST'),
   invite: token => request('invites/' + segment(token)),

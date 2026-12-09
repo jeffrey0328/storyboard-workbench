@@ -28,6 +28,7 @@
 .m-sheet form{display:flex;flex-direction:column;gap:12px}
 .m-sheet h2{margin:0;font-size:24px}
 .m-sheet .sub{margin:0;font-size:13px}
+.m-sheet .hint{margin:0;color:var(--muted);font-size:13px;text-align:center}
 .m-sheet label{display:flex;flex-direction:column;gap:6px;font-size:13px;color:var(--muted)}
 .m-sheet input{background:#12151c;border:1px solid var(--line);border-radius:14px;padding:0 16px;min-height:52px;font-size:16px;color:var(--text)}
 .m-sheet input:focus{border-color:var(--gold);outline:none}

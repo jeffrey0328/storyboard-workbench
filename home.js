@@ -187,6 +187,21 @@ function fillCard(b, it) {
   b.querySelector('.sub').textContent = subText(it);
   const st = b.querySelector('.st'); st.textContent = it.status; st.className = 'st s-' + (it.status || '规划中');
 }
+/* 新主人的空首页：一条剪辑都没有时给「新建第一条」引导；有剪辑或被筛空时不显示引导 */
+function updateEmpty(count) {
+  const empty = $('empty');
+  empty.classList.toggle('hide', count > 0);
+  const btn = $('empty-create');
+  if (btn) btn.style.pointerEvents = count > 0 ? 'none' : 'auto';
+  if (count > 0 || offline) return;
+  const ownerEmpty = window.S.role === 'owner' && !items.length;
+  if (ownerEmpty && !btn) {
+    empty.innerHTML = '这是你自己的剪辑空间，现在还没有剪辑。<br>新建第一条，镜头稍后由智能体补上。<br><button class="btn" type="button" id="empty-create" style="pointer-events:auto;margin-top:12px">新建第一条</button>';
+    $('empty-create').onclick = () => newButton.onclick();
+  } else if (!ownerEmpty && btn) {
+    empty.textContent = items.length ? '没有符合的剪辑' : '后台还没有剪辑。';
+  }
+}
 function layout() {
   const fl = filtered();
   const visible = new Set(fl);
@@ -216,7 +231,7 @@ function layout() {
     n.style.transform = 'translate(-50%,-50%) translateX(' + (o * 128) + '%) translateZ(' + (-Math.abs(o) * 150) + 'px) rotateY(' + (-o * 24) + 'deg) scale(' + (o === 0 ? 1.08 : 0.92) + ')';
     n.tabIndex = o === 0 ? 0 : -1;
   });
-  $('empty').classList.toggle('hide', fl.length > 0);
+  updateEmpty(fl.length);
   $('count').textContent = fl.length ? (cur + 1) + ' / ' + fl.length : '';
   $('prev').disabled = cur <= 0; $('next').disabled = cur >= fl.length - 1;
   closeMenu();
@@ -376,6 +391,29 @@ newButton.onclick = async () => {
   cur = filtered().indexOf(it);
   renderHome(); if (state.view === 'all') renderAll();
   toast2('已新建，状态是“规划中”，镜头稍后由智能体补上');
+};
+
+/* 手机空首页引导：跟着空态提示的显隐走，只有主人一条剪辑都没有时显示按钮；
+   点击打开与加号相同的新建对话框（窄宽度下绕过 canManage，直接走同一个保存流程） */
+function updateMEmpty() {
+  const show = !offline && !$('m-none').hidden && window.S.role === 'owner' && !items.length;
+  $('m-empty-create').hidden = !show;
+  if (show) $('m-none').textContent = '这是你自己的剪辑空间，现在还没有剪辑。新建第一条，镜头稍后由智能体补上。';
+}
+new MutationObserver(updateMEmpty).observe($('m-none'), { attributes: true, attributeFilter: ['hidden'] });
+document.addEventListener('rolechange', updateMEmpty);
+$('m-empty-create').onclick = async () => {
+  if (offline || managementBusy || unreadList) return;
+  managementBusy = true;
+  newButton.disabled = listRetry.disabled = true;
+  try {
+    const title = await window.ask('新剪辑叫什么？（只需要一个名字）', '');
+    if (title) await saveEdit({ title }, null, '已新建，状态是“规划中”');
+  } finally {
+    managementBusy = false;
+    newButton.disabled = !!unreadList;
+    listRetry.disabled = false;
+  }
 };
 
 /* ---------- 翻页、搜索、拖动、滚轮 ---------- */

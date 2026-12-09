@@ -50,6 +50,17 @@
         <p class="err" id="lg-err" role="alert"></p>
         <button class="btn" type="submit">登录</button>
         <p class="hint demo-only">演示阶段账号密码随便填，点登录就能进。</p>
+        <p class="hint">还没有账号？<button type="button" class="linkbtn" id="to-register">注册一个</button></p>
+      </form>
+      <form id="register-form" autocomplete="off" hidden>
+        <h2>注册</h2>
+        <p class="sub">只填名字和密码。注册后你就是主人，有自己的剪辑空间，能新建、整理、审阅自己的剪辑。</p>
+        <label>你的名字<input id="rg-name" autocomplete="username" aria-label="你的名字" placeholder="意见上会标出这个名字"></label>
+        <label>设置密码<input id="rg-1" type="password" aria-label="设置密码" placeholder="至少 8 位"></label>
+        <div class="meter" id="rg-meter"><i></i><i></i><i></i><i></i></div>
+        <p class="err" id="rg-err" role="alert"></p>
+        <button class="btn" type="submit">注册并进入</button>
+        <p class="hint">已经有账号？<button type="button" class="linkbtn" id="rg-back">去登录</button></p>
       </form>
       <form id="setpw-form" autocomplete="off" hidden>
         <h2>设置你的密码</h2>
@@ -115,6 +126,17 @@
         <label>密码<input id="m-lg-pass" type="password" autocomplete="current-password" aria-label="密码"></label>
         <p class="err" id="m-lg-err" role="alert"></p>
         <button class="btn m-big" type="submit">登录</button>
+        <p class="hint">还没有账号？<button type="button" class="linkbtn" id="m-to-register">注册一个</button></p>
+      </form>
+      <form id="m-register-form" autocomplete="off" hidden>
+        <h2>注册</h2>
+        <p class="sub">只填名字和密码。注册后你就是主人，有自己的剪辑空间。</p>
+        <label>你的名字<input id="m-rg-name" autocomplete="username" aria-label="你的名字" placeholder="意见上会标出这个名字"></label>
+        <label>设置密码<input id="m-rg-1" type="password" aria-label="设置密码" placeholder="至少 8 位"></label>
+        <div class="meter" id="m-rg-meter"><i></i><i></i><i></i><i></i></div>
+        <p class="err" id="m-rg-err" role="alert"></p>
+        <button class="btn m-big" type="submit">注册并进入</button>
+        <p class="hint">已经有账号？<button type="button" class="linkbtn" id="m-rg-back">去登录</button></p>
       </form>
       <form id="m-setpw" autocomplete="off" hidden>
         <h2>设置你的密码</h2>
@@ -135,6 +157,7 @@
     <div class="m-chips" id="m-chips" role="group" aria-label="按状态筛选"></div>
     <div class="m-feed" id="m-feed"></div>
     <p class="m-none" id="m-none" hidden>没有符合的剪辑</p>
+    <button class="btn m-big" id="m-empty-create" hidden style="position:absolute;top:calc(42% + 76px);left:50%;transform:translateX(-50%);width:auto;min-width:216px">新建第一条</button>
     <div class="m-bar"><input id="m-q" type="search" placeholder="搜剪辑名字" aria-label="搜索剪辑"></div>
     <div class="m-mask" id="m-menu" hidden><div class="m-menusheet">
       <b id="m-mn-name">主人（你）</b><span class="sub" id="m-mn-role"></span>

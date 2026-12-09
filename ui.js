@@ -133,14 +133,14 @@ function setMode(m) {
   S.mode = m;
   const a = $('auth');
   if (!a) return;
-  a.dataset.mode = m; a.dataset.layout = m === 'login' ? S.loginLayout : S.pwLayout;
-  $('login-form').hidden = m !== 'login'; $('setpw-form').hidden = m !== 'setpw';
+  a.dataset.mode = m; a.dataset.layout = m === 'setpw' ? S.pwLayout : S.loginLayout;
+  $('login-form').hidden = m !== 'login'; $('register-form').hidden = m !== 'register'; $('setpw-form').hidden = m !== 'setpw';
   const ma = $('m-auth'); ma.dataset.mode = m; ma.dataset.layout = a.dataset.layout;
-  $('m-login').hidden = m !== 'login'; $('m-setpw').hidden = m !== 'setpw';
+  $('m-login').hidden = m !== 'login'; $('m-register-form').hidden = m !== 'register'; $('m-setpw').hidden = m !== 'setpw';
   document.querySelectorAll('[data-l]').forEach(b => b.classList.toggle('on', +b.dataset.l === +a.dataset.layout));
 }
 document.querySelectorAll('[data-l]').forEach(b => b.onclick = () => {
-  if (S.mode === 'login') S.loginLayout = +b.dataset.l; else S.pwLayout = +b.dataset.l;
+  if (S.mode === 'setpw') S.pwLayout = +b.dataset.l; else S.loginLayout = +b.dataset.l;
   setMode(S.mode);
 });
 function toAuth(m) {
@@ -150,7 +150,7 @@ function toAuth(m) {
   const a = $('auth');
   a.classList.remove('leaving'); $('authcard').style.visibility = '';
   $('authcard').classList.remove('shrinking');
-  ['login-form', 'setpw-form', 'm-login', 'm-setpw'].forEach(id => $(id).reset());
+  ['login-form', 'register-form', 'setpw-form', 'm-login', 'm-register-form', 'm-setpw'].forEach(id => $(id).reset());
   if (offline) {
     for (const p of ['', 'm-']) {
       $(p + 'lg-user').value = 'owner';
@@ -159,7 +159,8 @@ function toAuth(m) {
     }
   }
   $('pw-meter').className = 'meter'; $('m-pw-meter').className = 'meter';
-  ['lg-err', 'pw-err', 'm-lg-err', 'm-pw-err'].forEach(id => { $(id).textContent = ''; });
+  $('rg-meter').className = 'meter'; $('m-rg-meter').className = 'meter';
+  ['lg-err', 'pw-err', 'rg-err', 'm-lg-err', 'm-pw-err', 'm-rg-err'].forEach(id => { $(id).textContent = ''; });
   $('m-auth').classList.remove('leaving'); $('m-card').style.visibility = ''; $('m-auth').style.zIndex = '';
   setMode(m); show('auth');
 }
@@ -195,18 +196,21 @@ async function openHome(animate) {
 window.authenticate = async (mode, name, password) => {
   if (offline) {
     if (mode === 'setpw') F.setSession({ role: 'invited', name: name + '（受邀者）' });
-    enter(mode === 'login' ? 'owner' : 'invited');
+    if (mode === 'register') F.setSession({ role: 'owner', name: name });
+    enter(mode === 'setpw' ? 'invited' : 'owner');
     return;
   }
   if (mode === 'setpw' && !inviteToken) throw new Error('请先打开有效的邀请链接。');
-  const result = mode === 'setpw' ? await API.redeem(inviteToken, name, password) : await API.login(name, password);
+  const result = mode === 'setpw' ? await API.redeem(inviteToken, name, password)
+    : mode === 'register' ? await API.register(name, password)
+    : await API.login(name, password);
   user = result.user;
   if (mode === 'setpw') {
     const url = new URL(location.href);
     url.searchParams.delete('invite');
     history.replaceState(null, '', url);
     inviteToken = null;
-  } else {
+  } else if (mode === 'login') {
     const destination = editLink(query.get('open_edit'));
     if (destination) { location.replace(destination); return; }
   }
@@ -220,6 +224,8 @@ if (PAGE === 'index') {
     $('inv-open').onclick = () => toAuth('setpw');
     $('demo-agent').onclick = $('demo-resubmit').onclick = () => toast('先打开一个剪辑');
   }
+  $('to-register').onclick = $('m-to-register').onclick = () => setMode('register');
+  $('rg-back').onclick = $('m-rg-back').onclick = () => setMode('login');
   let loggingOut = false;
   $('logout').onclick = $('m-logout').onclick = async () => {
     if (offline) {
