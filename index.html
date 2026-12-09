@@ -102,7 +102,7 @@
     <div id="results"></div>
   </section>
 
-  <!-- 设置页（电脑）：顶栏固定，中间一栏滚动；账号自助＋受邀者区，缓存管理与 Agent 专区由后续任务加入 -->
+  <!-- 设置页（电脑）：顶栏固定，中间一栏滚动；账号自助＋缓存管理＋受邀者区，Agent 专区由后续任务加入 -->
   <section id="settings" class="view off" aria-label="设置">
     <header class="eh">
       <button class="back icon" id="set-back" aria-label="返回首页" title="返回首页"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10v9.5h13V10"/><path d="M10 19.5v-5h4v5"/></svg></button>
@@ -123,6 +123,13 @@
         </div>
         <p class="err" id="st-pw-err" role="alert"></p>
         <div class="row2"><button class="btn" id="st-pw-save" type="button">保存密码</button><span class="sub">改密码后，其他设备上的登录会失效，这台保持登录。</span></div>
+      </section>
+      <section class="spanel">
+        <h2>缓存管理</h2>
+        <div class="capline"><b id="cache-used">已用 0 B</b><span class="sub" id="cache-cap">上限 2 GB · 看过的剪辑自动缓存，离线也能看</span></div>
+        <div class="capbar"><i class="cap-fill"></i></div>
+        <div class="clist" id="cache-list"></div>
+        <div class="row2"><button class="ghost" id="cache-clear-all" type="button">全部清理</button><span class="sub">标记「保留」的不会被自动清掉；手动清理不受限制</span></div>
       </section>
       <section class="spanel own">
         <h2>受邀者</h2>
@@ -194,6 +201,14 @@
         <p class="err" id="m-st-pw-err" role="alert"></p>
         <button class="btn m-big" id="m-st-pw-save" type="button">保存密码</button>
         <p class="sub">改密码后，其他设备上的登录会失效，这台保持登录。</p>
+      </section>
+      <section class="spanel">
+        <h2>缓存管理</h2>
+        <div class="capline"><b id="m-cache-used">已用 0 B</b><span class="sub" id="m-cache-cap">上限 2 GB</span></div>
+        <div class="capbar"><i class="cap-fill"></i></div>
+        <div class="clist" id="m-cache-list"></div>
+        <button class="ghost m-big" id="m-cache-clear-all" type="button">全部清理</button>
+        <p class="sub">标记「保留」的不会被自动清掉；手动清理不受限制</p>
       </section>
       <section class="spanel own">
         <h2>受邀者</h2>

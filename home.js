@@ -724,9 +724,115 @@ document.querySelectorAll('.setbody,.m-setbody').forEach(box => {
           toast2('移除失败：' + error.message);
         }
       });
+    } else if (act === 'keep') {
+      await cacheKeep(b.dataset.id);
+    } else if (act === 'clear') {
+      await cacheClearOne(b.dataset.id);
     }
   });
 });
+
+/* ---------- 缓存管理（任务 411）：设置页缓存区，接 #28 暴露的 service worker 账本接口
+   （API.cache.list/pin/clear/clearAll）。列已缓存剪辑的名字、占用与缓存时间，可标记保留、
+   单条清理、全部清理；总占用与上限来自同一份账本。都是本机操作，离线也能用。
+   电脑与手机各有一个容器（#cache-list / #m-cache-list），只渲染当前版面的那个，
+   与受邀者区同一套做法；视觉照已验收原型的 settings.css 缓存区。 ---------- */
+let cacheData = null; /* { user, cap, used, edits:[{id,title,size,pinned,cachedAt,...}] } */
+
+const fmtBytes = n => {
+  const g = 1024 * 1024 * 1024, m = 1024 * 1024;
+  if (n >= g) return (n / g).toFixed(2) + ' GB';
+  if (n >= m) return Math.round(n / m) + ' MB';
+  if (n >= 1024) return Math.round(n / 1024) + ' KB';
+  return n + ' B';
+};
+const fmtCacheAt = ts => {
+  const d = new Date(ts || 0);
+  return (d.getMonth() + 1) + '月' + d.getDate() + '日 ' +
+    String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+};
+
+function cacheRow(c) {
+  return '<div class="crow" data-cache-id="' + esc(c.id) + '">' +
+    '<span class="cthumb" style="background:' + cover(hueOf(c.id)) + '"></span>' +
+    '<div class="cinfo"><b>' + esc(c.title || c.id) + '</b>' +
+    '<span class="sub">' + fmtBytes(c.size) + ' · 缓存于 ' + fmtCacheAt(c.cachedAt) + '</span></div>' +
+    '<div class="cbtns">' +
+    '<button type="button" class="ghost keep' + (c.pinned ? ' on' : '') + '" data-act="keep" data-id="' + esc(c.id) + '" aria-pressed="' + !!c.pinned + '">' + (c.pinned ? '已保留' : '保留') + '</button>' +
+    '<button type="button" class="ghost danger" data-act="clear" data-id="' + esc(c.id) + '">清理</button>' +
+    '</div></div>';
+}
+
+function renderCache() {
+  if (!cacheData) return;
+  const narrow = window.isNarrow(), p = narrow ? 'm-' : '', other = narrow ? '' : 'm-';
+  $(p + 'cache-used').textContent = '已用 ' + fmtBytes(cacheData.used);
+  $(p + 'cache-cap').textContent = '上限 ' + fmtBytes(cacheData.cap) + ' · 看过的剪辑自动缓存，离线也能看';
+  const fill = $(narrow ? 'm-settings' : 'settings').querySelector('.cap-fill');
+  if (fill) {
+    const pct = cacheData.cap ? Math.min(100, cacheData.used / cacheData.cap * 100) : 0;
+    fill.style.width = pct + '%';
+    fill.classList.toggle('hot', pct > 85);
+  }
+  const active = $(p + 'cache-list'), idle = $(other + 'cache-list');
+  if (idle) idle.innerHTML = '';
+  if (!active) return;
+  active.innerHTML = cacheData.edits.length
+    ? cacheData.edits.map(cacheRow).join('')
+    : '<p class="cempty">还没有缓存的剪辑。联网时打开一个剪辑，就会自动缓存到这里。</p>';
+}
+
+async function loadCache() {
+  if (!API.cache) return; /* file:// 离线演示没有缓存服务，缓存区保持空态 */
+  try {
+    cacheData = await API.cache.list();
+  } catch (error) {
+    return toast2('缓存信息读取失败：' + error.message);
+  }
+  renderCache();
+}
+
+async function cacheKeep(id) {
+  const c = cacheData && cacheData.edits.find(x => x.id === id);
+  if (!c || !API.cache) return;
+  try {
+    await API.cache.pin(id, !c.pinned);
+    c.pinned = !c.pinned;
+    renderCache();
+    toast2(c.pinned ? '已标记保留：空间不够时也不会自动清掉它' : '已去掉保留标记');
+  } catch (error) {
+    toast2('操作失败：' + error.message);
+  }
+}
+
+async function cacheClearOne(id) {
+  const c = cacheData && cacheData.edits.find(x => x.id === id);
+  if (!c || !API.cache) return;
+  try {
+    await API.cache.clear(id);
+    await loadCache();
+    toast2('已清理「' + (c.title || id) + '」，腾出 ' + fmtBytes(c.size));
+  } catch (error) {
+    toast2('清理失败：' + error.message);
+  }
+}
+
+async function cacheClearAll() {
+  if (!API.cache) return;
+  try {
+    cacheData = await API.cache.list(); /* 以账本最新状态为准 */
+    if (!cacheData.edits.length) { renderCache(); return toast2('没有可清理的缓存'); }
+    await API.cache.clearAll();
+    cacheData = await API.cache.list();
+    renderCache();
+    toast2('缓存已全部清理');
+  } catch (error) {
+    toast2('清理失败：' + error.message);
+  }
+}
+
+$('cache-clear-all').onclick = cacheClearAll;
+$('m-cache-clear-all').onclick = cacheClearAll;
 
 /* 移除确认窗（#cf-mask，电脑与手机共用） */
 let cfAction = null;
@@ -802,10 +908,10 @@ $('pick-go').onclick = async () => {
   }
 };
 
-/* 进设置页时读受邀者；切换电脑/手机宽度时按新版面重渲染 */
-$('mn-settings').addEventListener('click', loadInvitees);
-$('m-mn-settings').addEventListener('click', loadInvitees);
-document.addEventListener('layoutchange', renderInvitees);
+/* 进设置页时读受邀者与缓存账本；切换电脑/手机宽度时按新版面重渲染 */
+$('mn-settings').addEventListener('click', () => { loadInvitees(); loadCache(); });
+$('m-mn-settings').addEventListener('click', () => { loadInvitees(); loadCache(); });
+document.addEventListener('layoutchange', () => { renderInvitees(); loadCache(); });
 
 /* ---------- 启动 ---------- */
 if (offline) {
