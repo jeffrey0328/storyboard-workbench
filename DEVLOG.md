@@ -1,5 +1,11 @@
 # 开发日志
 
+## 2026-12-09 阶段 5 任务 409：实现应用安装与静默更新
+
+- **改了什么**：线上站点成为可安装应用。新增 `manifest.webmanifest`（名称「分镜工作台」、standalone 独立窗口、start_url=/index.html、深色 background/theme、192 与 512 图标）与 `sw.js`：install 时把两个页面、全部样式脚本、音效、图标、manifest 预缓存成一个版本常量缓存；install 后 skipWaiting 立即接管、activate 清旧缓存并 clients.claim 认领已开窗口——服务器发新版后浏览器重新校验 sw.js、内容一变就装新 worker，已安装应用下次打开自动用新版；接口与媒体（/api/、/media/）一律走网络不缓存；导航请求先网络、断网失败回落缓存外壳；其余静态缓存优先；sw.js 自身不进预缓存。新增 `tools/build_icons.py`：从已验收原型的图标 SVG（深色底＋黄色画面框与时间线）用无头 Edge 渲染出 icons/icon-192.png、icon-512.png、apple-touch-icon.png（180），脚本与产物都提交。后台静态白名单加 manifest.webmanifest、sw.js、icons 三个 PNG（公开静态、不过登录门），MIME 分别为 application/manifest+json 与 image/png，sw.js 响应带 `Service-Worker-Allowed: /`；后台接口行为不变。两个页面 head 加 manifest、apple-touch-icon、theme-color。`ui.js` 只在线上页面注册 /sw.js（file:// 离线演示不注册、不受影响）；捕获 beforeinstallprompt 后头像菜单出现「安装应用」，iPhone 非独立窗口时菜单项为「添加到主屏幕」并给出分享引导；头像与账号菜单改为全局右上角（登录页上可安装时也可见，未登录时菜单只留安装入口），手机头像与菜单面板同样全局化，窄宽度才显示；断网时顶部显示离线提示条（含「离线」文案），外壳由缓存供给不白屏。离线剪辑回看不在本任务（#28）；真机安装与部署后静默更新由任务 30 实测。
+- **为何**：阶段 5 决策 T12：manifest＋图标＋SW precache＋静默更新＋API 不缓存＋离线外壳；安装入口与图标照任务 19 已验收原型。
+- **涉及**：`manifest.webmanifest`、`sw.js`、`icons/`、`tools/build_icons.py`、`server/app.py`、`index.html`、`edit.html`、`ui.js`、`home.css`、`m-home.css`、`base.css`、`DEVLOG.md`。
+
 ## 2026-12-09 阶段 5 任务 408：页面接入受邀者管理与邀请勾选
 
 - **改了什么**：受邀者管理与邀请勾选接入正式页面。设置页（电脑 `#settings`、手机 `#m-settings`）加「受邀者」专区（仅主人可见）：列出我邀请的人（名字、ID、「权限管理」按钮），点开详情把我的剪辑全部列出、勾选即对方可见，勾上追加、取消收回，整体替换、立即生效并有中文提示；「移除这位受邀者」先弹确认窗（`#cf-mask`），确认后对方立即掉线、列表清空、他写过的意见保留。生成邀请链接改为先弹勾选窗（电脑与手机共用 `#pick-mask`）：只列我自己的剪辑，至少勾一条，否则提示「至少勾选一条剪辑，对方才知道能看什么」；生成成功后把 token 写进 `#invite.dataset.token`（电脑与手机都写），电脑显示 `#inv-link` 链接面板，手机复制并 toast 提示；受邀者兑换后只看到勾选的剪辑。`api.js` 新增 `SBW.invitees` / `SBW.setInviteeEdits` / `SBW.removeInvitee`，`createInvite` 改为携带勾选的剪辑；手机头像菜单加「生成邀请链接」`#m-mk-invite`。电脑与手机各有一个受邀者容器（`#inv-list` / `#m-inv-list`），只渲染当前版面的那个，选择器保持唯一；切换宽度时按新版面重渲染。受邀者区与勾选窗的视觉和 data-* 选择器照已验收原型的 settings.css，手机端主人在窄宽度可见（覆盖 `.own` 隐藏规则，同原型）。不做邀请链接管理、成员级别切换、剪辑侧成员面板与 Agent 添加（后续任务）；不改后台、分镜页与原型。

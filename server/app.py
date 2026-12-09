@@ -36,6 +36,9 @@ PAGE_FILES = {
     "/": "index.html",
     **{"/" + name: name for name in (
         "index.html", "edit.html",
+        # 应用安装（任务 409）：manifest、service worker 与图标都是公开静态文件。
+        "manifest.webmanifest", "sw.js",
+        "icons/icon-192.png", "icons/icon-512.png", "icons/apple-touch-icon.png",
         "base.css", "auth.css", "home.css", "edit.css", "m-auth.css", "m-home.css", "m-edit.css",
         "api.js", "ui.js", "home.js", "mhome.js", "mauth.js", "edit.js", "cards.js",
         "notes.js", "sheet.js", "drag.js", "wheel.js", "split.js", "medit.js",
@@ -47,6 +50,8 @@ PAGE_TYPES = {
     ".css": "text/css; charset=utf-8",
     ".js": "text/javascript; charset=utf-8",
     ".wav": "audio/wav",
+    ".webmanifest": "application/manifest+json",
+    ".png": "image/png",
 }
 CHUNK = 64 * 1024
 SESSION_COOKIE = "sbw_session"
@@ -788,6 +793,9 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json(404, {"error": "找不到页面资源"})
         self.send_response(200)
         self.send_header("Content-Type", PAGE_TYPES[os.path.splitext(name)[1]])
+        if name == "sw.js":
+            # 允许 service worker 控制整站作用域（浏览器默认只允许脚本所在目录）。
+            self.send_header("Service-Worker-Allowed", "/")
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-cache")
         self.end_headers()

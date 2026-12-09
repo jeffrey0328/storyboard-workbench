@@ -1,6 +1,9 @@
 /* 手机竖屏：首页（有纵深的横向轮播，搜索和筛选放在拇指够得到的位置） */
 #m-home{background:var(--halo)}
 .m-av{width:46px;height:46px;border-radius:50%;border:1px solid var(--gold);background:var(--panel);color:var(--gold);font-weight:700;font-size:17px;padding:0;display:grid;place-items:center;transition:transform .3s var(--spring)}
+/* 手机头像全局在右上角（任务 409）：登录页上浏览器可安装时也能看到；宽屏隐藏，电脑用 #avatar */
+#m-avatar{position:absolute;top:14px;right:18px;z-index:15}
+#app:not(.narrow) #m-avatar{display:none}
 .m-av:active{transform:scale(.92)}
 .m-av.pop{animation:pop .45s var(--spring) both}
 .m-chips{flex:none;display:flex;gap:8px;overflow-x:auto;padding:6px 18px 10px;scrollbar-width:none}

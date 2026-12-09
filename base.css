@@ -72,6 +72,8 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .dlg input{background:#12151c;border:1px solid var(--line);border-radius:10px;padding:8px 12px}
 #toast{position:absolute;left:50%;bottom:20px;transform:translate(-50%,30px);background:var(--panel);border:1px solid var(--gold);color:var(--text);border-radius:999px;padding:6px 18px;font-size:13px;opacity:0;pointer-events:none;transition:opacity .3s,transform .3s var(--spring);z-index:40;white-space:nowrap}
 #toast.show{opacity:1;transform:translate(-50%,0)}
+/* 离线提示条（任务 409）：断网或外壳取不到时挂在顶部，两页共用 */
+.offline-bar{position:fixed;left:50%;top:0;transform:translateX(-50%);z-index:45;background:var(--panel);border:1px solid var(--gold);border-top:0;border-radius:0 0 12px 12px;padding:6px 18px;font-size:13px;color:var(--text);box-shadow:0 10px 30px #000a}
 
 @keyframes fade{from{opacity:0}to{opacity:1}}
 @keyframes pop{from{opacity:0;transform:scale(.6)}to{opacity:1;transform:none}}

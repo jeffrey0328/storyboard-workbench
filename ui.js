@@ -233,6 +233,7 @@ window.authenticate = async (mode, name, password) => {
     : mode === 'register' ? await API.register(name, password)
     : await API.login(name, password);
   user = result.user;
+  syncInstallMenu();
   if (mode === 'setpw') {
     const url = new URL(location.href);
     url.searchParams.delete('invite');
@@ -323,6 +324,90 @@ if (PAGE === 'index') {
   if (lo) lo.onclick = () => { F.setSession(null); location.href = 'index.html?auth=login'; };
 }
 
+/* ---------- 应用安装、service worker 与离线提示（任务 409） ---------- */
+const iosTouch = /iphone|ipad|ipod/i.test(navigator.userAgent);
+const runningStandalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+let deferredPrompt = null;
+const canInstall = () => !!deferredPrompt || (iosTouch && !runningStandalone);
+
+/* 头像只在已登录或浏览器可安装时出现；未登录时菜单里只留安装入口，账号相关的项先藏起来。
+   iOS 不弹安装提示，菜单项改成「添加到主屏幕」引导。 */
+function syncInstallMenu() {
+  const signed = offline || !!user;
+  const installable = canInstall();
+  const av = $('avwrap'), mav = $('m-avatar');
+  if (av) av.hidden = !(signed || installable);
+  if (mav) mav.hidden = !(signed || installable);
+  [['mn-install', installable], ['m-mn-install', installable]].forEach(pair => {
+    const el = $(pair[0]);
+    if (el) el.hidden = !pair[1];
+  });
+  if (iosTouch && !runningStandalone && !deferredPrompt) {
+    [['mn-install'], ['m-mn-install']].forEach(pair => {
+      const el = $(pair[0]);
+      if (el) el.textContent = '添加到主屏幕';
+    });
+  }
+  [['mn-settings', signed], ['mk-invite', signed], ['logout', signed]].forEach(pair => {
+    const el = $(pair[0]);
+    if (el) el.hidden = !pair[1];
+  });
+  const menu = $('menu');
+  if (menu) {
+    const who = menu.querySelector('.who');
+    if (who) who.hidden = !signed;
+  }
+  ['m-mn-name', 'm-mn-role', 'm-mn-settings', 'm-mk-invite', 'm-logout'].forEach(id => {
+    const el = $(id);
+    if (el) el.hidden = !signed;
+  });
+}
+
+function startInstall() {
+  if (deferredPrompt) {
+    const event = deferredPrompt;
+    event.prompt();
+    event.userChoice.then(choice => {
+      if (choice && choice.outcome === 'accepted') toast('工作台正在装进系统，以后的更新会自动完成。');
+      deferredPrompt = null;
+      syncInstallMenu();
+    }).catch(() => {});
+    return;
+  }
+  if (iosTouch && !runningStandalone) toast('点浏览器底部的「分享」按钮，选「添加到主屏幕」。');
+}
+const mnInstall = $('mn-install'), mMInstall = $('m-mn-install');
+if (mnInstall) mnInstall.onclick = () => { $('menu').hidden = true; startInstall(); };
+if (mMInstall) mMInstall.onclick = () => { $('m-menu').hidden = true; startInstall(); };
+addEventListener('beforeinstallprompt', event => {
+  event.preventDefault();
+  deferredPrompt = event;
+  syncInstallMenu();
+});
+addEventListener('appinstalled', () => { deferredPrompt = null; syncInstallMenu(); });
+
+/* 断网时显示离线提示条；外壳由 service worker 缓存，应用不白屏。 */
+function syncOfflineBar() {
+  let bar = $('offline-bar');
+  if (!bar) {
+    bar = document.createElement('div');
+    bar.id = 'offline-bar';
+    bar.className = 'offline-bar';
+    bar.textContent = '离线：当前没有网络，正在显示已缓存的内容。';
+    document.body.appendChild(bar);
+  }
+  bar.hidden = navigator.onLine;
+}
+addEventListener('offline', syncOfflineBar);
+addEventListener('online', syncOfflineBar);
+syncOfflineBar();
+
+/* 只有线上页面注册 service worker；file:// 离线演示不注册、不受影响。 */
+if (!offline && location.protocol.startsWith('http') && 'serviceWorker' in navigator) {
+  navigator.serviceWorker.register('/sw.js').catch(() => { /* 注册失败不影响页面使用 */ });
+}
+syncInstallMenu();
+
 /* ---------- 登录后：登录框缩成右上角头像，内容弹起 ---------- */
 function enter(role) {
   if (S.busy) return;
@@ -368,6 +453,7 @@ async function initServer() {
     } catch (error) {
       if (error.status !== 401) throw error;
     }
+    syncInstallMenu();
     if (PAGE === 'index' && query.has('invite')) {
       pageStatus('正在验证邀请链接…');
       const token = query.get('invite');
