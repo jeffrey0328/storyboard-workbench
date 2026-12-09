@@ -1,0 +1,42 @@
+{
+  "task_id": 408,
+  "cwd": "D:\\ProductDev\\storyboard-workbench",
+  "summary": {
+    "all_checks_passed": true,
+    "passed_criteria": [
+      1463,
+      1464
+    ],
+    "failed_criteria": [],
+    "uncovered_criteria": [],
+    "unknown_criteria": []
+  },
+  "checks": [
+    {
+      "status": "pass",
+      "reason": "",
+      "exit": 0,
+      "duration_sec": 7.6,
+      "output_tail": "PASS desktop: redeem selected invite\nPASS desktop: invitee sees only the picked edit\nPASS desktop: invitee row with 权限管理\nPASS desktop: detail shows e1 checked\nPASS desktop: detail shows e2 unchecked\nPASS desktop: granting e2 takes effect\nPASS desktop: revoking e1 takes effect\nPASS desktop: invitee removed from list\nPASS desktop: removed invitee session dead\nPASS desktop: no page errors []\nOK: desktop",
+      "name": "电脑受邀者管理与邀请勾选",
+      "type": "command",
+      "criteria": [
+        1463,
+        1464
+      ]
+    },
+    {
+      "status": "pass",
+      "reason": "",
+      "exit": 0,
+      "duration_sec": 7.8,
+      "output_tail": "PASS phone: redeem selected invite\nPASS phone: invitee sees only the picked edit\nPASS phone: invitee row with 权限管理\nPASS phone: detail shows e1 checked\nPASS phone: detail shows e2 unchecked\nPASS phone: granting e2 takes effect\nPASS phone: revoking e1 takes effect\nPASS phone: invitee removed from list\nPASS phone: removed invitee session dead\nPASS phone: no page errors []\nOK: phone",
+      "name": "手机受邀者管理与邀请勾选",
+      "type": "command",
+      "criteria": [
+        1463,
+        1464
+      ]
+    }
+  ]
+}

@@ -27,6 +27,10 @@ def login(page, password=OWNER_PW):
 def invite(owner, guest):
     owner.locator("#avatar").click()
     owner.locator("#mk-invite").click()
+    expect(owner.locator("#pick-mask")).to_be_visible()
+    expect(owner.locator("#pick-list input[type=checkbox]").first).to_be_visible()
+    owner.locator("#pick-list input[type=checkbox]").first.check()
+    owner.locator("#pick-go").click()
     link = owner.locator("#inv-link")
     expect(link).to_contain_text("?invite=")
     url = link.inner_text().strip()
@@ -152,8 +156,9 @@ def check_data(browser, server, errors):
 def run(server, data, section):
     result = owner_cmd(data)
     assert result.returncode == 0, result.stderr.decode("utf-8", "replace")
-    if section == "data":
+    if section in ("data", "invite"):
         push(server)
+    if section == "data":
         code, _, _ = req("POST", server.url + "/api/edits", {"title": "还没有内容"}, auth(server))
         assert code == 200
     elif section == "roles":

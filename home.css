@@ -121,3 +121,32 @@ mark{background:#f4c95d44;color:var(--gold);border-radius:3px}
 .namegrid{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:end}
 .namegrid .btn{padding:9px 18px}
 .pwgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+
+/* ---------- 受邀者区与邀请勾选窗（任务 408）：照已验收原型的 settings.css ---------- */
+/* 受邀者列表：每行只有头像名字、ID 和「权限管理」；点开详情才是可见剪辑勾选 */
+.mlist{display:flex;flex-direction:column}
+.mrow{padding:10px 0;border-top:1px solid var(--line);animation:rise .4s var(--ease) both}
+.mrow:first-child{border-top:0;padding-top:0}
+.mtop{display:grid;grid-template-columns:36px minmax(0,1fr) auto;gap:12px;align-items:center}
+.uav{width:36px;height:36px;border-radius:50%;border:1px solid var(--gold);background:var(--panel);color:var(--gold);font-weight:700;display:grid;place-items:center}
+.minfo{min-width:0;display:flex;flex-direction:column}
+.minfo b{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.minfo .sub{font-size:12px;font-variant-numeric:tabular-nums}
+.mtoggle{padding:4px 14px;font-size:13px}
+.mrow.open .mtoggle{background:var(--gold);border-color:var(--gold);color:#10131a;font-weight:700}
+/* 详情：缩进在行下，一条竖线，不再套一层框 */
+.mdetail{margin:10px 0 0 48px;padding:2px 0 4px 14px;border-left:2px solid var(--line);display:flex;flex-direction:column;gap:10px;animation:rise .35s var(--ease) both}
+.mdetail h4{margin:0;font-size:13px;color:var(--muted);font-weight:400}
+.mdetail .sub{margin:0;line-height:1.6}
+.gck{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--text);cursor:pointer;padding:3px 0;min-width:0}
+.gck input{accent-color:var(--gold);width:16px;height:16px;flex:none;padding:0;border:0;background:none}
+.gck span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mdanger{align-self:flex-start;background:none;border:0;color:var(--muted);font-size:13px;padding:0;text-decoration:underline;text-underline-offset:3px}
+.mdanger:hover{color:var(--red)}
+.cempty{color:var(--muted);font-size:13px;padding:10px 2px}
+
+/* 生成邀请链接：勾选对方能看哪些剪辑（电脑与手机共用弹窗） */
+.pickcard{width:min(420px,92%)}
+.pickcard .sub{margin:0}
+.picklist{max-height:min(40vh,300px);overflow-y:auto;scrollbar-width:thin;padding:2px}
+.pickcard .row2{justify-content:flex-end}

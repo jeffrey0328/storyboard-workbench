@@ -614,6 +614,182 @@ if ($('st-name')) {
   });
 }
 
+/* ---------- 受邀者管理（任务 408）：设置页受邀者区，真实接后台。
+   每行名字、ID 和「权限管理」按钮；点开详情勾选对方可见的剪辑（我的剪辑全列，
+   勾上＝可见），改动整体替换、立即生效；移除有确认。视觉与 data-* 选择器照已验收原型。 ---------- */
+let invitees = [];
+let openInviteeId = null;
+
+const ownEdits = () => items.filter(it => !it.archived);
+
+function inviteeRow(inv) {
+  const open = openInviteeId === String(inv.id);
+  let html = '<div class="mrow' + (open ? ' open' : '') + '" data-member="' + esc(inv.id) + '"><div class="mtop">' +
+    '<span class="uav" aria-hidden="true">' + esc((inv.name || '?')[0]) + '</span>' +
+    '<div class="minfo"><b>' + esc(inv.name) + '</b><span class="sub">ID ' + esc(inv.id) + '</span></div>' +
+    '<button type="button" class="ghost mtoggle" data-act="toggle" data-id="' + esc(inv.id) + '" aria-expanded="' + open + '">' + (open ? '收起' : '权限管理') + '</button></div>';
+  if (!open) return html + '</div>';
+  const visible = new Set((inv.edits || []).map(e => e.id));
+  const mine = ownEdits();
+  html += '<div class="mdetail"><h4>可见剪辑（勾上才能看，取消勾选立即收回）</h4>' +
+    (mine.length ? mine.map(it =>
+      '<label class="gck"><input type="checkbox" data-uid="' + esc(inv.id) + '" data-edit="' + esc(it.id) + '"' +
+      (visible.has(it.id) ? ' checked' : '') + ' aria-label="让 ' + esc(inv.name) + ' 看 ' + esc(it.title) + '"><span>' + esc(it.title) + '</span></label>'
+    ).join('') : '<p class="cempty">你还没有自己的剪辑，先新建一条再勾选。</p>') +
+    '<p class="sub">追加或收回立即生效，他下次打开就能看到的范围跟着变。</p>' +
+    '<button type="button" class="mdanger" data-act="remove" data-id="' + esc(inv.id) + '">移除这位受邀者</button></div></div>';
+  return html;
+}
+
+/* 电脑与手机各有一个容器；只渲染当前版面的那个，另一个清空，选择器保持唯一 */
+function renderInvitees() {
+  const narrow = window.isNarrow();
+  const active = $(narrow ? 'm-inv-list' : 'inv-list');
+  const other = $(narrow ? 'inv-list' : 'm-inv-list');
+  if (other) other.innerHTML = '';
+  if (!active) return;
+  if (!invitees.length) {
+    active.innerHTML = '<p class="cempty">还没有受邀者。在头像菜单里点「生成邀请链接」邀请人来看。</p>';
+    return;
+  }
+  active.innerHTML = invitees.map(inviteeRow).join('');
+}
+
+async function loadInvitees() {
+  if (offline || window.S.role !== 'owner') { invitees = []; renderInvitees(); return; }
+  try {
+    const { invitees: list } = await API.invitees();
+    invitees = list || [];
+  } catch (error) {
+    if (error.status === 401) return loginAgain();
+    return toast2('受邀者列表读取失败：' + error.message);
+  }
+  renderInvitees();
+}
+
+/* 设置页两个容器同一套委托：勾选追加/收回、展开收起详情、移除（先确认） */
+document.querySelectorAll('.setbody,.m-setbody').forEach(box => {
+  box.addEventListener('change', async e => {
+    const ck = e.target.closest('input[data-uid]'); if (!ck || settingsBusy) return;
+    const uid = ck.dataset.uid, eid = ck.dataset.edit;
+    const row = ck.closest('.mrow');
+    const title = (ownEdits().find(it => it.id === eid) || {}).title || eid;
+    const ids = Array.from(row.querySelectorAll('input[data-uid]')).filter(i => i.checked).map(i => i.dataset.edit);
+    settingsBusy = true;
+    try {
+      await API.setInviteeEdits(uid, ids);
+      await loadInvitees();
+      toast2(ck.checked ? '已追加：「' + title + '」对他可见了' : '已收回：「' + title + '」对他不再可见');
+    } catch (error) {
+      if (error.status === 401) return loginAgain();
+      ck.checked = !ck.checked;
+      toast2('保存失败：' + error.message);
+    } finally {
+      settingsBusy = false;
+    }
+  });
+  box.addEventListener('click', async e => {
+    const b = e.target.closest('button'); if (!b || !box.contains(b)) return;
+    const act = b.dataset.act; if (!act) return;
+    if (act === 'toggle') {
+      openInviteeId = openInviteeId === b.dataset.id ? null : b.dataset.id;
+      renderInvitees();
+    } else if (act === 'remove') {
+      const inv = invitees.find(x => String(x.id) === b.dataset.id); if (!inv) return;
+      openConfirm('移除受邀者', '移除「' + inv.name + '」后，他立即不能再登录，也看不到你邀请他看的剪辑；他写过的意见会保留。', async () => {
+        try {
+          await API.removeInvitee(inv.id);
+          if (openInviteeId === String(inv.id)) openInviteeId = null;
+          await loadInvitees();
+          toast2('已移除「' + inv.name + '」');
+        } catch (error) {
+          if (error.status === 401) return loginAgain();
+          toast2('移除失败：' + error.message);
+        }
+      });
+    }
+  });
+});
+
+/* 移除确认窗（#cf-mask，电脑与手机共用） */
+let cfAction = null;
+function openConfirm(title, text, onOk) {
+  $('cf-t').textContent = title;
+  $('cf-text').textContent = text;
+  cfAction = onOk;
+  $('cf-mask').hidden = false;
+  $('cf-ok').focus();
+}
+function closeConfirm() { $('cf-mask').hidden = true; cfAction = null; }
+$('cf-ok').onclick = async () => { const run = cfAction; closeConfirm(); if (run) await run(); };
+$('cf-x').onclick = closeConfirm;
+
+/* ---------- 邀请勾选窗（任务 408）：生成邀请链接前先勾对方能看我的哪些剪辑，电脑与手机共用。
+   只列我自己的剪辑，至少勾一条；成功后把 token 写进 #invite.dataset.token（电脑与手机都写，
+   检查靠它读 token），电脑显示 #inv-link 链接，手机 toast。这里接管 #mk-invite 的点击，
+   替换 ui.js 里「点开即生成」的旧行为。 ---------- */
+let inviteBusy = false;
+function openInvitePicker() {
+  if (window.S.role !== 'owner') return;
+  $('menu').hidden = true; $('m-menu').hidden = true; $('invite').hidden = true;
+  const list = $('pick-list');
+  $('pick-err').textContent = '';
+  const mine = ownEdits();
+  if (!mine.length) {
+    list.innerHTML = '<p class="cempty">你还没有自己的剪辑。先新建一条，再邀请人来看。</p>';
+    $('pick-go').disabled = true;
+  } else {
+    $('pick-go').disabled = false;
+    list.innerHTML = mine.map(it =>
+      '<label class="gck"><input type="checkbox" data-edit="' + esc(it.id) + '" aria-label="让对方看 ' + esc(it.title) + '"><span>' + esc(it.title) + '</span></label>'
+    ).join('');
+  }
+  $('pick-mask').hidden = false;
+}
+function closeInvitePicker() { $('pick-mask').hidden = true; $('pick-list').innerHTML = ''; }
+$('mk-invite').onclick = openInvitePicker;
+$('m-mk-invite').onclick = () => { $('m-menu').hidden = true; openInvitePicker(); };
+$('pick-x').onclick = closeInvitePicker;
+$('pick-mask').addEventListener('click', e => { if (e.target === $('pick-mask')) closeInvitePicker(); });
+$('pick-list').addEventListener('change', () => { $('pick-err').textContent = ''; });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('pick-mask').hidden) closeInvitePicker(); });
+$('pick-go').onclick = async () => {
+  if (inviteBusy) return;
+  const ids = Array.from($('pick-list').querySelectorAll('input:checked')).map(i => i.dataset.edit);
+  if (!ids.length) { $('pick-err').textContent = '至少勾选一条剪辑，对方才知道能看什么。'; return; }
+  inviteBusy = true; $('pick-go').disabled = true;
+  try {
+    let token;
+    if (offline) {
+      token = Array.from({ length: 12 }, () => 'abcdefghjkmnpqrstuvwxyz23456789'[Math.floor(Math.random() * 31)]).join('');
+    } else {
+      ({ token } = await API.createInvite(ids));
+    }
+    document.getElementById('invite').dataset.token = token;
+    closeInvitePicker();
+    let url;
+    if (offline) url = 'https://workbench.example.com/invite/' + token;
+    else { const u = new URL('/index.html', location.origin); u.searchParams.set('invite', token); url = u.href; }
+    if (window.isNarrow()) {
+      try { await navigator.clipboard.writeText(url); } catch (e) { /* 剪贴板不可用时只提示 */ }
+      toast2('邀请链接已生成并复制：对方能看你勾选的 ' + ids.length + ' 条剪辑，默认可查看');
+    } else {
+      $('inv-link').textContent = url;
+      $('invite').hidden = false;
+    }
+  } catch (error) {
+    if (error.status === 401) return loginAgain();
+    $('pick-err').textContent = error.message || '生成邀请链接失败，请重试。';
+  } finally {
+    inviteBusy = false; $('pick-go').disabled = false;
+  }
+};
+
+/* 进设置页时读受邀者；切换电脑/手机宽度时按新版面重渲染 */
+$('mn-settings').addEventListener('click', loadInvitees);
+$('m-mn-settings').addEventListener('click', loadInvitees);
+document.addEventListener('layoutchange', renderInvitees);
+
 /* ---------- 启动 ---------- */
 if (offline) {
   if (!items.length) $('empty').textContent = '还没有剪辑。把剪辑文件夹放进 edits/ 并登记到 edits/index.js，格式见 edits/README.md。';

@@ -45,3 +45,22 @@
 #m-settings .spanel label:not(.gck){font-size:13px;gap:6px}
 #m-settings .spanel input:not([type=checkbox]){min-height:52px;border-radius:14px;padding:0 16px;font-size:16px}
 #m-settings .spanel .m-big{min-height:52px;border-radius:14px;font-size:16px;width:100%}
+
+/* ---------- 受邀者区（任务 408，手机）：大触摸目标，照已验收原型 ---------- */
+#m-settings .mtop{grid-template-columns:36px minmax(0,1fr)}
+#m-settings .mtop .ghost{grid-column:1 / -1;min-height:44px;border-radius:12px}
+#m-settings .mdetail{margin-left:0}
+#m-settings .gck{min-height:44px;font-size:14px}
+#m-settings .gck input{width:20px;height:20px}
+#m-settings .mdanger{min-height:44px;text-align:left}
+
+/* 邀请勾选窗（共用弹窗）在手机上放大触摸目标 */
+#app.narrow .picklist{grid-template-columns:1fr}
+#app.narrow .pickcard .gck{min-height:44px;font-size:14px}
+#app.narrow .pickcard .gck input{width:20px;height:20px}
+#app.narrow .pickcard .btn,#app.narrow .pickcard .ghost{min-height:48px;padding:0 20px;font-size:15px}
+
+/* 主人在手机上也能管理受邀者、生成邀请（覆盖 .narrow .own 的隐藏规则，同原型）；
+   受邀身份仍然看不到 */
+#app.narrow.role-owner #m-settings .spanel.own{display:flex!important}
+#app.narrow.role-owner #m-menu .own{display:block!important}
