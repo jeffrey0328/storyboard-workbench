@@ -1,0 +1,9 @@
+{
+  "task_id": 407,
+  "cwd": "../..",
+  "criteria_ids": [1462],
+  "checks": [
+    {"name": "电脑设置页与改名改密", "type": "command", "run": "python .stride/toolbox/check_page_settings.py desktop", "timeout_sec": 240, "criteria": [1462]},
+    {"name": "手机设置页与改名改密", "type": "command", "run": "python .stride/toolbox/check_page_settings.py phone", "timeout_sec": 240, "criteria": [1462]}
+  ]
+}
