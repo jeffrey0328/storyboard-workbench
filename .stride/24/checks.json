@@ -1,0 +1,9 @@
+{
+  "task_id": 406,
+  "cwd": "../..",
+  "criteria_ids": [1460, 1461],
+  "checks": [
+    {"name": "电脑注册即主人与空首页新建", "type": "command", "run": "python .stride/toolbox/check_page_register.py desktop", "timeout_sec": 240, "criteria": [1460, 1461]},
+    {"name": "手机注册版面与流程", "type": "command", "run": "python .stride/toolbox/check_page_register.py phone", "timeout_sec": 240, "criteria": [1461]}
+  ]
+}
