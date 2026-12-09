@@ -1,0 +1,9 @@
+{
+  "task_id": 410,
+  "cwd": "../..",
+  "criteria_ids": [1467, 1468],
+  "checks": [
+    {"name": "断网回看缓存剪辑", "type": "command", "run": "python .stride/toolbox/check_offline.py playback", "timeout_sec": 300, "criteria": [1467]},
+    {"name": "缓存按账号隔离", "type": "command", "run": "python .stride/toolbox/check_offline.py isolation", "timeout_sec": 300, "criteria": [1468]}
+  ]
+}
