@@ -1,0 +1,40 @@
+{
+  "task_id": 419,
+  "cwd": "D:\\ProductDev\\storyboard-workbench",
+  "summary": {
+    "all_checks_passed": true,
+    "passed_criteria": [
+      1491,
+      1492
+    ],
+    "failed_criteria": [],
+    "uncovered_criteria": [],
+    "unknown_criteria": []
+  },
+  "checks": [
+    {
+      "status": "pass",
+      "reason": "",
+      "exit": 0,
+      "duration_sec": 1.4,
+      "output_tail": "OK: levels",
+      "name": "两级权限：查看只读、审阅可意见可审",
+      "type": "command",
+      "criteria": [
+        1491
+      ]
+    },
+    {
+      "status": "pass",
+      "reason": "",
+      "exit": 0,
+      "duration_sec": 1.3,
+      "output_tail": "OK: members",
+      "name": "剪辑侧成员列表、踢人、改级别",
+      "type": "command",
+      "criteria": [
+        1492
+      ]
+    }
+  ]
+}

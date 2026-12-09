@@ -70,7 +70,10 @@ PERMISSIONS = [
     ("PATCH", ["api", "edits", "*"], ("owner",)),
     ("POST", ["api", "edits", "*", "restore"], ("owner", "agent")),
     ("PUT", ["api", "edits", "*", "shots", "*"], ("owner", "agent")),
-    ("POST", ["api", "edits", "*", "review"], ("owner",)),
+    ("POST", ["api", "edits", "*", "review"], ("owner", "invited")),
+    ("GET", ["api", "edits", "*", "members"], ("owner",)),
+    ("PATCH", ["api", "edits", "*", "members", "*"], ("owner",)),
+    ("DELETE", ["api", "edits", "*", "members", "*"], ("owner",)),
     ("POST", ["api", "edits", "*", "submit"], ("owner", "agent")),
     ("GET", ["api", "edits", "*", "comments"], ("owner", "invited", "agent")),
     ("POST", ["api", "edits", "*", "comments"], ("owner", "invited")),
@@ -196,8 +199,13 @@ class Store:
             con.execute("ALTER TABLE invites ADD COLUMN revoked INTEGER")
         con.execute(
             "CREATE TABLE IF NOT EXISTS edit_grants ("
-            "user_id INTEGER NOT NULL, edit_id TEXT NOT NULL, PRIMARY KEY (user_id, edit_id))"
+            "user_id INTEGER NOT NULL, edit_id TEXT NOT NULL, "
+            "level TEXT NOT NULL DEFAULT 'review', PRIMARY KEY (user_id, edit_id))"
         )
+        grant_cols = {row[1] for row in con.execute("PRAGMA table_info(edit_grants)")}
+        if "level" not in grant_cols:
+            # 旧数据文件夹升级：已有的勾选授予默认转为可审阅。
+            con.execute("ALTER TABLE edit_grants ADD COLUMN level TEXT NOT NULL DEFAULT 'review'")
         con.execute(
             "CREATE TABLE IF NOT EXISTS invite_edits ("
             "invite_id INTEGER NOT NULL, edit_id TEXT NOT NULL, PRIMARY KEY (invite_id, edit_id))"
@@ -621,9 +629,11 @@ class Handler(BaseHTTPRequestHandler):
                 "SELECT edit_id FROM invite_edits WHERE invite_id = ?", (invite_id,)).fetchall()]
             if picked:
                 # 勾选式邀请：这次邀请勾的剪辑落成授予，账号从此只看勾选的。
+                # 新授予默认可查看（level='view'），级别由主人在成员管理里调。
                 for edit_id in picked:
-                    con.execute("INSERT INTO edit_grants (user_id, edit_id) VALUES (?, ?)",
-                                (cur.lastrowid, edit_id))
+                    con.execute(
+                        "INSERT INTO edit_grants (user_id, edit_id, level) VALUES (?, ?, 'view')",
+                        (cur.lastrowid, edit_id))
                 con.execute("UPDATE users SET access = 'listed' WHERE id = ?", (cur.lastrowid,))
             session_token = self.create_session(con, cur.lastrowid, now)
             con.commit()
@@ -660,8 +670,9 @@ class Handler(BaseHTTPRequestHandler):
         try:
             con.execute("DELETE FROM edit_grants WHERE user_id = ?", (target,))
             for edit_id in selected:
-                con.execute("INSERT INTO edit_grants (user_id, edit_id) VALUES (?, ?)",
-                            (target, edit_id))
+                con.execute(
+                    "INSERT INTO edit_grants (user_id, edit_id, level) VALUES (?, ?, 'view')",
+                    (target, edit_id))
             # 旧式受邀者被管理一次后就转为只看勾选的。
             con.execute("UPDATE users SET access = 'listed' WHERE id = ?", (target,))
             con.commit()
@@ -780,6 +791,8 @@ class Handler(BaseHTTPRequestHandler):
                 if not EDIT_ID_RE.match(edit_id):
                     return self.send_json(400, {"error": "剪辑编号不合法"})
                 return self.get_edit(edit_id)
+            if len(segs) == 4 and segs[3] == "members":
+                return self.members_list(segs[2])
             if len(segs) == 4 and segs[3] == "comments":
                 return self.comment_list(segs[2])
         elif segs is not None and segs[0] == "media" and len(segs) >= 3:
@@ -833,6 +846,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.manage_invitee(segs[2])
         if segs is not None and segs[:2] == ["api", "edits"] and len(segs) == 3:
             return self.patch_edit_handler(segs[2])
+        if segs is not None and segs[:2] == ["api", "edits"] and len(segs) == 5 and segs[3] == "members":
+            return self.member_set_level(segs[2], segs[4])
         if segs is not None and segs[:2] == ["api", "edits"] and len(segs) == 5 and segs[3] == "comments":
             return self.comment_patch(segs[2], segs[4])
         return self.send_json(404, {"error": "找不到"})
@@ -843,6 +858,8 @@ class Handler(BaseHTTPRequestHandler):
         segs = self.path_segments()
         if segs is not None and segs[:2] == ["api", "invitees"] and len(segs) == 3:
             return self.invitee_remove(segs[2])
+        if segs is not None and segs[:2] == ["api", "edits"] and len(segs) == 5 and segs[3] == "members":
+            return self.member_remove(segs[2], segs[4])
         return self.send_json(404, {"error": "找不到"})
 
     def do_PUT(self):
@@ -985,6 +1002,37 @@ class Handler(BaseHTTPRequestHandler):
             return True
         self.reject(403, "没有权限操作这条剪辑")
         return False
+
+    def guard_review(self, edit_id):
+        """审阅权限守卫：剪辑主人本人可审；受邀账号旧式全权可审邀请人的剪辑，
+        勾选式受邀须该剪辑授予为可审阅；其余 403。Agent 已被角色门拦下。"""
+        if not self.review_allowed(edit_id):
+            self.reject(403, "没有权限操作这条剪辑")
+            return False
+        return True
+
+    def review_allowed(self, edit_id):
+        identity = self.identity or {}
+        con = self.store.connect()
+        try:
+            row = con.execute("SELECT owner_id FROM edits WHERE id = ?", (edit_id,)).fetchone()
+            if row is None:
+                return False
+            if row[0] is not None and row[0] == identity.get("user_id"):
+                return True
+            if identity.get("role") != "invited":
+                return False
+            if identity.get("access") == "all":
+                inviter = con.execute(
+                    "SELECT inviter_id FROM users WHERE id = ?",
+                    (identity.get("user_id"),)).fetchone()
+                return inviter is not None and row[0] == inviter[0]
+            level = con.execute(
+                "SELECT level FROM edit_grants WHERE user_id = ? AND edit_id = ?",
+                (identity.get("user_id"), edit_id)).fetchone()
+            return level is not None and level[0] == "review"
+        finally:
+            con.close()
 
     def get_edit(self, edit_id):
         if not self.guard_edit(edit_id):
@@ -1131,7 +1179,7 @@ class Handler(BaseHTTPRequestHandler):
     def review_edit_handler(self, edit_id):
         if not self.check_edit_id(edit_id):
             return
-        if not self.guard_own_edit(edit_id):
+        if not self.guard_review(edit_id):
             return
         payload = self.read_json_body()
         action = payload.get("action")
@@ -1149,6 +1197,87 @@ class Handler(BaseHTTPRequestHandler):
         finally:
             con.close()
         return self.get_edit(edit_id)
+
+    def members_list(self, edit_id):
+        """剪辑成员列表：主人（kind='owner'）与人类成员（kind='human'，level 为授予级别），按创建时间排序。"""
+        if not self.check_edit_id(edit_id):
+            return
+        if not self.guard_own_edit(edit_id):
+            return
+        con = self.store.connect()
+        try:
+            row = con.execute("SELECT owner_id FROM edits WHERE id = ?", (edit_id,)).fetchone()
+            entries = []
+            if row is not None and row[0] is not None:
+                owner = con.execute("SELECT name, created FROM users WHERE id = ?",
+                                    (row[0],)).fetchone()
+                if owner is not None:
+                    entries.append((owner[1], {"id": row[0], "name": owner[0], "kind": "owner"}))
+            grants = con.execute(
+                "SELECT users.id, users.name, users.created, edit_grants.level"
+                " FROM edit_grants JOIN users ON users.id = edit_grants.user_id"
+                " WHERE edit_grants.edit_id = ? ORDER BY users.created",
+                (edit_id,)).fetchall()
+            for user_id, name, created, level in grants:
+                entries.append((created, {"id": user_id, "name": name,
+                                          "kind": "human", "level": level}))
+        finally:
+            con.close()
+        entries.sort(key=lambda item: item[0])
+        return self.send_json(200, {"members": [entry for _, entry in entries]})
+
+    def member_set_level(self, edit_id, uid_raw):
+        """主人改某位人类成员在该剪辑的级别：view 可查看、review 可审阅，改动立即生效。"""
+        if not self.check_edit_id(edit_id):
+            return
+        if not self.guard_own_edit(edit_id):
+            return
+        payload = self.read_json_body()
+        level = payload.get("level")
+        if level not in ("view", "review"):
+            return self.send_json(400, {"error": "参数不合法"})
+        try:
+            target = int(str(uid_raw))
+        except ValueError:
+            return self.send_json(404, {"error": "找不到这个成员"})
+        con = self.store.connect()
+        try:
+            row = con.execute("SELECT 1 FROM edit_grants WHERE user_id = ? AND edit_id = ?",
+                              (target, edit_id)).fetchone()
+            if row is None:
+                return self.send_json(404, {"error": "找不到这个成员"})
+            con.execute("UPDATE edit_grants SET level = ? WHERE user_id = ? AND edit_id = ?",
+                        (level, target, edit_id))
+            con.commit()
+        finally:
+            con.close()
+        return self.send_json(200, {"ok": True, "level": level})
+
+    def member_remove(self, edit_id, uid_raw):
+        """主人踢出某位人类成员：删掉该剪辑的授予行，可见与权限立即收回；不能踢主人。"""
+        if not self.check_edit_id(edit_id):
+            return
+        if not self.guard_own_edit(edit_id):
+            return
+        try:
+            target = int(str(uid_raw))
+        except ValueError:
+            return self.send_json(404, {"error": "找不到这个成员"})
+        con = self.store.connect()
+        try:
+            row = con.execute("SELECT owner_id FROM edits WHERE id = ?", (edit_id,)).fetchone()
+            if row is not None and row[0] is not None and row[0] == target:
+                return self.send_json(400, {"error": "不能移除主人"})
+            grant = con.execute("SELECT 1 FROM edit_grants WHERE user_id = ? AND edit_id = ?",
+                                (target, edit_id)).fetchone()
+            if grant is None:
+                return self.send_json(404, {"error": "找不到这个成员"})
+            con.execute("DELETE FROM edit_grants WHERE user_id = ? AND edit_id = ?",
+                        (target, edit_id))
+            con.commit()
+        finally:
+            con.close()
+        return self.send_json(200, {"ok": True})
 
     def put_shot(self, edit_id, shot_seg):
         if not self.check_edit_id(edit_id):
@@ -1224,7 +1353,22 @@ class Handler(BaseHTTPRequestHandler):
         finally:
             con.close()
 
-    def check_edit_for_comment(self, edit_id):
+    def can_write_comment(self, edit_id):
+        """意见写权限：主人与 Agent 不变；受邀账号旧式全权可写，
+        勾选式受邀须该剪辑授予为可审阅（可查看只读）。"""
+        identity = self.identity or {}
+        if identity.get("role") != "invited" or identity.get("access") != "listed":
+            return True
+        con = self.store.connect()
+        try:
+            row = con.execute(
+                "SELECT level FROM edit_grants WHERE user_id = ? AND edit_id = ?",
+                (identity.get("user_id"), edit_id)).fetchone()
+        finally:
+            con.close()
+        return row is not None and row[0] == "review"
+
+    def check_edit_for_comment(self, edit_id, write=False):
         if not EDIT_ID_RE.match(edit_id):
             self.send_json(400, {"error": "剪辑编号不合法"})
             return False
@@ -1233,10 +1377,13 @@ class Handler(BaseHTTPRequestHandler):
             return False
         if not self.guard_edit(edit_id):
             return False
+        if write and not self.can_write_comment(edit_id):
+            self.reject(403, "这条剪辑你只能查看")
+            return False
         return True
 
     def comment_post(self, edit_id):
-        if not self.check_edit_for_comment(edit_id):
+        if not self.check_edit_for_comment(edit_id, write=True):
             return
         payload = self.read_json_body()
         shot = payload.get("shot")
@@ -1287,7 +1434,7 @@ class Handler(BaseHTTPRequestHandler):
         return self.send_json(200, {"comment": comment_obj(out)})
 
     def comment_send_all(self, edit_id):
-        if not self.check_edit_for_comment(edit_id):
+        if not self.check_edit_for_comment(edit_id, write=True):
             return
         uid = self.identity["user_id"]
         now = int(time.time())
