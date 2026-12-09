@@ -564,6 +564,56 @@ function refresh() {
   if (window.renderMHome) window.renderMHome(true);
 }
 
+/* ---------- 设置页账号自助（任务 407）：改显示名、改密码，真实接后台。
+   空名字本地先拦「请填显示名」；重名、旧密码不对、密码太短等由后台返回中文错误，写进错误提示。
+   电脑与手机两套控件（'' 与 'm-' 前缀）同一套逻辑。缓存管理与受邀者/Agent 专区由后续任务加入。 ---------- */
+let settingsBusy = false;
+
+async function saveAccountName(prefix) {
+  if (settingsBusy) return;
+  const err = $(prefix + 'st-name-err');
+  const value = $(prefix + 'st-name').value.trim();
+  if (!value) { err.textContent = '请填显示名'; return; }
+  settingsBusy = true;
+  try {
+    const { user: renamed } = await API.rename(value);
+    err.textContent = '';
+    const who = $(prefix + 'st-who');
+    if (who) who.textContent = '当前身份：' + renamed.name;
+    if (window.renameUser) window.renameUser(renamed.name);
+  } catch (error) {
+    err.textContent = error.message;
+  } finally {
+    settingsBusy = false;
+  }
+}
+
+async function saveAccountPassword(prefix) {
+  if (settingsBusy) return;
+  const err = $(prefix + 'st-pw-err');
+  const oldPassword = $(prefix + 'st-pw-old').value;
+  const newPassword = $(prefix + 'st-pw-new').value;
+  settingsBusy = true;
+  try {
+    await API.changePassword(oldPassword, newPassword);
+    err.textContent = '';
+    $(prefix + 'st-pw-old').value = '';
+    $(prefix + 'st-pw-new').value = '';
+    toast2('密码已更新');
+  } catch (error) {
+    err.textContent = error.message;
+  } finally {
+    settingsBusy = false;
+  }
+}
+
+if ($('st-name')) {
+  ['', 'm-'].forEach(prefix => {
+    $(prefix + 'st-name-save').onclick = () => saveAccountName(prefix);
+    $(prefix + 'st-pw-save').onclick = () => saveAccountPassword(prefix);
+  });
+}
+
 /* ---------- 启动 ---------- */
 if (offline) {
   if (!items.length) $('empty').textContent = '还没有剪辑。把剪辑文件夹放进 edits/ 并登记到 edits/index.js，格式见 edits/README.md。';

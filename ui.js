@@ -87,6 +87,11 @@ if (offline) {
   app.classList.remove('role-owner');
 }
 window.me = () => sessName(S.role);
+/* 设置页改名成功后：更新当前用户名，头像和菜单里的名字跟着改 */
+window.renameUser = name => {
+  if (!offline && user) user = { ...user, name };
+  setRole(S.role, false);
+};
 
 /* ---------- 页面切换（按页面分支） ---------- */
 function off(id, v) { const el = $(id); if (el) el.classList.toggle('off', v); }
@@ -95,11 +100,13 @@ function show(name) {
   const n = isNarrow();
   if (PAGE === 'index') {
     if (n) {
-      off('auth', true); off('home', true); off('allv', true);
+      off('auth', true); off('home', true); off('allv', true); off('settings', true);
       off('m-auth', name !== 'auth'); off('m-home', name !== 'home' && name !== 'allv');
+      off('m-settings', name !== 'settings');
     } else {
-      off('m-auth', true); off('m-home', true);
+      off('m-auth', true); off('m-home', true); off('m-settings', true);
       off('auth', name !== 'auth'); off('home', name !== 'home'); off('allv', name !== 'allv');
+      off('settings', name !== 'settings');
     }
   } else {
     off('edit', name !== 'edit' || n); off('m-edit', name !== 'edit' || !n);
@@ -107,6 +114,27 @@ function show(name) {
   $('page-status').hidden = name !== 'loading';
 }
 window.show = show;
+
+/* ---------- 设置页：从头像菜单进入；账号自助的保存逻辑在 home.js ---------- */
+function openSettings() {
+  if (PAGE !== 'index') return;
+  const name = sessName(S.role);
+  ['st-who', 'm-st-who'].forEach(id => { const el = $(id); if (el) el.textContent = '当前身份：' + name; });
+  ['st-name', 'm-st-name'].forEach(id => { const el = $(id); if (el) el.value = name; });
+  ['st-name-err', 'm-st-name-err', 'st-pw-err', 'm-st-pw-err'].forEach(id => { const el = $(id); if (el) el.textContent = ''; });
+  ['st-pw-old', 'm-st-pw-old', 'st-pw-new', 'm-st-pw-new'].forEach(id => { const el = $(id); if (el) el.value = ''; });
+  $('menu').hidden = true;
+  show('settings');
+  const s = $(isNarrow() ? 'm-settings' : 'settings');
+  s.classList.add('entering'); setTimeout(() => s.classList.remove('entering'), 520);
+  const body = s.querySelector('.setbody,.m-setbody'); if (body) body.scrollTop = 0;
+}
+function closeSettings() {
+  if (PAGE !== 'index') return;
+  show('home');
+}
+window.openSettings = openSettings;
+window.closeSettings = closeSettings;
 
 function pageStatus(message, { retry = false, back = false, title = '' } = {}) {
   $('page-message').textContent = message;
@@ -136,7 +164,7 @@ function setMode(m) {
   a.dataset.mode = m; a.dataset.layout = m === 'setpw' ? S.pwLayout : S.loginLayout;
   $('login-form').hidden = m !== 'login'; $('register-form').hidden = m !== 'register'; $('setpw-form').hidden = m !== 'setpw';
   const ma = $('m-auth'); ma.dataset.mode = m; ma.dataset.layout = a.dataset.layout;
-  $('m-login').hidden = m !== 'login'; $('m-register-form').hidden = m !== 'register'; $('m-setpw').hidden = m !== 'setpw';
+  $('m-login-form').hidden = m !== 'login'; $('m-register-form').hidden = m !== 'register'; $('m-setpw').hidden = m !== 'setpw';
   document.querySelectorAll('[data-l]').forEach(b => b.classList.toggle('on', +b.dataset.l === +a.dataset.layout));
 }
 document.querySelectorAll('[data-l]').forEach(b => b.onclick = () => {
@@ -150,7 +178,7 @@ function toAuth(m) {
   const a = $('auth');
   a.classList.remove('leaving'); $('authcard').style.visibility = '';
   $('authcard').classList.remove('shrinking');
-  ['login-form', 'register-form', 'setpw-form', 'm-login', 'm-register-form', 'm-setpw'].forEach(id => $(id).reset());
+  ['login-form', 'register-form', 'setpw-form', 'm-login-form', 'm-register-form', 'm-setpw'].forEach(id => $(id).reset());
   if (offline) {
     for (const p of ['', 'm-']) {
       $(p + 'lg-user').value = 'owner';
@@ -246,6 +274,10 @@ if (PAGE === 'index') {
   /* ---------- 头像菜单与邀请链接 ---------- */
   $('avatar').onclick = e => { e.stopPropagation(); $('invite').hidden = true; $('menu').hidden = !$('menu').hidden; };
   document.addEventListener('click', e => { if (!e.target.closest('.avwrap')) { $('menu').hidden = true; $('invite').hidden = true; } });
+  $('mn-settings').onclick = () => { $('menu').hidden = true; openSettings(); };
+  $('m-mn-settings').onclick = () => { $('m-menu').hidden = true; openSettings(); };
+  $('set-back').onclick = closeSettings;
+  $('m-set-back').onclick = closeSettings;
   const inviteButton = $('mk-invite'), link = $('inv-link');
   inviteButton.onclick = async () => {
     if (inviteButton.disabled || S.role !== 'owner') return;

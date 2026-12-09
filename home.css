@@ -97,3 +97,27 @@ mark{background:#f4c95d44;color:var(--gold);border-radius:3px}
   .cv{transition:none!important}
   .tile,#results .grp{animation:none!important}
 }
+
+/* ---------- 设置页（任务 407）：顶栏固定，中间一栏滚动；照已验收原型的 settings.css ---------- */
+#settings{background:var(--halo)}
+#settings.entering{animation:slidein .5s var(--ease) both}
+/* 顶栏沿用分镜页 .eh 的样子（edit.css 不在首页加载，这里自带一份） */
+#settings .eh{flex:none;padding:14px 28px 6px;display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px}
+#settings .eh h1{margin:0;font-size:22px}
+#settings .back{color:var(--muted);background:none;border:0;padding:3px 12px;font-size:14px}
+#settings .back:hover{color:var(--text)}
+.set-who{margin-left:auto}
+.setbody{flex:1;min-height:0;overflow-y:auto;width:min(860px,100%);margin:0 auto;padding:10px 28px 28px;display:flex;flex-direction:column;gap:16px;scrollbar-width:thin}
+.spanel{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px 20px;display:flex;flex-direction:column;gap:10px;animation:rise .5s var(--ease) both}
+.spanel h2{margin:0;font-size:17px}
+.spanel>.sub{margin:0}
+.spanel label:not(.gck){display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--muted)}
+.spanel input:not([type=checkbox]){background:#12151c;border:1px solid var(--line);border-radius:10px;padding:8px 12px;color:var(--text);font-size:15px}
+.spanel input:not([type=checkbox]):focus{border-color:var(--gold);outline:none}
+.spanel .err{margin:0;min-height:0}
+.spanel .err:empty{display:none}
+.spanel .row2{align-items:center}
+.spanel .row2 .sub{flex:1;min-width:200px}
+.namegrid{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:end}
+.namegrid .btn{padding:9px 18px}
+.pwgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}

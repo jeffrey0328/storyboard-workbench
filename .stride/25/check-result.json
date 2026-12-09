@@ -1,0 +1,39 @@
+{
+  "task_id": 407,
+  "cwd": "D:\\ProductDev\\storyboard-workbench",
+  "summary": {
+    "all_checks_passed": true,
+    "passed_criteria": [
+      1462
+    ],
+    "failed_criteria": [],
+    "uncovered_criteria": [],
+    "unknown_criteria": []
+  },
+  "checks": [
+    {
+      "status": "pass",
+      "reason": "",
+      "exit": 0,
+      "duration_sec": 9.0,
+      "output_tail": "PASS desktop: settings reachable from avatar menu\nPASS desktop: empty name refused\nPASS desktop: duplicate name Chinese error\nPASS desktop: valid rename no error\nPASS desktop: settings shows new name\nPASS desktop: wrong old password Chinese error\nPASS desktop: short new password Chinese error\nPASS desktop: valid password change no error\nPASS desktop: session survives password change\nPASS desktop: no page errors []\nPASS desktop: relogin with new name+password works\nPASS desktop: old password no longer signs in\nOK: desktop",
+      "name": "电脑设置页与改名改密",
+      "type": "command",
+      "criteria": [
+        1462
+      ]
+    },
+    {
+      "status": "pass",
+      "reason": "",
+      "exit": 0,
+      "duration_sec": 9.0,
+      "output_tail": "PASS phone: settings reachable from avatar menu\nPASS phone: empty name refused\nPASS phone: duplicate name Chinese error\nPASS phone: valid rename no error\nPASS phone: settings shows new name\nPASS phone: wrong old password Chinese error\nPASS phone: short new password Chinese error\nPASS phone: valid password change no error\nPASS phone: session survives password change\nPASS phone: no page errors []\nPASS phone: relogin with new name+password works\nPASS phone: old password no longer signs in\nOK: phone",
+      "name": "手机设置页与改名改密",
+      "type": "command",
+      "criteria": [
+        1462
+      ]
+    }
+  ]
+}
