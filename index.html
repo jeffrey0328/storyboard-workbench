@@ -84,6 +84,7 @@
         <button class="avatar" id="avatar" aria-label="账号菜单" aria-haspopup="true"><span id="av-ch">主</span></button>
         <div class="menu" id="menu" hidden>
           <div class="who"><b id="mn-name">主人（你）</b><span id="mn-role">主人：能新建、改镜头、归档</span></div>
+          <button id="mn-settings">设置</button>
           <button class="own" id="mk-invite">生成邀请链接</button>
           <button id="logout">退出登录</button>
         </div>
@@ -113,6 +114,31 @@
     <div id="results"></div>
   </section>
 
+  <!-- 设置页（电脑）：顶栏固定，中间一栏滚动；本任务只做账号自助，缓存管理与受邀者/Agent 专区由后续任务加入 -->
+  <section id="settings" class="view off" aria-label="设置">
+    <header class="eh">
+      <button class="back icon" id="set-back" aria-label="返回首页" title="返回首页"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10v9.5h13V10"/><path d="M10 19.5v-5h4v5"/></svg></button>
+      <h1>设置</h1>
+      <span class="sub set-who" id="st-who"></span>
+    </header>
+    <div class="setbody">
+      <section class="spanel">
+        <h2>账号</h2>
+        <div class="namegrid">
+          <label>显示名<input id="st-name" autocomplete="off" aria-label="显示名"></label>
+          <button class="btn" id="st-name-save" type="button">保存名字</button>
+        </div>
+        <p class="err" id="st-name-err" role="alert"></p>
+        <div class="pwgrid">
+          <label>当前密码<input id="st-pw-old" type="password" autocomplete="current-password" aria-label="当前密码"></label>
+          <label>新密码<input id="st-pw-new" type="password" autocomplete="new-password" placeholder="至少 8 位" aria-label="新密码"></label>
+        </div>
+        <p class="err" id="st-pw-err" role="alert"></p>
+        <div class="row2"><button class="btn" id="st-pw-save" type="button">保存密码</button><span class="sub">改密码后，其他设备上的登录会失效，这台保持登录。</span></div>
+      </section>
+    </div>
+  </section>
+
   <!-- 手机宽度：单独设计的一套竖屏页面，不是把电脑页缩小 -->
   <section id="m-auth" class="m screen off" data-mode="login" data-layout="1">
     <div class="m-hero" aria-hidden="true">
@@ -120,7 +146,7 @@
       <div class="m-brand"><h1>分镜工作台</h1><p>看分镜、听音效、写意见</p></div>
     </div>
     <div id="m-card" class="m-sheet">
-      <form id="m-login" autocomplete="off">
+      <form id="m-login-form" autocomplete="off">
         <h2>登录</h2>
         <label>账号<input id="m-lg-user" autocomplete="username" aria-label="账号"></label>
         <label>密码<input id="m-lg-pass" type="password" autocomplete="current-password" aria-label="密码"></label>
@@ -161,9 +187,28 @@
     <div class="m-bar"><input id="m-q" type="search" placeholder="搜剪辑名字" aria-label="搜索剪辑"></div>
     <div class="m-mask" id="m-menu" hidden><div class="m-menusheet">
       <b id="m-mn-name">主人（你）</b><span class="sub" id="m-mn-role"></span>
+      <button class="ghost m-big" id="m-mn-settings">设置</button>
       <button class="ghost m-big" id="m-logout">退出登录</button>
       <button class="ghost m-big icon" id="m-menu-x" aria-label="关闭" title="关闭"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
     </div></div>
+  </section>
+
+  <!-- 设置页（手机）：单列竖排，大块触摸目标；只有中间这一栏滚动 -->
+  <section id="m-settings" class="m screen off" aria-label="手机设置">
+    <header class="m-top"><button class="m-back" id="m-set-back" aria-label="返回首页" title="返回首页"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><h1>设置</h1><span class="sub set-who" id="m-st-who"></span></header>
+    <div class="m-setbody">
+      <section class="spanel">
+        <h2>账号</h2>
+        <label>显示名<input id="m-st-name" autocomplete="off" aria-label="显示名"></label>
+        <p class="err" id="m-st-name-err" role="alert"></p>
+        <button class="btn m-big" id="m-st-name-save" type="button">保存名字</button>
+        <label>当前密码<input id="m-st-pw-old" type="password" autocomplete="current-password" aria-label="当前密码"></label>
+        <label>新密码<input id="m-st-pw-new" type="password" autocomplete="new-password" placeholder="至少 8 位" aria-label="新密码"></label>
+        <p class="err" id="m-st-pw-err" role="alert"></p>
+        <button class="btn m-big" id="m-st-pw-save" type="button">保存密码</button>
+        <p class="sub">改密码后，其他设备上的登录会失效，这台保持登录。</p>
+      </section>
+    </div>
   </section>
 
   <div class="mask" id="mask" hidden>

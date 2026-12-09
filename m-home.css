@@ -33,3 +33,15 @@
 #m-home.in .m-chips{animation:rise .8s var(--spring) .08s both}
 #m-home.in .m-feed{animation:rise .85s var(--spring) .16s both}
 #m-home.in .m-bar{animation:rise .8s var(--spring) .28s both}
+
+/* ---------- 设置页（任务 407，手机）：单列竖排、大触摸目标，只有中间这一栏滚动 ---------- */
+#m-settings{background:var(--halo)}
+#m-settings.entering{animation:slidein .5s var(--ease) both}
+#m-settings .m-back{flex:none;width:46px;height:46px;border-radius:50%;background:none;border:0;padding:0;display:grid;place-items:center;color:var(--muted)}
+#m-settings .m-back:active{color:var(--gold)}
+.m-setbody{flex:1;min-height:0;overflow-y:auto;padding:8px 16px 26px;display:flex;flex-direction:column;gap:14px;scrollbar-width:thin}
+#m-settings .spanel{padding:16px;gap:12px;border-radius:18px}
+#m-settings .spanel h2{font-size:18px}
+#m-settings .spanel label:not(.gck){font-size:13px;gap:6px}
+#m-settings .spanel input:not([type=checkbox]){min-height:52px;border-radius:14px;padding:0 16px;font-size:16px}
+#m-settings .spanel .m-big{min-height:52px;border-radius:14px;font-size:16px;width:100%}

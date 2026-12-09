@@ -22,7 +22,7 @@ async function submit(mode, name, password, error) {
 }
 
 for (const p of prefixes) {
-  $(p ? 'm-login' : 'login-form').onsubmit = event => {
+  $(p ? 'm-login-form' : 'login-form').onsubmit = event => {
     event.preventDefault();
     const name = $(p + 'lg-user').value.trim(), password = $(p + 'lg-pass').value;
     const error = $(p + 'lg-err');
