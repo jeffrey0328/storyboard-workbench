@@ -1,0 +1,41 @@
+{
+  "task_id": 406,
+  "cwd": "D:\\ProductDev\\storyboard-workbench",
+  "summary": {
+    "all_checks_passed": true,
+    "passed_criteria": [
+      1460,
+      1461
+    ],
+    "failed_criteria": [],
+    "uncovered_criteria": [],
+    "unknown_criteria": []
+  },
+  "checks": [
+    {
+      "status": "pass",
+      "reason": "",
+      "exit": 0,
+      "duration_sec": 7.8,
+      "output_tail": "PASS desktop: login page shown\nPASS desktop: register form reachable from login\nPASS desktop: short password Chinese error\nPASS desktop: landed on home after register\nPASS desktop: new owner home is empty\nPASS desktop: empty home shows create guidance\nPASS desktop: first edit appears after create\nPASS desktop: no page errors []\nPASS desktop: duplicate name Chinese error\nOK: desktop",
+      "name": "电脑注册即主人与空首页新建",
+      "type": "command",
+      "criteria": [
+        1460,
+        1461
+      ]
+    },
+    {
+      "status": "pass",
+      "reason": "",
+      "exit": 0,
+      "duration_sec": 7.6,
+      "output_tail": "PASS phone: login page shown\nPASS phone: register form reachable from login\nPASS phone: short password Chinese error\nPASS phone: landed on home after register\nPASS phone: new owner home is empty\nPASS phone: empty home shows create guidance\nPASS phone: first edit appears after create\nPASS phone: no page errors []\nPASS phone: duplicate name Chinese error\nOK: phone",
+      "name": "手机注册版面与流程",
+      "type": "command",
+      "criteria": [
+        1461
+      ]
+    }
+  ]
+}
