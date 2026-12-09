@@ -166,6 +166,31 @@ mark{background:#f4c95d44;color:var(--gold);border-radius:3px}
 .mdanger:hover{color:var(--red)}
 .cempty{color:var(--muted);font-size:13px;padding:10px 2px}
 
+/* ---------- 成员级别与 Agent 区（任务 438）：照已验收原型的 settings.css ---------- */
+.phead{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 12px}
+.uav.agent{border-color:var(--teal);color:var(--teal)}
+.uav.agent svg{display:block}
+.src{display:inline-block;font-size:11px;border-radius:999px;padding:0 8px;border:1px solid var(--teal);color:var(--teal);font-weight:400;flex:none}
+/* 级别选择：可查看 / 可审阅 两个胶囊；未勾选这条剪辑时整体变灰 */
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:999px;overflow:hidden;background:#12151c;flex:none}
+.seg button{background:none;border:0;padding:2px 12px;font-size:12px;line-height:22px;color:var(--muted);transition:background .2s,color .2s}
+.seg button.on{background:var(--gold);color:#10131a;font-weight:700}
+.seg[data-off="1"]{opacity:.4;pointer-events:none}
+/* 一条勾选＋一组级别的行 */
+.grow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 12px;align-items:center;padding:3px 0}
+/* Agent 详情：回调地址与密钥 */
+.kv{display:grid;grid-template-columns:56px minmax(0,1fr) auto;gap:8px;align-items:center;font-size:13px}
+.kv>span:first-child{color:var(--muted)}
+.kv code{display:block;background:#0f1218;border:1px solid var(--line);border-radius:8px;padding:5px 10px;font:12px/1.5 Consolas,"Courier New",monospace;color:var(--gold);word-break:break-all;min-width:0}
+.kv .ghost{padding:3px 10px;font-size:12px}
+.kvbtns{display:inline-flex;gap:6px}
+.mdetail .note{line-height:1.6;color:var(--text)}
+/* Agent 添加表单（设置页内嵌展开） */
+.agform{display:flex;flex-direction:column;gap:10px;background:#12151c;border:1px solid var(--line);border-radius:12px;padding:12px 14px;animation:rise .35s var(--ease) both}
+.agform .gcks{max-height:min(34vh,260px);overflow-y:auto;scrollbar-width:thin;padding:2px}
+.agform .row2{justify-content:flex-end}
+.agform .fgroup{display:flex;flex-direction:column;gap:4px}
+
 /* 生成邀请链接：勾选对方能看哪些剪辑（电脑与手机共用弹窗） */
 .pickcard{width:min(420px,92%)}
 .pickcard .sub{margin:0}

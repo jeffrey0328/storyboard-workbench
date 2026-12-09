@@ -170,6 +170,23 @@ let reviewVersion = 0;
 let statusRead = null;
 let statusReadFailed = false;
 let statusTimer = null;
+
+/* ---------- 当前身份对这条剪辑的级别（任务 438） ----------
+   主人恒为可审阅；受邀者后台没有「我的级别」查询接口，用一次无副作用的探测判断：
+   意见写权限门先于一切参数校验——可查看成员被 403「这条剪辑你只能查看」拦下，
+   可审阅成员才走到镜头校验，用不存在的镜头编号（-1）拿到 400，探测不写任何数据。
+   探测完成之前，受邀者一律按可查看处理（新授予本来就默认可查看）。 */
+const memberAccess = window.memberAccess = { canReview: false };
+function afterLevelKnown() {
+  renderStatus();
+  if (window.ShotSheet) { window.ShotSheet.invalidate(); window.ShotSheet.render(); }
+}
+if (!offline && window.S.role === 'invited') {
+  API.saveComment(id, -1, '', false).then(
+    () => { memberAccess.canReview = true; afterLevelKnown(); },
+    error => { memberAccess.canReview = error.status === 400; afterLevelKnown(); }
+  );
+}
 function setDemoStatus(s, msg) {
   E.status = s; F.setMeta(id, { status: s }); asking = false;
   renderStatus(); window.toast(msg);
@@ -234,6 +251,20 @@ function renderStatus() {
   chip.textContent = st; chip.className = 'st s-' + st;
   if (window.mStatus) window.mStatus();
   reviewBar.classList.toggle('quiet', st !== '待审阅');
+  /* 审阅条按级别出现（任务 438）：主人照旧（能通过或要求修改）；可审阅的受邀成员看得到状态，
+     通过/要求修改仍由主人操作；可查看的受邀成员整条审阅条不出现。
+     受邀身份的 .own 元素默认被隐藏：可审阅成员把审阅条的 own 类摘掉才显形 */
+  if (!offline && window.S.role === 'invited') {
+    reviewBar.classList.toggle('own', !memberAccess.canReview);
+    reviewBar.hidden = !memberAccess.canReview;
+    reviewBar.replaceChildren();
+    if (memberAccess.canReview) {
+      const t = { '待审阅': '智能体提交了这一版，正在审阅中。', '返工中': '已要求修改，智能体正在重剪；重新提交后这里会更新。', '已通过': '这一版已通过。', '规划中': '还在规划中；智能体提交后这里会更新。' };
+      reviewBar.innerHTML = '<span class="msg">' + (t[st] || '这个剪辑还没有提交审阅。') + '</span>';
+    }
+    return;
+  }
+  reviewBar.hidden = false;
   if (!offline && !desktopOwner()) {
     reviewBar.replaceChildren();
     return;
@@ -262,6 +293,139 @@ if (offline) {
     E.render(); window.toast(n ? '智能体处理了 ' + n + ' 条意见，状态变成“已处理”' : '没有“待处理”的意见了');
   };
 }
+
+/* ---------- 成员面板（任务 438）：只有这条剪辑的主人在联网时看得到入口 ----------
+   列出主人、人类成员（可查看/可审阅两级，能改级别、能踢出）与挂在这条剪辑上的 Agent（能踢出）。
+   改级别、踢出都直接调后台，成功后重画面板；踢出人类成员走移除受邀者接口，确认后账号立即失效。 */
+const esc = window.escapeText;
+const memOpen = $('mem-open'), memCnt = $('mem-cnt'), mMemOpen = $('m-mem-open'), mMemCnt = $('m-mem-cnt');
+const memMask = $('mem-mask'), memBody = $('mem-body');
+const BOT = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="8" width="16" height="11" rx="3"/><path d="M12 4.5V8"/><circle cx="12" cy="3.5" r="1.3"/><circle cx="9" cy="13.5" r="1.1" fill="currentColor" stroke="none"/><circle cx="15" cy="13.5" r="1.1" fill="currentColor" stroke="none"/><path d="M9.5 16.5h5"/></svg>';
+let panelMembers = [], panelAgents = [], panelBusy = false;
+const isOwner = () => !offline && window.S.role === 'owner';
+const avatarHtml = (name, agent) => agent
+  ? '<span class="uav agent" aria-hidden="true">' + BOT + '</span>'
+  : '<span class="uav" aria-hidden="true">' + esc((name || '?')[0]) + '</span>';
+
+async function loadPanel() {
+  if (!isOwner()) return;
+  try {
+    const [{ members }, { agents }] = await Promise.all([API.editMembers(id), API.agents()]);
+    panelMembers = members || [];
+    panelAgents = (agents || []).filter(a => (a.edits || []).some(e => e.id === id));
+  } catch (error) {
+    window.toast('成员列表读取失败：' + error.message);
+  }
+}
+
+function segHtml(uid, level) {
+  const btn = (lvl, text) => '<button type="button" data-level="' + lvl + '" data-who="' + esc(uid) + '"' +
+    (level === lvl ? ' class="on"' : '') + ' aria-pressed="' + (level === lvl) + '">' + text + '</button>';
+  return '<span class="seg">' + btn('view', '可查看') + btn('review', '可审阅') + '</span>';
+}
+
+function renderPanel() {
+  const humans = panelMembers.filter(m => m.kind === 'human');
+  const owner = panelMembers.find(m => m.kind === 'owner');
+  const n = 1 + humans.length + panelAgents.length;
+  $('mem-t').textContent = '成员 · ' + n;
+  $('mem-sub').textContent = '「' + E.edit.title + '」的成员。可查看的只能看；可审阅的能写意见。';
+  const rows = [];
+  if (owner) rows.push('<div class="memp">' + avatarHtml(owner.name) +
+    '<div class="minfo"><b>' + esc(owner.name) + '</b><span class="sub">ID ' + esc(owner.id) + '</span></div>' +
+    '<span class="tag">全权</span></div>');
+  humans.forEach(m => rows.push('<div class="memp">' + avatarHtml(m.name) +
+    '<div class="minfo"><b>' + esc(m.name) + '</b><span class="sub">ID ' + esc(m.id) + '</span></div>' +
+    segHtml(m.id, m.level) +
+    '<button type="button" class="ghost danger" data-kick="' + esc(m.id) + '">踢出</button></div>'));
+  panelAgents.forEach(a => rows.push('<div class="memp">' + avatarHtml(a.name, true) +
+    '<div class="minfo"><b>' + esc(a.name) + '<span class="src">Agent</span></b><span class="sub">写意见、标记处理状态</span></div>' +
+    '<button type="button" class="ghost danger" data-kick-agent="' + esc(a.id) + '">踢出</button></div>'));
+  memBody.innerHTML = rows.join('');
+  syncMemButtons();
+}
+
+function syncMemButtons() {
+  if (!isOwner()) { memOpen.hidden = mMemOpen.hidden = true; return; }
+  const n = 1 + panelMembers.filter(m => m.kind === 'human').length + panelAgents.length;
+  memOpen.hidden = mMemOpen.hidden = false;
+  memCnt.textContent = mMemCnt.textContent = n;
+}
+
+async function openMembers() {
+  if (!isOwner()) return;
+  await loadPanel();
+  renderPanel();
+  memMask.hidden = false;
+}
+function closeMembers() { memMask.hidden = true; }
+memOpen.onclick = openMembers;
+mMemOpen.onclick = openMembers;
+$('mem-x').onclick = closeMembers;
+memMask.addEventListener('click', e => { if (e.target === memMask) closeMembers(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !memMask.hidden) closeMembers(); });
+
+memBody.addEventListener('click', async e => {
+  const b = e.target.closest('button'); if (!b || panelBusy) return;
+  if (!window.netGuard()) return;
+  if (b.dataset.level) {
+    const who = b.dataset.who, level = b.dataset.level;
+    const m = panelMembers.find(x => String(x.id) === who); if (!m) return;
+    panelBusy = true;
+    try {
+      await API.setMemberLevel(id, who, level);
+      await loadPanel(); renderPanel();
+      window.toast('已把「' + m.name + '」改为' + (level === 'review' ? '可审阅：能写意见' : '可查看：只能看'));
+    } catch (error) {
+      window.toast('改级别失败：' + error.message);
+    } finally {
+      panelBusy = false;
+    }
+  } else if (b.dataset.kick) {
+    const who = b.dataset.kick;
+    const m = panelMembers.find(x => String(x.id) === who); if (!m) return;
+    openConfirm('踢出成员', '移除「' + m.name + '」后，他立即不能再登录，也看不到你邀请他看的剪辑；他写过的意见会保留。', async () => {
+      panelBusy = true;
+      try {
+        await API.removeInvitee(who);
+        await loadPanel(); renderPanel();
+        window.toast('已移除「' + m.name + '」');
+      } catch (error) {
+        window.toast('移除失败：' + error.message);
+      } finally {
+        panelBusy = false;
+      }
+    });
+  } else if (b.dataset.kickAgent) {
+    const aid = b.dataset.kickAgent;
+    const a = panelAgents.find(x => String(x.id) === aid); if (!a) return;
+    openConfirm('踢出 Agent', '移除「' + a.name + '」后，它的回调地址和密钥立即失效，这条剪辑的新意见不再回调它；它写过的意见会保留。', async () => {
+      panelBusy = true;
+      try {
+        await API.removeAgent(aid);
+        await loadPanel(); renderPanel();
+        window.toast('已移除 Agent「' + a.name + '」');
+      } catch (error) {
+        window.toast('移除失败：' + error.message);
+      } finally {
+        panelBusy = false;
+      }
+    });
+  }
+});
+
+/* 踢出确认窗（#cf-mask，电脑与手机共用；与设置页移除受邀者同一套交互） */
+let cfAction = null;
+function openConfirm(title, text, onOk) {
+  $('cf-t').textContent = title;
+  $('cf-text').textContent = text;
+  cfAction = onOk;
+  $('cf-mask').hidden = false;
+  $('cf-ok').focus();
+}
+function closeConfirm() { $('cf-mask').hidden = true; cfAction = null; }
+$('cf-ok').onclick = async () => { const run = cfAction; closeConfirm(); if (run) await run(); };
+$('cf-x').onclick = closeConfirm;
 
 /* ---------- 时间线点击跳转（tl 空白处） ---------- */
 $('edit').addEventListener('click', ev => {
@@ -312,6 +476,7 @@ function init() {
   if (window.syncSplit) window.syncSplit();
   $('shots').scrollTop = 0; $('m-list').scrollLeft = 0;
   document.querySelector('.em').classList.remove('wide');
+  if (isOwner()) loadPanel().then(renderPanel);
   requestAnimationFrame(tick);
 }
 /* 宽度切换：同一个 video 元素在 .vid 与 #m-pic 之间移动，播放进度不丢（决定 5） */

@@ -16,6 +16,12 @@ from playwright.sync_api import sync_playwright
 
 fails = []
 
+EDITS_DATA = {
+    "title": "测试片", "ratio": "16:9", "D": 10,
+    "shots": [{"id": 1, "s": 0, "e": 10, "sub": "测试镜头", "form": "口播", "pip": False, "hue": 200}],
+    "subs": [], "cards": [], "sfx": [], "cuts": [],
+}
+
 
 def check(ok, msg):
     print(("PASS " if ok else "FAIL ") + msg)
@@ -47,6 +53,7 @@ def run_manage(srv, data):
     oc = login_cookie(srv, OWNER_NAME, OWNER_PW)
     _, e1, _ = api(srv, "/api/edits", {"title": "成员片"}, oc)
     eid = e1["id"]
+    api(srv, "/api/edits/%s/data" % eid, {"edit": EDITS_DATA}, oc, method="PUT")
     _, inv, _ = api(srv, "/api/invites", {"edits": [eid]}, oc)
     api(srv, "/api/invites/" + inv["token"] + "/redeem", {"name": "受邀甲", "password": "invited-pass-123"})
     _, il, _ = api(srv, "/api/invitees", None, oc)
@@ -105,6 +112,7 @@ def run_access(srv, data):
     oc = login_cookie(srv, OWNER_NAME, OWNER_PW)
     _, e1, _ = api(srv, "/api/edits", {"title": "权限片"}, oc)
     eid = e1["id"]
+    api(srv, "/api/edits/%s/data" % eid, {"edit": EDITS_DATA}, oc, method="PUT")
     _, invA, _ = api(srv, "/api/invites", {"edits": [eid]}, oc)
     api(srv, "/api/invites/" + invA["token"] + "/redeem", {"name": "查看甲", "password": "invited-pass-123"})
     _, invB, _ = api(srv, "/api/invites", {"edits": [eid]}, oc)
@@ -113,7 +121,6 @@ def run_access(srv, data):
     byname = {x["name"]: x["id"] for x in il["invitees"]}
     api(srv, "/api/edits/%s/members/%d" % (eid, byname["审阅乙"]), {"level": "review"}, oc, method="PATCH")
     # owner submits so review bar has something to act on
-    api(srv, "/api/edits/%s/data" % eid, {"edit": {"title": "权限片", "D": 5.0, "shots": []}}, oc, method="PUT")
     api(srv, "/api/edits/%s/submit" % eid, {}, oc)
 
     with sync_playwright() as pw:
@@ -127,12 +134,14 @@ def run_access(srv, data):
             pg.wait_for_timeout(1300)
             rbar = pg.locator("#rbar").is_visible()
             check(rbar == want_review, "%s review bar visible=%s (want %s)" % (name, rbar, want_review))
-            comp = pg.locator(".mc-comp input, #notes input, .comp input").first
+            # open the first shot's full-screen sheet to reach the comment input
+            pg.evaluate("window.ShotSheet && window.ShotSheet.open(1)")
+            pg.wait_for_timeout(600)
+            comp = pg.locator("#m-full .mc-comp input")
             if want_review:
                 check(comp.count() >= 1 and comp.is_enabled(), name + " can write comment")
             else:
-                disabled = (comp.count() == 0) or (not comp.is_enabled())
-                check(disabled, name + " view-only cannot write comment")
+                check(comp.count() == 0, name + " view-only has no comment input")
             ctx.close()
         b.close()
 

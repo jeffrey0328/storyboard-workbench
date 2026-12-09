@@ -64,6 +64,16 @@
 #m-settings .gck input{width:20px;height:20px}
 #m-settings .mdanger{min-height:44px;text-align:left}
 
+/* ---------- 成员级别与 Agent 区（任务 438，手机）：大触摸目标，照已验收原型 ---------- */
+#m-settings .phead .ghost{min-height:44px;border-radius:12px;padding:0 16px}
+#m-settings .grow{grid-template-columns:1fr}
+#m-settings .seg{display:flex}
+#m-settings .seg button{flex:1;min-height:44px;font-size:14px}
+#m-settings .kv{grid-template-columns:1fr}
+#m-settings .kv .ghost{min-height:44px;border-radius:12px;padding:0 14px}
+#m-settings .kvbtns{display:flex}
+#m-settings .kvbtns .ghost{flex:1}
+
 /* 邀请勾选窗（共用弹窗）在手机上放大触摸目标 */
 #app.narrow .picklist{grid-template-columns:1fr}
 #app.narrow .pickcard .gck{min-height:44px;font-size:14px}
