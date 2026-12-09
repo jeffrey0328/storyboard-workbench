@@ -102,7 +102,7 @@ def check_list(srv, data):
 def check_remove(srv, data):
     owner_cookie = owner_login(srv, data)
     ea = create_edit(srv, use(owner_cookie), "片子一")
-    token = make_invite(srv, owner_cookie, {"edits": [ea]})
+    token = make_invite(srv, owner_cookie)
     st, h, b = redeem(srv, token, "受邀甲", "invited-pass-123")
     expect(st == 200, "redeem failed")
     inv_cookie = cookie_of(h)
