@@ -1,0 +1,9 @@
+{
+  "task_id": 411,
+  "cwd": "../..",
+  "criteria_ids": [1469],
+  "checks": [
+    {"name": "电脑缓存管理", "type": "command", "run": "python .stride/toolbox/check_page_cache.py desktop", "timeout_sec": 300, "criteria": [1469]},
+    {"name": "手机缓存管理", "type": "command", "run": "python .stride/toolbox/check_page_cache.py phone", "timeout_sec": 300, "criteria": [1469]}
+  ]
+}
