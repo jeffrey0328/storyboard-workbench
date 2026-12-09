@@ -1,0 +1,9 @@
+{
+  "task_id": 419,
+  "cwd": "../..",
+  "criteria_ids": [1491, 1492],
+  "checks": [
+    {"name": "两级权限：查看只读、审阅可意见可审", "type": "command", "run": "python .stride/toolbox/check_levels.py levels", "timeout_sec": 180, "criteria": [1491]},
+    {"name": "剪辑侧成员列表、踢人、改级别", "type": "command", "run": "python .stride/toolbox/check_levels.py members", "timeout_sec": 180, "criteria": [1492]}
+  ]
+}

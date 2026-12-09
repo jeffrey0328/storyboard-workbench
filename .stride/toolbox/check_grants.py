@@ -63,9 +63,18 @@ def check_select(srv, data):
     expect(st == 403 and VIEW_MSG in err(b), "unpicked media not refused")
     st, h, b = req("GET", srv.url + "/api/edits/%s/comments" % eb, headers=use(inv_cookie))
     expect(st == 403 and VIEW_MSG in err(b), "unpicked comments not refused")
+    # selected invite defaults to view: comment refused until promoted to review
+    st, h, b = req("POST", srv.url + "/api/edits/%s/comments" % ea,
+                   {"shot": 1, "text": "想写意见"}, headers=use(inv_cookie))
+    expect(st == 403 and "这条剪辑你只能查看" in err(b),
+           "view-level comment not refused: %s %s" % (st, err(b)))
+    uid_jia = db_one(data, "SELECT id FROM users WHERE name = ?", ("受邀甲",))[0]
+    st, h, b = req("PATCH", srv.url + "/api/edits/%s/members/%d" % (ea, uid_jia),
+                   {"level": "review"}, headers=use(owner_cookie))
+    expect(st == 200, "promote to review failed: %s %s" % (st, err(b)))
     st, h, b = req("POST", srv.url + "/api/edits/%s/comments" % ea,
                    {"shot": 1, "text": "勾选片子的意见"}, headers=use(inv_cookie))
-    expect(st == 200, "comment on the picked edit refused: " + err(b))
+    expect(st == 200, "review-level comment on the picked edit refused: " + err(b))
     st, body = get_json(srv.url + "/api/edits/%s/comments" % ea, use(inv_cookie))
     expect(st == 200 and any(c.get("text") == "勾选片子的意见" for c in body.get("comments", [])),
            "picked edit comments not readable")
