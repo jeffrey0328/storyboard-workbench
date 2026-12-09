@@ -44,6 +44,7 @@
       <button class="back icon" id="back" aria-label="返回首页" title="返回首页"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10v9.5h13V10"/><path d="M10 19.5v-5h4v5"/></svg></button>
       <h1 id="ed-title">剪辑</h1>
       <span class="st" id="ed-status"></span>
+      <button class="ghost mem-btn" id="mem-open" type="button" aria-haspopup="dialog" aria-label="这条剪辑的成员" title="成员设置" hidden><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19c.6-3.2 2.8-5 5.5-5s4.9 1.8 5.5 5"/><circle cx="17" cy="9" r="2.4"/><path d="M16 14.2c2.3.2 4 1.7 4.5 4.3"/></svg>成员<i class="cnt" id="mem-cnt">0</i></button>
       <label class="follow"><input type="checkbox" id="follow" checked>卡片跟随播放滚动</label>
     </header>
     <div class="rbar own" id="rbar"></div>
@@ -77,7 +78,7 @@
 
   <!-- 手机宽度：单独设计的一套竖屏分镜页，不是把电脑页缩小 -->
   <section id="m-edit" class="m screen off" aria-label="手机分镜页">
-    <header class="m-top"><button class="m-back" id="m-back" aria-label="返回首页" title="返回首页"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><h1 id="m-title">剪辑</h1><span class="st" id="m-status"></span></header>
+    <header class="m-top"><button class="m-back" id="m-back" aria-label="返回首页" title="返回首页"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><h1 id="m-title">剪辑</h1><span class="st" id="m-status"></span><button class="ghost mem-btn" id="m-mem-open" type="button" aria-haspopup="dialog" aria-label="这条剪辑的成员" title="成员设置" hidden><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19c.6-3.2 2.8-5 5.5-5s4.9 1.8 5.5 5"/><circle cx="17" cy="9" r="2.4"/><path d="M16 14.2c2.3.2 4 1.7 4.5 4.3"/></svg>成员<i class="cnt" id="m-mem-cnt">0</i></button></header>
     <div class="m-vid" id="m-vid"><div class="m-pic" id="m-pic"><button id="m-vplay" aria-label="播放">▶</button></div><span id="m-vtime">0.0 / 0 秒</span></div>
     <div class="m-tl" aria-label="时间线（左右滑动查看，点一下跳转）">
       <div class="m-labels"><span class="r"></span><span>画面</span><span>卡片</span><span>音效</span><span>剪点</span><span>字幕</span></div>
@@ -87,6 +88,26 @@
   </section>
 
   <p id="video-error" class="video-error" role="status" hidden>视频暂时无法播放，请确认后台已有成片，再刷新重试。</p>
+
+  <!-- 这条剪辑的成员面板（任务 438，电脑与手机共用）：列出主人、人类成员（可改级别、可踢出）与 Agent（可踢出） -->
+  <div class="mask" id="mem-mask" hidden>
+    <div class="dlg memcard" role="dialog" aria-labelledby="mem-t">
+      <h3 id="mem-t">成员</h3>
+      <p class="sub" id="mem-sub">这条剪辑的成员。可查看的只能看；可审阅的能写意见。</p>
+      <div class="membody" id="mem-body"></div>
+      <div class="row2 memfoot"><button class="btn" type="button" id="mem-x">关闭</button></div>
+    </div>
+  </div>
+
+  <!-- 踢出成员 / 踢出 Agent 确认（任务 438，电脑与手机共用） -->
+  <div class="mask" id="cf-mask" hidden>
+    <div class="dlg" role="dialog" aria-labelledby="cf-t">
+      <h3 id="cf-t">移除受邀者</h3>
+      <p class="sub" id="cf-text"></p>
+      <div class="row2"><button class="btn" id="cf-ok" type="button">移除</button><button class="ghost" type="button" id="cf-x">取消</button></div>
+    </div>
+  </div>
+
   <div id="toast" role="status"></div>
 </div></div></div>
 
