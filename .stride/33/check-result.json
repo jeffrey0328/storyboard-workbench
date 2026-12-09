@@ -1,0 +1,41 @@
+{
+  "task_id": 438,
+  "cwd": "D:\\ProductDev\\storyboard-workbench",
+  "summary": {
+    "all_checks_passed": false,
+    "passed_criteria": [],
+    "failed_criteria": [
+      1515,
+      1516
+    ],
+    "uncovered_criteria": [],
+    "unknown_criteria": []
+  },
+  "checks": [
+    {
+      "status": "fail",
+      "reason": "exit 1, expected 0",
+      "exit": 1,
+      "duration_sec": 36.2,
+      "output_tail": "    return task.result()\n           ~~~~~~~~~~~^^\n  File \"C:\\Users\\Administrator\\AppData\\Local\\Programs\\Python\\Python314\\Lib\\site-packages\\playwright\\_impl\\page.py\", line 1125, in click\n    return await self._main_frame.click(\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n    ...<12 lines>...\n    )\n    ^\n  File \"C:\\Users\\Administrator\\AppData\\Local\\Programs\\Python\\Python314\\Lib\\site-packages\\playwright\\_impl\\frame.py\", line 587, in click\n    return await self._channel.click(\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^\n    ...<13 lines>...\n    )\n    ^\n  File \"C:\\Users\\Administrator\\AppData\\Local\\Programs\\Python\\Python314\\Lib\\site-packages\\playwright\\_impl\\channel_owner.py\", line 387, in finish\n    raise e from None\n  File \"C:\\Users\\Administrator\\AppData\\Local\\Programs\\Python\\Python314\\Lib\\site-packages\\playwright\\_impl\\channel_owner.py\", line 352, in finish\n    result = await zone.run_async(lambda: awaitable)\n             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"C:\\Users\\Administrator\\AppData\\Local\\Programs\\Python\\Python314\\Lib\\site-packages\\playwright\\_impl\\utils\\zones.py\", line 58, in run_async\n    return await func()\n           ^^^^^^^^^^^^\nplaywright._impl._errors.TimeoutError: Page.click: Timeout 30000ms exceeded.\nCall log:\n  - waiting for locator(\"#mem-open\")\n    - locator resolved to <button hidden=\"\" title=\"��Ա����\" id=\"mem-open\" type=\"button\" aria-label=\"���������ĳ�Ա\" class=\"ghost mem-btn\" aria-haspopup=\"dialog\">��</button>\n  - attempting click action\n    2 �� waiting for element to be visible, enabled and stable\n      - element is not visible\n    - retrying click action\n    - waiting 20ms\n    2 �� waiting for element to be visible, enabled and stable\n      - element is not visible\n    - retrying click action\n      - waiting 100ms\n    57 �� waiting for element to be visible, enabled and stable\n       - element is not visible\n     - retrying click action\n       - waiting 500ms\n",
+      "name": "成员级别/剪辑侧面板/Agent 管理",
+      "type": "command",
+      "criteria": [
+        1515,
+        1516
+      ]
+    },
+    {
+      "status": "fail",
+      "reason": "exit 1, expected 0",
+      "exit": 1,
+      "duration_sec": 5.0,
+      "output_tail": "PASS 查看甲 review bar visible=False (want False)\nPASS 查看甲 view-only cannot write comment\nFAIL 审阅乙 review bar visible=False (want True)\nFAIL 审阅乙 can write comment\nFAIL: 2",
+      "name": "可审阅与可查看的分镜权限",
+      "type": "command",
+      "criteria": [
+        1515
+      ]
+    }
+  ]
+}

@@ -90,3 +90,13 @@
 /* 有真实首帧截图时隐藏原型渐变与条纹装饰 */
 .mc-frame.has-img,.ms-frame.has-img{background-size:cover;background-position:center}
 .mc-frame.has-img .mc-art,.ms-frame.has-img .mc-art{display:none}
+
+/* ---------- 成员入口与成员面板（任务 438，手机窄宽）：照已验收原型 ---------- */
+#app.narrow .mem-btn{min-height:44px;border-radius:12px;padding:0 12px 0 10px}
+#app.narrow .memp{grid-template-columns:36px minmax(0,1fr) auto}
+#app.narrow .memp .seg{grid-column:1 / -1;grid-row:2;display:flex}
+#app.narrow .memp .seg button{flex:1;min-height:44px;font-size:14px}
+#app.narrow .memp .ghost{min-height:44px;border-radius:12px;padding:0 14px}
+#app.narrow .memcard .btn,#app.narrow .memcard .ghost{min-height:48px;font-size:15px}
+#app.narrow .memfoot{display:grid;grid-template-columns:1fr 1fr}
+#app.narrow .memfoot .btn{grid-column:1 / -1}

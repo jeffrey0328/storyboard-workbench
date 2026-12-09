@@ -631,11 +631,34 @@ if ($('st-name')) {
 
 /* ---------- 受邀者管理（任务 408）：设置页受邀者区，真实接后台。
    每行名字、ID 和「权限管理」按钮；点开详情勾选对方可见的剪辑（我的剪辑全列，
-   勾上＝可见），改动整体替换、立即生效；移除有确认。视觉与 data-* 选择器照已验收原型。 ---------- */
+   勾上＝可见），改动整体替换、立即生效；移除有确认。视觉与 data-* 选择器照已验收原型。
+   任务 438 起：详情里每条可见剪辑再加一组级别胶囊（可查看/可审阅），改级别调
+   setMemberLevel 后立即生效；级别来自各剪辑的成员列表（editMembers）。 ---------- */
 let invitees = [];
 let openInviteeId = null;
+let memberLevels = {}; // { [editId]: { [uid]: level } }
 
 const ownEdits = () => items.filter(it => !it.archived);
+
+/* 级别胶囊：可查看 / 可审阅；off 为真时整体置灰不可点（未勾选这条剪辑或旧式受邀账号） */
+function levelSeg(uid, level, editId, off) {
+  const btn = (lvl, text) => '<button type="button" data-level="' + lvl + '" data-uid="' + esc(uid) + '" data-edit="' + esc(editId) + '"' +
+    (level === lvl ? ' class="on"' : '') + ' aria-pressed="' + (level === lvl) + '">' + text + '</button>';
+  return '<span class="seg"' + (off ? ' data-off="1"' : '') + '>' + btn('view', '可查看') + btn('review', '可审阅') + '</span>';
+}
+
+async function loadMemberLevels() {
+  memberLevels = {};
+  if (offline || window.S.role !== 'owner') return;
+  await Promise.all(ownEdits().map(async it => {
+    try {
+      const { members } = await API.editMembers(it.id);
+      const map = {};
+      (members || []).forEach(m => { if (m.kind === 'human') map[String(m.id)] = m.level; });
+      memberLevels[it.id] = map;
+    } catch (error) { /* 这条剪辑的级别读不到就不标，不影响勾选 */ }
+  }));
+}
 
 function inviteeRow(inv) {
   const open = openInviteeId === String(inv.id);
@@ -646,12 +669,17 @@ function inviteeRow(inv) {
   if (!open) return html + '</div>';
   const visible = new Set((inv.edits || []).map(e => e.id));
   const mine = ownEdits();
-  html += '<div class="mdetail"><h4>可见剪辑（勾上才能看，取消勾选立即收回）</h4>' +
-    (mine.length ? mine.map(it =>
-      '<label class="gck"><input type="checkbox" data-uid="' + esc(inv.id) + '" data-edit="' + esc(it.id) + '"' +
-      (visible.has(it.id) ? ' checked' : '') + ' aria-label="让 ' + esc(inv.name) + ' 看 ' + esc(it.title) + '"><span>' + esc(it.title) + '</span></label>'
-    ).join('') : '<p class="cempty">你还没有自己的剪辑，先新建一条再勾选。</p>') +
-    '<p class="sub">追加或收回立即生效，他下次打开就能看到的范围跟着变。</p>' +
+  const legacy = inv.access === 'all'; // 旧式受邀账号全权可审阅，不落授予，不逐条设级别
+  html += '<div class="mdetail"><h4>可见剪辑（勾上才能看，取消勾选立即收回；级别决定能做什么）</h4>' +
+    (mine.length ? mine.map(it => {
+      const checked = visible.has(it.id);
+      const level = (memberLevels[it.id] || {})[String(inv.id)] || 'view';
+      const seg = legacy ? '' : levelSeg(inv.id, level, it.id, !checked);
+      return '<div class="grow"><label class="gck"><input type="checkbox" data-uid="' + esc(inv.id) + '" data-edit="' + esc(it.id) + '"' +
+        (checked ? ' checked' : '') + ' aria-label="让 ' + esc(inv.name) + ' 看 ' + esc(it.title) + '"><span>' + esc(it.title) + '</span></label>' + seg + '</div>';
+    }).join('') : '<p class="cempty">你还没有自己的剪辑，先新建一条再勾选。</p>') +
+    (legacy ? '<p class="sub">旧式受邀账号：全部剪辑可审阅，不需要逐条设级别。</p>'
+           : '<p class="sub">可查看：只能看，不能写意见。可审阅：能写意见，也能通过或要求修改。</p>') +
     '<button type="button" class="mdanger" data-act="remove" data-id="' + esc(inv.id) + '">移除这位受邀者</button></div></div>';
   return html;
 }
@@ -671,7 +699,7 @@ function renderInvitees() {
 }
 
 async function loadInvitees() {
-  if (offline || window.S.role !== 'owner') { invitees = []; renderInvitees(); return; }
+  if (offline || window.S.role !== 'owner') { invitees = []; memberLevels = {}; renderInvitees(); return; }
   try {
     const { invitees: list } = await API.invitees();
     invitees = list || [];
@@ -679,6 +707,7 @@ async function loadInvitees() {
     if (error.status === 401) return loginAgain();
     return toast2('受邀者列表读取失败：' + error.message);
   }
+  await loadMemberLevels();
   renderInvitees();
 }
 
@@ -706,8 +735,27 @@ document.querySelectorAll('.setbody,.m-setbody').forEach(box => {
   });
   box.addEventListener('click', async e => {
     const b = e.target.closest('button'); if (!b || !box.contains(b)) return;
+    /* 受邀者详情里的级别胶囊（任务 438）：可查看 / 可审阅，改完立即生效 */
+    if (b.dataset.level) {
+      if (settingsBusy || !window.netGuard()) return;
+      const uid = b.dataset.uid, eid = b.dataset.edit, level = b.dataset.level;
+      const inv = invitees.find(x => String(x.id) === uid); if (!inv) return;
+      const title = (ownEdits().find(it => it.id === eid) || {}).title || eid;
+      settingsBusy = true;
+      try {
+        await API.setMemberLevel(eid, uid, level);
+        await loadInvitees();
+        toast2('已把「' + inv.name + '」在「' + title + '」上改为' + (level === 'review' ? '可审阅' : '可查看'));
+      } catch (error) {
+        if (error.status === 401) return loginAgain();
+        toast2('改级别失败：' + error.message);
+      } finally {
+        settingsBusy = false;
+      }
+      return;
+    }
     const act = b.dataset.act; if (!act) return;
-    if (act === 'remove' && !window.netGuard()) return;
+    if ((act === 'remove' || act === 'remove-agent' || act === 'save-agent') && !window.netGuard()) return;
     if (act === 'toggle') {
       openInviteeId = openInviteeId === b.dataset.id ? null : b.dataset.id;
       renderInvitees();
@@ -724,6 +772,39 @@ document.querySelectorAll('.setbody,.m-setbody').forEach(box => {
           toast2('移除失败：' + error.message);
         }
       });
+    } else if (act === 'add-agent') {
+      agFormOpen = !agFormOpen;
+      renderAgents();
+    } else if (act === 'cancel-agent') {
+      agFormOpen = false;
+      renderAgents();
+    } else if (act === 'save-agent') {
+      await saveAgent();
+    } else if (act === 'remove-agent') {
+      const ag = agents.find(x => String(x.id) === b.dataset.id); if (!ag) return;
+      openConfirm('删除 Agent', '删除「' + ag.name + '」后，它的回调地址和密钥立即失效，剪辑上的新意见不再回调它；它写过的意见会保留。', async () => {
+        try {
+          await API.removeAgent(ag.id);
+          await loadAgents();
+          toast2('已删除 Agent「' + ag.name + '」');
+        } catch (error) {
+          if (error.status === 401) return loginAgain();
+          toast2('删除失败：' + error.message);
+        }
+      });
+    } else if (act === 'copy-agent') {
+      const ag = agents.find(x => String(x.id) === b.dataset.id); if (!ag) return;
+      const text = b.dataset.k === 'key' ? ag.secret : ag.callback_url;
+      const label = b.dataset.k === 'key' ? '密钥' : '回调地址';
+      try {
+        await navigator.clipboard.writeText(text);
+        toast2('已复制' + label);
+      } catch (err) {
+        toast2('无法自动复制，请手动复制' + label);
+      }
+    } else if (act === 'toggle-key') {
+      agShown[b.dataset.id] = !agShown[b.dataset.id];
+      renderAgents();
     } else if (act === 'keep') {
       await cacheKeep(b.dataset.id);
     } else if (act === 'clear') {
@@ -731,6 +812,108 @@ document.querySelectorAll('.setbody,.m-setbody').forEach(box => {
     }
   });
 });
+
+/* ---------- Agent 成员区（任务 438）：设置页「Agent 成员」专区，真实接后台。
+   添加 Agent（名字＋回调地址＋勾选剪辑）；每个 Agent 一行，显示回调地址与密钥（可复制、密钥可显隐）；
+   删除有确认，删除后口令立即失效。电脑与手机各一个容器（#ag-slot / #m-ag-slot），
+   只渲染当前版面的那个，选择器保持唯一；视觉照已验收原型的 settings.css。 ---------- */
+let agents = [];
+let agFormOpen = false;
+const agShown = {}; // 密钥是否显示：{ [agentId]: true }
+const BOT_SVG = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="8" width="16" height="11" rx="3"/><path d="M12 4.5V8"/><circle cx="12" cy="3.5" r="1.3"/><circle cx="9" cy="13.5" r="1.1" fill="currentColor" stroke="none"/><circle cx="15" cy="13.5" r="1.1" fill="currentColor" stroke="none"/><path d="M9.5 16.5h5"/></svg>';
+
+function agentRow(ag) {
+  const shown = !!agShown[ag.id];
+  const edits = (ag.edits || []).map(e => esc(e.title)).join('、') || '还没有勾选剪辑';
+  return '<div class="mrow" data-agent-id="' + esc(ag.id) + '">' +
+    '<div class="mtop">' +
+    '<span class="uav agent" aria-hidden="true">' + BOT_SVG + '</span>' +
+    '<div class="minfo"><b>' + esc(ag.name) + '<span class="src">Agent</span></b><span class="sub">写意见、标记处理状态；不能通过或要求修改</span></div>' +
+    '</div>' +
+    '<div class="mdetail">' +
+    '<div class="kv"><span>回调</span><code>' + esc(ag.callback_url) + '</code>' +
+    '<button type="button" class="ghost" data-act="copy-agent" data-id="' + esc(ag.id) + '" data-k="url">复制</button></div>' +
+    '<div class="kv"><span>密钥</span><code>' + (shown ? esc(ag.secret) : '••••••••••••••••••••') + '</code><span class="kvbtns">' +
+    '<button type="button" class="ghost" data-act="toggle-key" data-id="' + esc(ag.id) + '">' + (shown ? '隐藏' : '显示') + '</button>' +
+    '<button type="button" class="ghost" data-act="copy-agent" data-id="' + esc(ag.id) + '" data-k="key">复制</button></span></div>' +
+    '<h4>可见剪辑</h4><p class="sub">' + edits + '</p>' +
+    '<p class="sub">新意见会回调叫醒 Agent，每个 Agent 相互隔离：各用各的地址和密钥，只收到自己剪辑上的意见。</p>' +
+    '<button type="button" class="mdanger" data-act="remove-agent" data-id="' + esc(ag.id) + '">删除这个 Agent</button>' +
+    '</div></div>';
+}
+
+function renderAgents() {
+  const narrow = window.isNarrow();
+  const active = $(narrow ? 'm-ag-slot' : 'ag-slot');
+  const other = $(narrow ? 'ag-slot' : 'm-ag-slot');
+  if (other) other.innerHTML = '';
+  if (!active) return;
+  if (window.S.role !== 'owner') { active.innerHTML = ''; return; }
+  if (offline) {
+    active.innerHTML = '<div class="phead"><h2>Agent 成员</h2></div>' +
+      '<p class="cempty">离线演示不连接后台，Agent 成员要在联网的工作台里添加。</p>';
+    return;
+  }
+  const mine = ownEdits();
+  let html = '<div class="phead"><h2>Agent 成员</h2>' +
+    '<button type="button" class="ghost" id="ag-add" data-act="add-agent" aria-expanded="' + agFormOpen + '">' + (agFormOpen ? '收起' : '添加 Agent 成员') + '</button></div>' +
+    '<p class="sub">Agent 成员替你看片、写意见、标处理状态，不能通过或要求修改。新意见会回调它的地址。</p>';
+  if (agFormOpen) {
+    html += '<div class="agform">' +
+      '<label>名字<input id="ag-name" autocomplete="off" aria-label="Agent 的名字" placeholder="例如：审片机器人"></label>' +
+      '<label>回调地址<input id="ag-url" autocomplete="off" inputmode="url" aria-label="回调地址" placeholder="https://…"></label>' +
+      '<div class="fgroup"><span class="sub">可见剪辑（至少勾一条）</span><div class="gcks" id="ag-edits">' +
+      (mine.length ? mine.map(it =>
+        '<label class="gck"><input type="checkbox" data-edit="' + esc(it.id) + '" aria-label="让 Agent 处理 ' + esc(it.title) + '"><span>' + esc(it.title) + '</span></label>'
+      ).join('') : '<p class="cempty">你还没有自己的剪辑，先新建一条再来。</p>') +
+      '</div></div>' +
+      '<p class="err" id="ag-err" role="alert"></p>' +
+      '<p class="sub">凭据自动生成，只属于这个 Agent；添加后可以复制回调地址和密钥。</p>' +
+      '<div class="row2"><button type="button" class="btn" id="ag-save" data-act="save-agent">添加</button>' +
+      '<button type="button" class="ghost" data-act="cancel-agent">取消</button></div>' +
+      '</div>';
+  }
+  html += '<div class="mlist">' +
+    (agents.length ? agents.map(agentRow).join('')
+      : '<p class="cempty">还没有 Agent 成员。点「添加 Agent 成员」，填名字和回调地址就能加一个。</p>') +
+    '</div>';
+  active.innerHTML = html;
+}
+
+async function loadAgents() {
+  if (offline || window.S.role !== 'owner') { agents = []; renderAgents(); return; }
+  try {
+    const { agents: list } = await API.agents();
+    agents = list || [];
+  } catch (error) {
+    if (error.status === 401) return loginAgain();
+    return toast2('Agent 列表读取失败：' + error.message);
+  }
+  renderAgents();
+}
+
+async function saveAgent() {
+  if (settingsBusy) return;
+  const err = $('ag-err');
+  const name = $('ag-name').value.trim();
+  const url = $('ag-url').value.trim();
+  const ids = Array.from(document.querySelectorAll('#ag-edits input:checked')).map(i => i.dataset.edit);
+  if (!name) { err.textContent = '请给 Agent 起一个名字。'; return; }
+  if (!/^https?:\/\/[^\s]+$/.test(url)) { err.textContent = '回调地址要以 http:// 或 https:// 开头。'; return; }
+  if (!ids.length) { err.textContent = '至少勾选一条剪辑，Agent 才知道处理什么。'; return; }
+  settingsBusy = true;
+  try {
+    await API.addAgent(name, url, ids);
+    agFormOpen = false;
+    await loadAgents();
+    toast2('已添加 Agent 成员「' + name + '」，回调地址和密钥已自动生成');
+  } catch (error) {
+    if (error.status === 401) return loginAgain();
+    err.textContent = error.message;
+  } finally {
+    settingsBusy = false;
+  }
+}
 
 /* ---------- 缓存管理（任务 411）：设置页缓存区，接 #28 暴露的 service worker 账本接口
    （API.cache.list/pin/clear/clearAll）。列已缓存剪辑的名字、占用与缓存时间，可标记保留、
@@ -908,10 +1091,10 @@ $('pick-go').onclick = async () => {
   }
 };
 
-/* 进设置页时读受邀者与缓存账本；切换电脑/手机宽度时按新版面重渲染 */
-$('mn-settings').addEventListener('click', () => { loadInvitees(); loadCache(); });
-$('m-mn-settings').addEventListener('click', () => { loadInvitees(); loadCache(); });
-document.addEventListener('layoutchange', () => { renderInvitees(); loadCache(); });
+/* 进设置页时读受邀者、缓存账本与 Agent 成员；切换电脑/手机宽度时按新版面重渲染 */
+$('mn-settings').addEventListener('click', () => { loadInvitees(); loadCache(); loadAgents(); });
+$('m-mn-settings').addEventListener('click', () => { loadInvitees(); loadCache(); loadAgents(); });
+document.addEventListener('layoutchange', () => { renderInvitees(); loadCache(); renderAgents(); });
 
 /* ---------- 启动 ---------- */
 if (offline) {
