@@ -1,0 +1,9 @@
+{
+  "task_id": 438,
+  "cwd": "../..",
+  "criteria_ids": [1515, 1516],
+  "checks": [
+    {"name": "成员级别/剪辑侧面板/Agent 管理", "type": "command", "run": "python .stride/toolbox/check_page_members.py manage", "timeout_sec": 300, "criteria": [1515, 1516]},
+    {"name": "可审阅与可查看的分镜权限", "type": "command", "run": "python .stride/toolbox/check_page_members.py access", "timeout_sec": 300, "criteria": [1515]}
+  ]
+}
