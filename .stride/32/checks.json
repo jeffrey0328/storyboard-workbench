@@ -1,0 +1,9 @@
+{
+  "task_id": 420,
+  "cwd": "../..",
+  "criteria_ids": [1493, 1494],
+  "checks": [
+    {"name": "Agent 成员凭据、能力与踢出", "type": "command", "run": "python .stride/toolbox/check_agents.py member", "timeout_sec": 180, "criteria": [1493]},
+    {"name": "隔离回调、签名、重试与去重", "type": "command", "run": "python .stride/toolbox/check_agents.py callback", "timeout_sec": 180, "criteria": [1494]}
+  ]
+}
