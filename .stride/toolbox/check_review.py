@@ -135,7 +135,8 @@ def check_reject(srv, data):
     expect(st == 401, "anonymous submit was not 401")
     for action in ("approve", "changes"):
         st, h, b = review(srv, use(invited_cookie), action)
-        expect(st == 403 and "没有权限" in err(b), "invited %s was not 403" % action)
+        expect(st == 400 and "不是待审阅" in err(b),
+               "invited %s on a 规划中 edit was not 400: %d %s" % (action, st, err(b)))
         st, h, b = review(srv, auth(srv), action)
         expect(st == 403, "agent %s was not 403" % action)
         st, h, b = review(srv, None, action)
