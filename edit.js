@@ -203,6 +203,7 @@ function refreshReviewStatus() {
 }
 async function submitReview(action) {
   if (!desktopOwner() || E.status !== '待审阅' || reviewPending || reviewNeedsRefresh) return;
+  if (!window.netGuard()) return; // 离线只读：通过/要求修改需要联网
   const approved = action === 'approve';
   const decidedStatus = approved ? '已通过' : '返工中';
   const message = approved ? '已通过，剪辑变成“已通过”' : '已要求修改，剪辑变成“返工中”，退回重剪';
@@ -323,4 +324,6 @@ if (offline) window.addEventListener('load', init);
 else window.initEdit = init;
 document.addEventListener('rolechange', () => { if (E.shots.length) E.render(); });
 document.addEventListener('layoutchange', () => { window.moveVideo(); if (E.shots.length) { E.render(); renderStatus(); } });
+/* 网络状态变化（任务 410）：离线只读、恢复联网可写，意见页输入框与审阅条跟着刷新 */
+document.addEventListener('netchange', () => { if (E.shots.length) { E.render(); renderStatus(); } });
 })();

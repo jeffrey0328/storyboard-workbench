@@ -16,7 +16,7 @@ const host = () => $(window.isNarrow() ? 'm-edit' : 'app');
 const cardOf = uid => document.querySelector(window.isNarrow() ? '.mc[data-uid="' + CSS.escape(uid) + '"]' : '#shot' + CSS.escape(uid));
 const sfxOf = s => E.sfxList().filter(x => x.t >= s.s && x.t < s.e + 0.2);
 const firstFrame = s => s.frames?.length ? E.frame(s.frames[0][0]) : '';
-let sheet, renderedShot, closing;
+let sheet, renderedShot, renderedNetOff = false, closing;
 
 const frameHtml = (s, i, cls, badge) => {
   const img = firstFrame(s);
@@ -92,7 +92,9 @@ function refreshNotes() {
 function render() {
   const sh = el(), s = E.shots.find(x => x.id === E.open);
   if (!s) { sh.hidden = true; E.open = null; renderedShot = null; return; }
-  if (!offline && renderedShot === s) return;
+  const netOff = !!(window.isOfflineNet && window.isOfflineNet());
+  if (!offline && renderedShot === s && renderedNetOff === netOff) return;
+  renderedNetOff = netOff;
   const i = E.shots.indexOf(s), old = sh.querySelector('.ms-body'), top = old ? old.scrollTop : 0, sf = sfxOf(s);
   renderedShot = s;
   sh.hidden = false;
@@ -113,6 +115,13 @@ function render() {
   if (!offline) {
     sh.querySelector('.notes').renderedHtml = notesHtml(s.id);
     refreshFeedback();
+    if (window.isOfflineNet && window.isOfflineNet()) {
+      /* 离线只读（任务 410）：意见能看不能写，输入框禁用并说明原因 */
+      inp.disabled = true;
+      inp.placeholder = '离线中：恢复联网后才能写意见';
+      button.onclick = () => window.netGuard();
+      return;
+    }
     inp.addEventListener('input', () => comments.input(s.id, inp.value));
     inp.addEventListener('blur', () => { comments.flush(); syncDraft(s.id); });
     button.onclick = () => comments.send(s.id);

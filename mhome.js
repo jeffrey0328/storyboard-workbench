@@ -40,7 +40,8 @@ window.renderMHome = (reset, selected) => {
   feed.innerHTML = ''; cur = clamp(cur, 0, Math.max(0, l.length - 1)); pos = cur;
   cards = l.map((e, i) => {
     const b = document.createElement('button'); b.type = 'button'; b.className = 'm-card' + (e.pinned ? ' pin' : '');
-    b.innerHTML = '<div class="cover"><div class="pic"></div><div class="tags">' + (e.pinned ? '<span class="tag">置顶</span>' : '') + '<span class="tag gray"></span></div></div>' +
+    b.innerHTML = '<div class="cover"><div class="pic"></div><div class="tags">' + (e.pinned ? '<span class="tag">置顶</span>' : '') + '<span class="tag gray"></span>' +
+      (window.isOfflineNet && window.isOfflineNet() ? '<span class="tag off">离线可看</span>' : '') + '</div></div>' +
       '<div class="info"><h3></h3><span class="sub"></span><span class="st"></span></div>';
     const pic = b.querySelector('.pic'), status = b.querySelector('.st');
     b.querySelector('.cover').style.setProperty('--r', e.ratioN);
@@ -56,6 +57,7 @@ window.renderMHome = (reset, selected) => {
   });
   place(pos);
   $('m-none').hidden = l.length > 0;
+  if (!l.length && window.isOfflineNet && window.isOfflineNet()) $('m-none').textContent = '离线中：没有已缓存的剪辑';
 };
 (function () {
   const feed = $('m-feed');
