@@ -18,7 +18,7 @@
    - 导航请求先走网络，断网失败时回落到缓存的外壳，应用不白屏并显示离线提示；
      其余静态资源缓存优先。sw.js 自身不进预缓存：浏览器总会重新校验它。 */
 'use strict';
-const CACHE = 'sbw-v1';
+const CACHE = 'sbw-v2';
 const META_CACHE = 'sbw-meta';
 const META_KEY = '/__sbw/meta';
 const USER_PREFIX = 'sbw-u-';
