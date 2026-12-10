@@ -74,7 +74,8 @@ function setRole(r, persist) {
   const name = sessName(r);
   if (offline && persist !== false) F.setSession({ role: r, name: name });
   const set = (id, v) => { const el = $(id); if (el) el.textContent = v; };
-  set('av-ch', name[0]); set('mn-name', name); set('m-av-ch', name[0]); set('m-mn-name', name);
+  set('mn-name', name); set('m-mn-name', name);
+  syncAvatar();
   const rt = r === 'owner' ? '主人：能新建、改起止秒数、归档' : '受邀者：只能看、试听、写意见';
   set('mn-role', rt); set('m-mn-role', r === 'owner' ? '主人（在手机上只看、试听、写意见）' : rt);
   document.querySelectorAll('[data-role]').forEach(x => x.classList.toggle('on', x.dataset.role === r));
@@ -87,6 +88,26 @@ if (offline) {
   app.classList.remove('role-owner');
 }
 window.me = () => sessName(S.role);
+/* 全局头像（任务 439）：有头像显示图片（带时间戳防旧缓存），没有显示名字首字。
+   bumpAvatar 在上传成功后更新账号里的头像标记并换时间戳；userRef 给设置页头像预览用。 */
+let avStamp = 0;
+window.avatarStamp = () => (avStamp ||= Date.now());
+window.bumpAvatar = avatar => {
+  if (avatar !== undefined && user) user.avatar = avatar || null;
+  avStamp = Date.now();
+  syncAvatar();
+};
+window.userRef = () => user;
+function syncAvatar() {
+  const has = !offline && user && user.avatar && user.user_id != null;
+  const src = has ? API.avatarUrl(user.user_id, window.avatarStamp()) : '';
+  const name = sessName(S.role) || '';
+  ['av-ch', 'm-av-ch'].forEach(id => {
+    const el = $(id); if (!el) return;
+    if (has) el.innerHTML = '<img src="' + src + '" alt="">';
+    else el.textContent = name ? name[0] : '';
+  });
+}
 /* 设置页改名成功后：更新当前用户名，头像和菜单里的名字跟着改 */
 window.renameUser = name => {
   if (!offline && user) user = { ...user, name };

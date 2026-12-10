@@ -20,7 +20,8 @@
 .mem-btn .cnt{min-width:20px;height:20px;border-radius:999px;background:var(--slate);color:var(--text);font:700 12px/20px "Microsoft YaHei","PingFang SC",sans-serif;font-style:normal;text-align:center;padding:0 6px;transition:background .25s}
 .mem-btn:hover .cnt{background:var(--gold);color:#10131a}
 .tag{font-size:12px;border-radius:999px;padding:0 10px;background:#0009;border:1px solid var(--gold);color:var(--gold)}
-.uav{width:36px;height:36px;border-radius:50%;border:1px solid var(--gold);background:var(--panel);color:var(--gold);font-weight:700;display:grid;place-items:center}
+.uav{width:36px;height:36px;border-radius:50%;border:1px solid var(--gold);background:var(--panel);color:var(--gold);font-weight:700;display:grid;place-items:center;overflow:hidden}
+.uav img{width:100%;height:100%;object-fit:cover;display:block}
 .uav.agent{border-color:var(--teal);color:var(--teal)}
 .uav.agent svg{display:block}
 .src{display:inline-block;font-size:11px;border-radius:999px;padding:0 8px;border:1px solid var(--teal);color:var(--teal);font-weight:400;flex:none}
@@ -36,6 +37,25 @@
 .memp [data-kick-agent]{grid-column:-1}
 .memp .tag{background:none;border-color:var(--teal);color:var(--teal)}
 .memfoot{justify-content:flex-end}
+/* 添加成员：选择窗、邀请勾选窗、Agent 表单窗（任务 439，与首页同一套样式） */
+.gck{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--text);cursor:pointer;padding:3px 0;min-width:0}
+.gck input{accent-color:var(--gold);width:16px;height:16px;flex:none;padding:0;border:0;background:none}
+.gck span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cempty{color:var(--muted);font-size:13px;padding:10px 2px}
+.pickcard{width:min(420px,92%)}
+.pickcard .sub{margin:0}
+.picklist{max-height:min(40vh,300px);overflow-y:auto;scrollbar-width:thin;padding:2px}
+.pickcard .row2{justify-content:flex-end}
+.addcard{width:min(420px,92%)}
+.addcard .sub{margin:0}
+.addbtns{justify-content:flex-end}
+.agcard{width:min(420px,92%);max-height:calc(100% - 32px)}
+.agcard .sub{margin:0}
+.agcard form{display:flex;flex-direction:column;gap:10px;min-height:0}
+.agcard label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--muted)}
+.agcard .fgroup{display:flex;flex-direction:column;gap:4px}
+.agcard .gcks{max-height:min(34vh,260px);overflow-y:auto;scrollbar-width:thin;padding:2px}
+.agcard .row2{justify-content:flex-end}
 /* 可查看成员看意见时的一句说明（没有意见输入框） */
 .ro-hint{margin:0;padding:6px 0 0}
 

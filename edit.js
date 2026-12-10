@@ -294,9 +294,12 @@ if (offline) {
   };
 }
 
-/* ---------- 成员面板（任务 438）：只有这条剪辑的主人在联网时看得到入口 ----------
-   列出主人、人类成员（可查看/可审阅两级，能改级别、能踢出）与挂在这条剪辑上的 Agent（能踢出）。
-   改级别、踢出都直接调后台，成功后重画面板；踢出人类成员走移除受邀者接口，确认后账号立即失效。 */
+/* ---------- 成员面板（任务 438，任务 439 改移除语义）：只有这条剪辑的主人在联网时看得到入口 ----------
+   列出主人、人类成员（可查看/可审阅两级，能改级别、能移出本剪辑）与挂在这条剪辑上的 Agent（能移出本剪辑）。
+   改级别、移出都直接调后台，成功后重画面板。这里的移出只收回当前剪辑的授予：人类成员走
+   DELETE edits/<id>/members/<uid>（账号与其他剪辑保留），Agent 走 PATCH agents/<id> 去掉本剪辑
+   （成员本身保留）；整体移除在设置页的成员管理里做。面板底部「添加成员」（任务 439）开选择窗，
+   邀请人/添加 Agent 均预勾当前剪辑。 */
 const esc = window.escapeText;
 const memOpen = $('mem-open'), memCnt = $('mem-cnt'), mMemOpen = $('m-mem-open'), mMemCnt = $('m-mem-cnt');
 const memMask = $('mem-mask'), memBody = $('mem-body');
@@ -337,10 +340,10 @@ function renderPanel() {
   humans.forEach(m => rows.push('<div class="memp">' + avatarHtml(m.name) +
     '<div class="minfo"><b>' + esc(m.name) + '</b><span class="sub">ID ' + esc(m.id) + '</span></div>' +
     segHtml(m.id, m.level) +
-    '<button type="button" class="ghost danger" data-kick="' + esc(m.id) + '">踢出</button></div>'));
+    '<button type="button" class="ghost danger" data-kick="' + esc(m.id) + '">移出</button></div>'));
   panelAgents.forEach(a => rows.push('<div class="memp">' + avatarHtml(a.name, true) +
     '<div class="minfo"><b>' + esc(a.name) + '<span class="src">Agent</span></b><span class="sub">写意见、标记处理状态</span></div>' +
-    '<button type="button" class="ghost danger" data-kick-agent="' + esc(a.id) + '">踢出</button></div>'));
+    '<button type="button" class="ghost danger" data-kick-agent="' + esc(a.id) + '">移出</button></div>'));
   memBody.innerHTML = rows.join('');
   syncMemButtons();
 }
@@ -363,7 +366,13 @@ memOpen.onclick = openMembers;
 mMemOpen.onclick = openMembers;
 $('mem-x').onclick = closeMembers;
 memMask.addEventListener('click', e => { if (e.target === memMask) closeMembers(); });
-document.addEventListener('keydown', e => { if (e.key === 'Escape' && !memMask.hidden) closeMembers(); });
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Escape') return;
+  if (!$('add-mask').hidden) { $('add-mask').hidden = true; return; }
+  if (!$('pick-mask').hidden) { closeEditPicker(); return; }
+  if (!$('ag-mask').hidden) { $('ag-mask').hidden = true; return; }
+  if (!memMask.hidden) closeMembers();
+});
 
 memBody.addEventListener('click', async e => {
   const b = e.target.closest('button'); if (!b || panelBusy) return;
@@ -382,31 +391,34 @@ memBody.addEventListener('click', async e => {
       panelBusy = false;
     }
   } else if (b.dataset.kick) {
+    /* 剪辑侧移出人类成员＝只收回当前剪辑的授予；账号与其他剪辑保留（整体移除在设置页） */
     const who = b.dataset.kick;
     const m = panelMembers.find(x => String(x.id) === who); if (!m) return;
-    openConfirm('踢出成员', '移除「' + m.name + '」后，他立即不能再登录，也看不到你邀请他看的剪辑；他写过的意见会保留。', async () => {
+    openConfirm('移出这条剪辑', '把「' + m.name + '」移出这条剪辑后，他立即看不到它了；他的账号和在其他剪辑上的权限都保留，写过的意见也会保留。要整体移除他，到设置页的成员管理里操作。', async () => {
       panelBusy = true;
       try {
-        await API.removeInvitee(who);
+        await API.kickMember(id, who);
         await loadPanel(); renderPanel();
-        window.toast('已移除「' + m.name + '」');
+        window.toast('已把「' + m.name + '」移出这条剪辑，他仍是你空间里的成员');
       } catch (error) {
-        window.toast('移除失败：' + error.message);
+        window.toast('移出失败：' + error.message);
       } finally {
         panelBusy = false;
       }
     });
   } else if (b.dataset.kickAgent) {
+    /* 剪辑侧移出 Agent＝只去掉当前剪辑的授予；成员本身保留（整体移除在设置页） */
     const aid = b.dataset.kickAgent;
     const a = panelAgents.find(x => String(x.id) === aid); if (!a) return;
-    openConfirm('踢出 Agent', '移除「' + a.name + '」后，它的回调地址和密钥立即失效，这条剪辑的新意见不再回调它；它写过的意见会保留。', async () => {
+    const remaining = (a.edits || []).map(e => e.id).filter(x => x !== id);
+    openConfirm('移出这条剪辑', '把「' + a.name + '」移出这条剪辑后，这条剪辑的新意见不再回调它；Agent 成员本身保留，写过的意见也会保留。要整体移除它，到设置页的成员管理里操作。', async () => {
       panelBusy = true;
       try {
-        await API.removeAgent(aid);
+        await API.setAgentEdits(aid, remaining);
         await loadPanel(); renderPanel();
-        window.toast('已移除 Agent「' + a.name + '」');
+        window.toast('已把 Agent「' + a.name + '」移出这条剪辑，成员本身保留');
       } catch (error) {
-        window.toast('移除失败：' + error.message);
+        window.toast('移出失败：' + error.message);
       } finally {
         panelBusy = false;
       }
@@ -414,7 +426,116 @@ memBody.addEventListener('click', async e => {
   }
 });
 
-/* 踢出确认窗（#cf-mask，电脑与手机共用；与设置页移除受邀者同一套交互） */
+/* ---------- 添加成员（任务 439）：成员面板底部「添加成员」→ 选择窗（#add-mask）——
+   邀请人（#add-human）开邀请勾选窗（#pick-mask），添加 Agent（#add-agent）开 #ag-form 弹窗；
+   两条路都预勾当前剪辑。分镜页没有邀请链接面板，生成后复制链接并提示。 ---------- */
+let panelAdding = false;
+/* 打开添加流程时先收起成员面板：面板遮罩铺满全屏，不收起会挡住顶栏「成员」入口，
+   添加流程结束后点「成员」重新打开面板（数据重新读取，添加结果立即可见）。 */
+$('mem-add').onclick = () => {
+  if (!isOwner()) return;
+  memMask.hidden = true;
+  $('add-mask').hidden = false;
+};
+$('add-x').onclick = () => { $('add-mask').hidden = true; };
+$('add-mask').addEventListener('click', e => { if (e.target === $('add-mask')) $('add-mask').hidden = true; });
+$('add-human').onclick = () => { $('add-mask').hidden = true; openEditPicker(id); };
+$('add-agent').onclick = () => { $('add-mask').hidden = true; openEditAgentForm(id); };
+
+/* 我的剪辑列表（选择窗与 Agent 表单共用） */
+async function myEditsList() {
+  try {
+    const { edits } = await API.listEdits();
+    return edits || [];
+  } catch (error) {
+    window.toast('剪辑列表读取失败：' + error.message);
+    return [];
+  }
+}
+function openEditPicker(pre) {
+  if (!isOwner() || !window.netGuard()) return;
+  $('pick-err').textContent = '';
+  $('pick-list').innerHTML = '<p class="cempty">正在读取剪辑…</p>';
+  $('pick-go').disabled = true;
+  $('pick-mask').hidden = false;
+  (async () => {
+    const mine = await myEditsList();
+    if (!mine.length) {
+      $('pick-list').innerHTML = '<p class="cempty">你还没有自己的剪辑。先在首页新建一条，再邀请人来看。</p>';
+      return;
+    }
+    $('pick-go').disabled = false;
+    $('pick-list').innerHTML = mine.map(it =>
+      '<label class="gck"><input type="checkbox" data-edit="' + esc(it.id) + '"' + (it.id === pre ? ' checked' : '') +
+      ' aria-label="让对方看 ' + esc(it.title) + '"><span>' + esc(it.title) + '</span></label>').join('');
+  })();
+}
+function closeEditPicker() { $('pick-mask').hidden = true; $('pick-list').innerHTML = ''; }
+$('pick-x').onclick = closeEditPicker;
+$('pick-mask').addEventListener('click', e => { if (e.target === $('pick-mask')) closeEditPicker(); });
+$('pick-list').addEventListener('change', () => { $('pick-err').textContent = ''; });
+$('pick-go').onclick = async () => {
+  if (panelAdding || !window.netGuard()) return;
+  const ids = Array.from($('pick-list').querySelectorAll('input:checked')).map(i => i.dataset.edit);
+  if (!ids.length) { $('pick-err').textContent = '至少勾选一条剪辑，对方才知道能看什么。'; return; }
+  panelAdding = true; $('pick-go').disabled = true;
+  try {
+    const { token } = await API.createInvite(ids);
+    const u = new URL('/index.html', location.origin);
+    u.searchParams.set('invite', token);
+    closeEditPicker();
+    try { await navigator.clipboard.writeText(u.href); } catch (e) { /* 剪贴板不可用时只提示 */ }
+    window.toast('邀请链接已生成并复制：对方能看你勾选的 ' + ids.length + ' 条剪辑，默认可查看');
+  } catch (error) {
+    $('pick-err').textContent = error.message || '生成邀请链接失败，请重试。';
+  } finally {
+    panelAdding = false; $('pick-go').disabled = false;
+  }
+};
+
+function openEditAgentForm(pre) {
+  if (!isOwner()) return;
+  $('ag-name').value = '';
+  $('ag-url').value = '';
+  $('ag-err').textContent = '';
+  $('ag-edits').innerHTML = '<p class="cempty">正在读取剪辑…</p>';
+  $('ag-mask').hidden = false;
+  $('ag-name').focus();
+  (async () => {
+    const mine = await myEditsList();
+    $('ag-edits').innerHTML = mine.length
+      ? mine.map(it =>
+          '<label class="gck"><input type="checkbox" data-edit="' + esc(it.id) + '"' + (it.id === pre ? ' checked' : '') +
+          ' aria-label="让 Agent 处理 ' + esc(it.title) + '"><span>' + esc(it.title) + '</span></label>').join('')
+      : '<p class="cempty">你还没有自己的剪辑。先在首页新建一条再来。</p>';
+  })();
+}
+function closeEditAgentForm() { $('ag-mask').hidden = true; }
+$('ag-x').onclick = closeEditAgentForm;
+$('ag-mask').addEventListener('click', e => { if (e.target === $('ag-mask')) closeEditAgentForm(); });
+$('ag-save').onclick = async () => {
+  if (panelAdding || !window.netGuard()) return;
+  const err = $('ag-err');
+  const name = $('ag-name').value.trim();
+  const url = $('ag-url').value.trim();
+  const ids = Array.from(document.querySelectorAll('#ag-edits input:checked')).map(i => i.dataset.edit);
+  if (!name) { err.textContent = '请给 Agent 起一个名字。'; return; }
+  if (!/^https?:\/\/[^\s]+$/.test(url)) { err.textContent = '回调地址要以 http:// 或 https:// 开头。'; return; }
+  if (!ids.length) { err.textContent = '至少勾选一条剪辑，Agent 才知道处理什么。'; return; }
+  panelAdding = true;
+  try {
+    await API.addAgent(name, url, ids);
+    closeEditAgentForm();
+    await loadPanel(); renderPanel();
+    window.toast('已添加 Agent 成员「' + name + '」，回调地址和密钥已自动生成');
+  } catch (error) {
+    err.textContent = error.message;
+  } finally {
+    panelAdding = false;
+  }
+};
+
+/* 移出确认窗（#cf-mask，电脑与手机共用；与设置页移除同一套交互） */
 let cfAction = null;
 function openConfirm(title, text, onOk) {
   $('cf-t').textContent = title;

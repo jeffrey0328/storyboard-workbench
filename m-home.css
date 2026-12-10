@@ -80,6 +80,15 @@
 #app.narrow .pickcard .gck input{width:20px;height:20px}
 #app.narrow .pickcard .btn,#app.narrow .pickcard .ghost{min-height:48px;padding:0 20px;font-size:15px}
 
+/* 账号头像与添加成员弹窗（任务 439，手机）：大触摸目标 */
+#m-settings .avrow{gap:12px}
+#m-settings .avpick{min-height:44px;border-radius:12px;padding:0 18px;font-size:14px}
+#app.narrow .addcard .btn,#app.narrow .addcard .ghost{min-height:48px;padding:0 20px;font-size:15px}
+#app.narrow .agcard label{font-size:14px}
+#app.narrow .agcard .gck{min-height:44px;font-size:14px}
+#app.narrow .agcard .gck input{width:20px;height:20px}
+#app.narrow .agcard .btn,#app.narrow .agcard .ghost{min-height:48px;padding:0 20px;font-size:15px}
+
 /* 主人在手机上也能管理受邀者、生成邀请（覆盖 .narrow .own 的隐藏规则，同原型）；
    受邀身份仍然看不到 */
 #app.narrow.role-owner #m-settings .spanel.own{display:flex!important}
