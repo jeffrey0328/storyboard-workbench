@@ -74,6 +74,8 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 #toast.show{opacity:1;transform:translate(-50%,0)}
 /* 离线提示条（任务 409）：断网或外壳取不到时挂在顶部，两页共用 */
 .offline-bar{position:fixed;left:50%;top:0;transform:translateX(-50%);z-index:45;background:var(--panel);border:1px solid var(--gold);border-top:0;border-radius:0 0 12px 12px;padding:6px 18px;font-size:13px;color:var(--text);box-shadow:0 10px 30px #000a}
+/* 版面切换是原型/离线演示用的评审控件，正式站不显示 */
+html.server-page .lsw,html.server-page .m-lsw{display:none}
 
 @keyframes fade{from{opacity:0}to{opacity:1}}
 @keyframes pop{from{opacity:0;transform:scale(.6)}to{opacity:1;transform:none}}

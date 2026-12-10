@@ -21,7 +21,8 @@
 .search:focus{border-color:var(--gold);outline:none}
 
 /* 头像与账号菜单全局在右上角（任务 409）：登录页上浏览器可安装时也能看到；窄宽度隐藏，手机用 #m-avatar */
-.avwrap{position:absolute;top:14px;right:28px;z-index:15}
+.avwrap{position:relative;top:auto;right:auto;z-index:15}
+#open-all{margin-left:auto}
 #app.narrow .avwrap{display:none}
 .avatar{width:40px;height:40px;border-radius:50%;border:1px solid var(--gold);background:var(--panel);color:var(--gold);font-weight:700;padding:0;display:grid;place-items:center;transition:transform .3s var(--spring)}
 .avatar:hover{transform:scale(1.08)}

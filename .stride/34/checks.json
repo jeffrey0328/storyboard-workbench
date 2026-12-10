@@ -1,0 +1,9 @@
+{
+  "task_id": 439,
+  "cwd": "../..",
+  "criteria_ids": [1517, 1518, 1519, 1520, 1521],
+  "checks": [
+    {"name": "统一成员管理/剪辑侧添加/头像/两处修正/移除双入口", "type": "command", "run": "python .stride/toolbox/check_page_members.py manage", "timeout_sec": 300, "criteria": [1517, 1518, 1519, 1520, 1521]},
+    {"name": "可审阅与可查看的分镜权限", "type": "command", "run": "python .stride/toolbox/check_page_members.py access", "timeout_sec": 300, "criteria": [1517]}
+  ]
+}
