@@ -102,7 +102,7 @@
     <div id="results"></div>
   </section>
 
-  <!-- 设置页（电脑）：顶栏固定，中间一栏滚动；账号自助＋缓存管理＋受邀者区，Agent 专区由后续任务加入 -->
+  <!-- 设置页（电脑）：顶栏固定，中间一栏滚动；账号自助（含头像）＋缓存管理＋成员管理（任务 439 合并受邀者与 Agent 成员） -->
   <section id="settings" class="view off" aria-label="设置">
     <header class="eh">
       <button class="back icon" id="set-back" aria-label="返回首页" title="返回首页"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10v9.5h13V10"/><path d="M10 19.5v-5h4v5"/></svg></button>
@@ -112,6 +112,14 @@
     <div class="setbody">
       <section class="spanel">
         <h2>账号</h2>
+        <div class="avrow">
+          <span class="uav big" id="st-avatar" aria-hidden="true">主</span>
+          <div class="avside">
+            <p class="sub">头像显示在右上角头像和成员列表里；没设置时显示名字首字。</p>
+            <label class="avpick">更换头像<input type="file" id="st-avatar-file" accept="image/png,image/jpeg,image/webp" aria-label="上传头像" hidden></label>
+          </div>
+        </div>
+        <p class="err" id="st-avatar-err" role="alert"></p>
         <div class="namegrid">
           <label>显示名<input id="st-name" autocomplete="off" aria-label="显示名"></label>
           <button class="btn" id="st-name-save" type="button">保存名字</button>
@@ -131,14 +139,10 @@
         <div class="clist" id="cache-list"></div>
         <div class="row2"><button class="ghost" id="cache-clear-all" type="button">全部清理</button><span class="sub">标记「保留」的不会被自动清掉；手动清理不受限制</span></div>
       </section>
-      <section class="spanel own">
-        <h2>受邀者</h2>
-        <p class="sub">你邀请的人都在这里：点开「权限管理」勾选对方能看的剪辑，追加或收回立即生效。邀请链接用一次就自动作废，不在这里管理。</p>
-        <div class="mlist" id="inv-list"></div>
-      </section>
-      <!-- Agent 成员区（任务 438）：内容渲染到当前版面的 #ag-slot / #m-ag-slot，选择器保持唯一 -->
-      <section class="spanel own" aria-label="Agent 成员">
-        <div id="ag-slot"></div>
+      <section class="spanel own" aria-label="成员管理">
+        <div class="phead"><h2>成员管理</h2><button type="button" class="ghost" id="member-add">添加成员</button></div>
+        <p class="sub">你邀请的人和 Agent 成员都在这里：点开「权限管理」，人类勾选能看的剪辑和级别，Agent 勾选处理的剪辑、看回调地址和密钥。这里的「移除」是把对方从你的空间整体移除，之后对方无法再访问你的主页；只想收回某一条剪辑，到那条剪辑的成员面板里操作。</p>
+        <div class="mlist" id="member-list"></div>
       </section>
     </div>
   </section>
@@ -197,6 +201,14 @@
     <div class="m-setbody">
       <section class="spanel">
         <h2>账号</h2>
+        <div class="avrow">
+          <span class="uav big" id="m-st-avatar" aria-hidden="true">主</span>
+          <div class="avside">
+            <p class="sub">头像显示在右上角头像和成员列表里；没设置时显示名字首字。</p>
+            <label class="avpick">更换头像<input type="file" id="m-st-avatar-file" accept="image/png,image/jpeg,image/webp" aria-label="上传头像" hidden></label>
+          </div>
+        </div>
+        <p class="err" id="m-st-avatar-err" role="alert"></p>
         <label>显示名<input id="m-st-name" autocomplete="off" aria-label="显示名"></label>
         <p class="err" id="m-st-name-err" role="alert"></p>
         <button class="btn m-big" id="m-st-name-save" type="button">保存名字</button>
@@ -214,14 +226,10 @@
         <button class="ghost m-big" id="m-cache-clear-all" type="button">全部清理</button>
         <p class="sub">标记「保留」的不会被自动清掉；手动清理不受限制</p>
       </section>
-      <section class="spanel own">
-        <h2>受邀者</h2>
-        <p class="sub">你邀请的人都在这里：点开「权限管理」勾选对方能看的剪辑，追加或收回立即生效。</p>
-        <div class="mlist" id="m-inv-list"></div>
-      </section>
-      <!-- Agent 成员区（任务 438）：手机版面渲染到 #m-ag-slot -->
-      <section class="spanel own" aria-label="Agent 成员">
-        <div id="m-ag-slot"></div>
+      <section class="spanel own" aria-label="成员管理">
+        <div class="phead"><h2>成员管理</h2><button type="button" class="ghost" id="m-member-add">添加成员</button></div>
+        <p class="sub">你邀请的人和 Agent 成员都在这里：点开「权限管理」勾选对方能看的剪辑或处理的剪辑。这里的「移除」是整体移除，之后对方无法再访问你的主页；只想收回某一条剪辑，到那条剪辑的成员面板里操作。</p>
+        <div class="mlist" id="m-member-list"></div>
       </section>
     </div>
   </section>
@@ -234,10 +242,38 @@
   <div class="mask" id="pick-mask" hidden>
     <div class="dlg pickcard" role="dialog" aria-labelledby="pick-t">
       <h3 id="pick-t">生成邀请链接</h3>
-      <p class="sub">勾选对方能看你的哪些剪辑。对方只能查看勾选的剪辑；之后可在设置的受邀者里追加或收回。</p>
+      <p class="sub">勾选对方能看你的哪些剪辑。对方只能查看勾选的剪辑；之后可在设置的成员管理里追加或收回。</p>
       <div class="gcks picklist" id="pick-list"></div>
       <p class="err" id="pick-err" role="alert"></p>
       <div class="row2"><button class="btn" id="pick-go" type="button">生成链接</button><button class="ghost" id="pick-x" type="button">取消</button></div>
+    </div>
+  </div>
+
+  <!-- 添加成员选择窗（任务 439，电脑与手机共用）：邀请人或添加 Agent -->
+  <div class="mask" id="add-mask" hidden>
+    <div class="dlg addcard" role="dialog" aria-labelledby="add-t">
+      <h3 id="add-t">添加成员</h3>
+      <p class="sub">邀请人来看你的剪辑，或添加一个替你读片、写意见的 Agent。</p>
+      <div class="row2 addbtns">
+        <button class="btn" id="add-human" type="button">邀请人</button>
+        <button class="ghost" id="add-agent" type="button">添加 Agent</button>
+      </div>
+      <div class="row2"><button class="ghost" id="add-x" type="button">取消</button></div>
+    </div>
+  </div>
+
+  <!-- 添加 Agent 表单窗（任务 439，电脑与手机共用）：名字＋回调地址＋勾选剪辑，凭据自动生成 -->
+  <div class="mask" id="ag-mask" hidden>
+    <div class="dlg agcard" role="dialog" aria-labelledby="ag-t">
+      <h3 id="ag-t">添加 Agent</h3>
+      <form id="ag-form" autocomplete="off">
+        <label>名字<input id="ag-name" autocomplete="off" aria-label="Agent 的名字" placeholder="例如：审片机器人"></label>
+        <label>回调地址<input id="ag-url" autocomplete="off" inputmode="url" aria-label="回调地址" placeholder="https://…"></label>
+        <div class="fgroup"><span class="sub">处理的剪辑（至少勾一条）</span><div class="gcks" id="ag-edits"></div></div>
+        <p class="err" id="ag-err" role="alert"></p>
+        <p class="sub">凭据自动生成，只属于这个 Agent；添加后可以复制回调地址和密钥。</p>
+        <div class="row2"><button class="btn" id="ag-save" type="button">添加</button><button class="ghost" id="ag-x" type="button">取消</button></div>
+      </form>
     </div>
   </div>
 

@@ -100,3 +100,9 @@
 #app.narrow .memcard .btn,#app.narrow .memcard .ghost{min-height:48px;font-size:15px}
 #app.narrow .memfoot{display:grid;grid-template-columns:1fr 1fr}
 #app.narrow .memfoot .btn{grid-column:1 / -1}
+/* 添加成员弹窗（任务 439，手机窄宽）：大触摸目标 */
+#app.narrow .addcard .btn,#app.narrow .addcard .ghost{min-height:48px;padding:0 20px;font-size:15px}
+#app.narrow .agcard label{font-size:14px}
+#app.narrow .agcard .gck,#app.narrow .pickcard .gck{min-height:44px;font-size:14px}
+#app.narrow .agcard .gck input,#app.narrow .pickcard .gck input{width:20px;height:20px}
+#app.narrow .agcard .btn,#app.narrow .agcard .ghost,#app.narrow .pickcard .btn,#app.narrow .pickcard .ghost{min-height:48px;padding:0 20px;font-size:15px}

@@ -5,7 +5,7 @@
 #home.off{transform:translateX(-60px) scale(.97)}
 #allv.off{transform:translateX(60px)}
 
-.hd{flex:none;margin-bottom:auto;padding:14px 28px 6px;display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;position:relative;z-index:5}
+.hd{flex:none;margin-bottom:auto;padding:14px 84px 6px 28px;display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;position:relative;z-index:5}
 .hd h1{margin:0;font-size:22px;margin-right:auto}
 .search{width:min(300px,100%);background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:6px 16px;transition:border-color .25s}
 .tools .search{width:min(520px,70%);height:52px;font-size:17px;padding:0 24px}
@@ -21,7 +21,9 @@
 .search:focus{border-color:var(--gold);outline:none}
 
 /* 头像与账号菜单全局在右上角（任务 409）：登录页上浏览器可安装时也能看到；窄宽度隐藏，手机用 #m-avatar */
-.avwrap{position:relative;top:auto;right:auto;z-index:15}
+.avwrap{position:absolute;top:14px;right:28px;z-index:15}
+/* 任务 439 修正：顶栏右侧给头像留出位置（见上方 .hd 的 padding-right），
+   「查看全部」落在头像左边——头像不再压住按钮，按钮也不再被头像的盒子挡住点击。 */
 #open-all{margin-left:auto}
 #app.narrow .avwrap{display:none}
 .avatar{width:40px;height:40px;border-radius:50%;border:1px solid var(--gold);background:var(--panel);color:var(--gold);font-weight:700;padding:0;display:grid;place-items:center;transition:transform .3s var(--spring)}
@@ -125,6 +127,12 @@ mark{background:#f4c95d44;color:var(--gold);border-radius:3px}
 .namegrid{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:end}
 .namegrid .btn{padding:9px 18px}
 .pwgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+/* 账号头像（任务 439）：预览＋更换按钮 */
+.avrow{display:flex;align-items:center;gap:14px}
+.avside{min-width:0;display:flex;flex-direction:column;gap:6px;align-items:flex-start}
+.avside .sub{margin:0}
+.spanel label.avpick{display:inline-flex;flex-direction:row;align-items:center;gap:6px;align-self:flex-start;background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:6px 16px;font-size:13px;color:var(--text);cursor:pointer;transition:border-color .25s,color .25s}
+.spanel label.avpick:hover{border-color:var(--gold);color:var(--gold)}
 
 /* ---------- 缓存管理区（任务 411）：占用条 + 清单，照已验收原型的 settings.css ---------- */
 .capline{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
@@ -150,7 +158,9 @@ mark{background:#f4c95d44;color:var(--gold);border-radius:3px}
 .mrow{padding:10px 0;border-top:1px solid var(--line);animation:rise .4s var(--ease) both}
 .mrow:first-child{border-top:0;padding-top:0}
 .mtop{display:grid;grid-template-columns:36px minmax(0,1fr) auto;gap:12px;align-items:center}
-.uav{width:36px;height:36px;border-radius:50%;border:1px solid var(--gold);background:var(--panel);color:var(--gold);font-weight:700;display:grid;place-items:center}
+.uav{width:36px;height:36px;border-radius:50%;border:1px solid var(--gold);background:var(--panel);color:var(--gold);font-weight:700;display:grid;place-items:center;overflow:hidden}
+.uav img{width:100%;height:100%;object-fit:cover;display:block}
+.uav.big{width:56px;height:56px;font-size:20px}
 .minfo{min-width:0;display:flex;flex-direction:column}
 .minfo b{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .minfo .sub{font-size:12px;font-variant-numeric:tabular-nums}
@@ -186,14 +196,24 @@ mark{background:#f4c95d44;color:var(--gold);border-radius:3px}
 .kv .ghost{padding:3px 10px;font-size:12px}
 .kvbtns{display:inline-flex;gap:6px}
 .mdetail .note{line-height:1.6;color:var(--text)}
-/* Agent 添加表单（设置页内嵌展开） */
-.agform{display:flex;flex-direction:column;gap:10px;background:#12151c;border:1px solid var(--line);border-radius:12px;padding:12px 14px;animation:rise .35s var(--ease) both}
-.agform .gcks{max-height:min(34vh,260px);overflow-y:auto;scrollbar-width:thin;padding:2px}
-.agform .row2{justify-content:flex-end}
-.agform .fgroup{display:flex;flex-direction:column;gap:4px}
+/* 添加成员选择窗与 Agent 表单窗（任务 439，弹窗） */
+.addcard{width:min(420px,92%)}
+.addcard .sub{margin:0}
+.addbtns{justify-content:flex-end}
+.agcard{width:min(420px,92%);max-height:calc(100% - 32px)}
+.agcard .sub{margin:0}
+.agcard form{display:flex;flex-direction:column;gap:10px;min-height:0}
+.agcard label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--muted)}
+.agcard .fgroup{display:flex;flex-direction:column;gap:4px}
+.agcard .gcks{max-height:min(34vh,260px);overflow-y:auto;scrollbar-width:thin;padding:2px}
+.agcard .row2{justify-content:flex-end}
 
 /* 生成邀请链接：勾选对方能看哪些剪辑（电脑与手机共用弹窗） */
 .pickcard{width:min(420px,92%)}
 .pickcard .sub{margin:0}
 .picklist{max-height:min(40vh,300px);overflow-y:auto;scrollbar-width:thin;padding:2px}
 .pickcard .row2{justify-content:flex-end}
+
+/* 全局头像图片（任务 439）：右上角头像与手机头像里显示上传的头像 */
+#av-ch,#m-av-ch{width:100%;height:100%;display:grid;place-items:center;overflow:hidden;border-radius:50%}
+#av-ch img,#m-av-ch img{width:100%;height:100%;object-fit:cover;display:block}

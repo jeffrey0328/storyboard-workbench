@@ -4,6 +4,7 @@
 没给 --data 时读环境变量 SBW_DATA_DIR。只用 Python 标准库。
 """
 import argparse
+import base64
 import hashlib
 import hmac
 import http.client
@@ -57,12 +58,18 @@ CHUNK = 64 * 1024
 SESSION_COOKIE = "sbw_session"
 SESSION_TTL = 30 * 86400
 INVITE_TTL = 7 * 86400
+# 头像（任务 439）：只存数据文件夹的 avatars/，限 png/jpeg/webp、限 2 MB。
+AVATAR_MAX_BYTES = 2 * 1024 * 1024
+AVATAR_TYPES = {"png": "image/png", "jpeg": "image/jpeg", "webp": "image/webp"}
 
 # method + path pattern -> allowed roles; "*" is one segment, trailing "..." is one or more; first hit wins
 PERMISSIONS = [
     ("GET", ["api", "auth", "me"], ("owner", "invited", "agent")),
     ("PATCH", ["api", "auth", "me"], ("owner", "invited")),
     ("POST", ["api", "auth", "password"], ("owner", "invited")),
+    # 头像（任务 439）：登录的账号都能传自己的、读别人的。
+    ("PUT", ["api", "auth", "avatar"], ("owner", "invited")),
+    ("GET", ["api", "auth", "avatar", "*"], ("owner", "invited")),
     ("GET", ["api", "edits"], ("owner", "invited", "agent", "agent_member")),
     ("GET", ["api", "edits", "*"], ("owner", "invited", "agent", "agent_member")),
     ("GET", ["media", "*", "..."], ("owner", "invited", "agent", "agent_member")),
@@ -144,11 +151,24 @@ def today():
     return time.strftime("%Y-%m-%d")
 
 
+def avatar_ext(raw):
+    """按文件头判断头像图片类型；不是 png/jpeg/webp 时返回 None。"""
+    if raw.startswith(b"\x89PNG\r\n\x1a\n"):
+        return "png"
+    if raw.startswith(b"\xff\xd8\xff"):
+        return "jpeg"
+    if raw[:4] == b"RIFF" and raw[8:12] == b"WEBP":
+        return "webp"
+    return None
+
+
 class Store:
     def __init__(self, data_dir):
         self.data_dir = os.path.realpath(data_dir)
         self.db_path = os.path.join(self.data_dir, "sbw.db")
         os.makedirs(os.path.join(self.data_dir, "edits"), exist_ok=True)
+        # 头像随数据文件夹走（任务 439）：拷走数据文件夹即带走头像。
+        os.makedirs(os.path.join(self.data_dir, "avatars"), exist_ok=True)
         con = self.connect()
         con.execute(
             "CREATE TABLE IF NOT EXISTS edits ("
@@ -199,6 +219,8 @@ class Store:
             con.execute("ALTER TABLE users ADD COLUMN origin TEXT NOT NULL DEFAULT 'invite'")
         if "inviter_id" not in user_cols:
             con.execute("ALTER TABLE users ADD COLUMN inviter_id INTEGER")
+        if "avatar" not in user_cols:
+            con.execute("ALTER TABLE users ADD COLUMN avatar TEXT")
         edit_cols = {row[1] for row in con.execute("PRAGMA table_info(edits)")}
         if "owner_id" not in edit_cols:
             con.execute("ALTER TABLE edits ADD COLUMN owner_id INTEGER")
@@ -439,7 +461,7 @@ class Handler(BaseHTTPRequestHandler):
         con = self.store.connect()
         try:
             row = con.execute(
-                "SELECT id, name, role, pw_hash FROM users WHERE name = ?", (name,)
+                "SELECT id, name, role, pw_hash, avatar FROM users WHERE name = ?", (name,)
             ).fetchone()
             if row is None or not verify_password(row[3], password):
                 return self.send_json(401, {"error": "名字或密码不对"})
@@ -448,7 +470,10 @@ class Handler(BaseHTTPRequestHandler):
             con.commit()
         finally:
             con.close()
-        return self.send_json(200, {"user": {"name": row[1], "role": row[2]}},
+        user = {"name": row[1], "role": row[2], "user_id": row[0]}
+        if row[4]:
+            user["avatar"] = row[4]
+        return self.send_json(200, {"user": user},
                               [("Set-Cookie", self.session_cookie(token))])
 
     def auth_logout(self):
@@ -489,13 +514,24 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json(400, {"error": "这个名字已经有人用了"})
         finally:
             con.close()
-        return self.send_json(200, {"user": {"name": name, "role": "owner"}},
+        return self.send_json(200, {"user": {"name": name, "role": "owner",
+                                             "user_id": cur.lastrowid}},
                               [("Set-Cookie", self.session_cookie(session_token))])
 
     def auth_me(self):
         identity = self.identity
-        return self.send_json(200, {"user": {
-            "name": identity["name"], "role": identity["role"]}})
+        user = {"name": identity["name"], "role": identity["role"]}
+        if identity.get("user_id") is not None:
+            user["user_id"] = identity["user_id"]
+            con = self.store.connect()
+            try:
+                row = con.execute("SELECT avatar FROM users WHERE id = ?",
+                                  (user["user_id"],)).fetchone()
+            finally:
+                con.close()
+            if row and row[0]:
+                user["avatar"] = row[0]
+        return self.send_json(200, {"user": user})
 
     def auth_rename(self):
         identity = self.identity
@@ -544,6 +580,90 @@ class Handler(BaseHTTPRequestHandler):
         finally:
             con.close()
         return self.send_json(200, {"ok": True})
+
+    def avatar_put(self):
+        """登录账号上传自己的头像（任务 439）：收 base64（data URL 或纯 base64），
+        限 png/jpeg/webp、限 2 MB，按文件头认类型，存进数据文件夹 avatars/<uid>.<ext>。"""
+        identity = self.identity or {}
+        uid = identity.get("user_id")
+        if uid is None:
+            return self.send_json(400, {"error": "只有登录的账号能设置头像"})
+        payload = self.read_json_body()
+        data = payload.get("data")
+        if not isinstance(data, str) or not data:
+            return self.send_json(400, {"error": "请上传头像图片"})
+        declared = None
+        raw = data
+        m = re.match(r"data:image/(png|jpe?g|webp);base64,", data)
+        if m:
+            raw = data[m.end():]
+            declared = "jpeg" if m.group(1) in ("jpeg", "jpg") else m.group(1)
+        elif data.startswith("data:") and "," in data:
+            raw = data.split(",", 1)[1]
+        try:
+            raw = base64.b64decode(raw, validate=True)
+        except ValueError:
+            return self.send_json(400, {"error": "图片数据不合法"})
+        if not raw:
+            return self.send_json(400, {"error": "请上传头像图片"})
+        if len(raw) > AVATAR_MAX_BYTES:
+            return self.send_json(400, {"error": "头像太大，请换一张 2 MB 以内的图片"})
+        ext = avatar_ext(raw)
+        if ext is None or (declared is not None and declared != ext):
+            return self.send_json(400, {"error": "头像只支持 PNG、JPEG 或 WebP 图片"})
+        d = os.path.join(self.store.data_dir, "avatars")
+        os.makedirs(d, exist_ok=True)
+        # 先清掉同一账号旧格式的头像，再原子写入新的。
+        for old in os.listdir(d):
+            if old.startswith("%d." % uid):
+                try:
+                    os.remove(os.path.join(d, old))
+                except OSError:
+                    pass
+        fd, tmp = tempfile.mkstemp(dir=d, suffix=".tmp")
+        try:
+            with os.fdopen(fd, "wb") as f:
+                f.write(raw)
+            os.replace(tmp, os.path.join(d, "%d.%s" % (uid, ext)))
+        finally:
+            if os.path.exists(tmp):
+                os.remove(tmp)
+        con = self.store.connect()
+        try:
+            con.execute("UPDATE users SET avatar = ? WHERE id = ?", (ext, uid))
+            con.commit()
+        finally:
+            con.close()
+        return self.send_json(200, {"ok": True, "avatar": ext})
+
+    def avatar_get(self, uid_raw):
+        """读取某个账号的头像（任务 439）：登录即可读；没设置或文件不在时 404。"""
+        try:
+            uid = int(str(uid_raw))
+        except ValueError:
+            return self.send_json(404, {"error": "找不到这个用户的头像"})
+        con = self.store.connect()
+        try:
+            row = con.execute("SELECT avatar FROM users WHERE id = ?", (uid,)).fetchone()
+        finally:
+            con.close()
+        if row is None or not row[0]:
+            return self.send_json(404, {"error": "还没有设置头像"})
+        ext = row[0]
+        try:
+            with open(os.path.join(self.store.data_dir, "avatars", "%d.%s" % (uid, ext)), "rb") as f:
+                body = f.read()
+        except OSError:
+            return self.send_json(404, {"error": "头像文件不存在"})
+        self.send_response(200)
+        self.send_header("Content-Type", AVATAR_TYPES.get(ext, "application/octet-stream"))
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "max-age=60")
+        self.end_headers()
+        try:
+            self.wfile.write(body)
+        except (BrokenPipeError, ConnectionResetError):
+            pass
 
     def check_grant_edits(self, edits):
         """逐项检查勾选的剪辑：编号合法、剪辑存在、属于本人。不合格时已回错误并返回 False。"""
@@ -675,7 +795,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json(400, {"error": "这个名字已经有人用了"})
         finally:
             con.close()
-        return self.send_json(200, {"user": {"name": name, "role": "invited"}},
+        return self.send_json(200, {"user": {"name": name, "role": "invited",
+                                             "user_id": cur.lastrowid}},
                               [("Set-Cookie", self.session_cookie(session_token))])
 
     def manage_invitee(self, uid_raw):
@@ -719,12 +840,12 @@ class Handler(BaseHTTPRequestHandler):
         con = self.store.connect()
         try:
             rows = con.execute(
-                "SELECT id, name, created, access FROM users WHERE inviter_id = ?"
+                "SELECT id, name, created, access, avatar FROM users WHERE inviter_id = ?"
                 " ORDER BY created",
                 (uid,),
             ).fetchall()
             invitees = []
-            for user_id, name, created, access in rows:
+            for user_id, name, created, access, avatar in rows:
                 if access == "listed":
                     edits = con.execute(
                         "SELECT edits.id, edits.title FROM edit_grants"
@@ -741,6 +862,7 @@ class Handler(BaseHTTPRequestHandler):
                     ).fetchall()
                 invitees.append({
                     "id": user_id, "name": name, "created": created, "access": access,
+                    "avatar": avatar,
                     "edits": [{"id": e[0], "title": e[1]} for e in edits],
                 })
         finally:
@@ -813,6 +935,8 @@ class Handler(BaseHTTPRequestHandler):
         segs = self.path_segments()
         if segs is not None and segs == ["api", "auth", "me"]:
             return self.auth_me()
+        if segs is not None and segs[:2] == ["api", "auth", "avatar"] and len(segs) == 3:
+            return self.avatar_get(segs[2])
         if segs is not None and segs == ["api", "comments", "wait"]:
             return self.comments_wait()
         if segs is not None and segs[:2] == ["api", "invites"] and len(segs) == 3:
@@ -910,6 +1034,8 @@ class Handler(BaseHTTPRequestHandler):
         if not self.gate("PUT"):
             return
         segs = self.path_segments()
+        if segs is not None and segs == ["api", "auth", "avatar"]:
+            return self.avatar_put()
         if segs is not None and segs[:2] == ["api", "edits"] and len(segs) >= 4:
             edit_id = segs[2]
             if not EDIT_ID_RE.match(edit_id):
@@ -1417,7 +1543,8 @@ class Handler(BaseHTTPRequestHandler):
         return self.send_json(200, {"agents": agents})
 
     def agent_update(self, member_raw):
-        """主人整体替换某个 Agent 成员勾选的剪辑，改动立即生效。"""
+        """主人整体替换某个 Agent 成员勾选的剪辑，改动立即生效。
+        空列表＝把这个 Agent 从所有剪辑上移除（成员本身保留，任务 439 的剪辑侧移除用）。"""
         try:
             member_id = int(str(member_raw))
         except ValueError:
@@ -1433,7 +1560,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json(404, {"error": "找不到这个 Agent"})
         payload = self.read_json_body()
         edits = payload.get("edits")
-        if not isinstance(edits, list) or not edits:
+        if not isinstance(edits, list):
             return self.send_json(400, {"error": "请勾选剪辑"})
         if not self.check_agent_edits(edits):
             return

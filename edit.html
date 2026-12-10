@@ -89,17 +89,56 @@
 
   <p id="video-error" class="video-error" role="status" hidden>视频暂时无法播放，请确认后台已有成片，再刷新重试。</p>
 
-  <!-- 这条剪辑的成员面板（任务 438，电脑与手机共用）：列出主人、人类成员（可改级别、可踢出）与 Agent（可踢出） -->
+  <!-- 这条剪辑的成员面板（任务 438，任务 439 加「添加成员」）：列出主人、人类成员（可改级别、可移出本剪辑）与 Agent（可移出本剪辑） -->
   <div class="mask" id="mem-mask" hidden>
     <div class="dlg memcard" role="dialog" aria-labelledby="mem-t">
       <h3 id="mem-t">成员</h3>
       <p class="sub" id="mem-sub">这条剪辑的成员。可查看的只能看；可审阅的能写意见。</p>
       <div class="membody" id="mem-body"></div>
-      <div class="row2 memfoot"><button class="btn" type="button" id="mem-x">关闭</button></div>
+      <div class="row2 memfoot"><button class="btn" type="button" id="mem-add">添加成员</button><button class="btn" type="button" id="mem-x">关闭</button></div>
     </div>
   </div>
 
-  <!-- 踢出成员 / 踢出 Agent 确认（任务 438，电脑与手机共用） -->
+  <!-- 添加成员选择窗（任务 439，与首页同一套）：邀请人或添加 Agent，均预勾当前剪辑 -->
+  <div class="mask" id="add-mask" hidden>
+    <div class="dlg addcard" role="dialog" aria-labelledby="add-t">
+      <h3 id="add-t">添加成员</h3>
+      <p class="sub">邀请人来看这条剪辑，或添加一个替你读片、写意见的 Agent；都会预勾上当前剪辑。</p>
+      <div class="row2 addbtns">
+        <button class="btn" id="add-human" type="button">邀请人</button>
+        <button class="ghost" id="add-agent" type="button">添加 Agent</button>
+      </div>
+      <div class="row2"><button class="ghost" id="add-x" type="button">取消</button></div>
+    </div>
+  </div>
+
+  <!-- 邀请勾选窗（任务 439 接入分镜页，与首页同一套）：勾选对方能看我的哪些剪辑 -->
+  <div class="mask" id="pick-mask" hidden>
+    <div class="dlg pickcard" role="dialog" aria-labelledby="pick-t">
+      <h3 id="pick-t">生成邀请链接</h3>
+      <p class="sub">勾选对方能看你的哪些剪辑，当前剪辑已预勾。之后可在设置的成员管理里追加或收回。</p>
+      <div class="gcks picklist" id="pick-list"></div>
+      <p class="err" id="pick-err" role="alert"></p>
+      <div class="row2"><button class="btn" id="pick-go" type="button">生成链接</button><button class="ghost" id="pick-x" type="button">取消</button></div>
+    </div>
+  </div>
+
+  <!-- 添加 Agent 表单窗（任务 439，与首页同一套）：当前剪辑已预勾 -->
+  <div class="mask" id="ag-mask" hidden>
+    <div class="dlg agcard" role="dialog" aria-labelledby="ag-t">
+      <h3 id="ag-t">添加 Agent</h3>
+      <form id="ag-form" autocomplete="off">
+        <label>名字<input id="ag-name" autocomplete="off" aria-label="Agent 的名字" placeholder="例如：审片机器人"></label>
+        <label>回调地址<input id="ag-url" autocomplete="off" inputmode="url" aria-label="回调地址" placeholder="https://…"></label>
+        <div class="fgroup"><span class="sub">处理的剪辑（当前剪辑已预勾）</span><div class="gcks" id="ag-edits"></div></div>
+        <p class="err" id="ag-err" role="alert"></p>
+        <p class="sub">凭据自动生成，只属于这个 Agent；添加后可以复制回调地址和密钥。</p>
+        <div class="row2"><button class="btn" id="ag-save" type="button">添加</button><button class="ghost" id="ag-x" type="button">取消</button></div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 移出成员确认（任务 439 起为「仅移出当前剪辑」，电脑与手机共用） -->
   <div class="mask" id="cf-mask" hidden>
     <div class="dlg" role="dialog" aria-labelledby="cf-t">
       <h3 id="cf-t">移除受邀者</h3>
